@@ -1,0 +1,8 @@
+# file cấu hình mặc định cho tất cả các môi trường
+spring:
+  application:
+    name: provider_gateway
+    
+# SERVER Properties
+server:
+  port: ${PORT:9090}
