@@ -31,4 +31,11 @@ public class MockupController extends BaseController {
 		Thread.sleep(120000);
 		return response("test");
 	}
+	
+	@CrossOrigin(origins = "*")
+	@RequestMapping(value = URI.MOCKUP + "/test", produces = MediaType.APPLICATION_JSON_VALUE)
+	@ResponseBody
+	public ResponseEntity mockupTest() throws JsonProcessingException, InterruptedException {
+		return response("test");
+	}
 }

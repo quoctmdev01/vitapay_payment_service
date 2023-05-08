@@ -17,7 +17,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 @Entity
-@Table(schema = "provider_gw_schema", name = "trace", uniqueConstraints = { @UniqueConstraint(columnNames = { "requestTraceId", "requestChannel" }) })
+@Table(schema = "vitapay_schema", name = "trace", uniqueConstraints = { @UniqueConstraint(columnNames = { "requestTraceId", "requestChannel" }) })
 @NamedQuery(name = "Trace.findAll", query = "SELECT t FROM Trace t")
 @Getter
 @Setter
