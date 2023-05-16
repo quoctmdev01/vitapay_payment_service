@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import vn.paytech.provider.gateway.io.TransactionCreateRequest;
+import vn.paytech.provider.gateway.io.TransactionCreateResponse;
 
 import javax.persistence.*;
 
@@ -108,5 +109,9 @@ public class Transaction {
     
     public Transaction(TransactionCreateRequest request) {
 		BeanUtils.copyProperties(request, this);
+	}
+    
+    public Transaction(TransactionCreateResponse response) {
+		BeanUtils.copyProperties(response, this);
 	}
 }
