@@ -26,13 +26,12 @@ public class TransactionController extends BaseController {
 	public ResponseEntity create(
 			@RequestHeader(name = "traceId", required = true) String traceId,
 			@RequestHeader(name = "channel", required = true) String channel,
-			@RequestHeader(name = "saveOrder", required = false, defaultValue = "false") boolean saveOrder
-//			@RequestBody TransactionCreateRequest request
+			@RequestBody TransactionCreateRequest request
 			) throws RestException, Exception {
 		
-//		requestBody = mapper.writeValueAsString(request);
+		requestBody = mapper.writeValueAsString(request);
 		log.info("TEST CREATE TXN");
-//		Transaction transactionCreated = transactionService.create(request);
+		Transaction transactionCreated = transactionService.create(request);
 		
 		return response("ok");
 	}
