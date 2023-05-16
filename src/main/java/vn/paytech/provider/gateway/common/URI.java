@@ -2,6 +2,7 @@ package vn.paytech.provider.gateway.common;
 
 public class URI {
 	public static final String PAYMENT_SERVICE 			= "/payment-service";
+	public static final String TRANSACTION_SERVICE 			= "/transaction-service";
 	
 	
 	public static final String PROVIDER_GW 			= "/provider-gw";

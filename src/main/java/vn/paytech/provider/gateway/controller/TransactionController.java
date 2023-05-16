@@ -1,0 +1,38 @@
+package vn.paytech.provider.gateway.controller;
+
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import lombok.extern.slf4j.Slf4j;
+import vn.paytech.provider.gateway.common.URI;
+import vn.paytech.provider.gateway.entity.Transaction;
+import vn.paytech.provider.gateway.exception.RestException;
+import vn.paytech.provider.gateway.io.TransactionCreateRequest;
+
+@RestController
+@RequestMapping(URI.TRANSACTION_SERVICE + URI.API + URI.V1)
+@Slf4j
+public class TransactionController extends BaseController {
+	@CrossOrigin(origins = "*")
+	@PostMapping(value = "/create1", produces = MediaType.APPLICATION_JSON_VALUE)
+	@ResponseBody
+	public ResponseEntity create1(
+			@RequestHeader(name = "channel", required = true) String channel,
+			@RequestHeader(name = "saveOrder", required = false, defaultValue = "false") boolean saveOrder,
+			@RequestBody TransactionCreateRequest request
+			) throws RestException, Exception {
+		
+		requestBody = mapper.writeValueAsString(request);
+		log.info("TEST CREATE TXN");
+		Transaction transactionCreated = transactionService.create(request);
+		
+		return response(transactionCreated);
+	}
+}

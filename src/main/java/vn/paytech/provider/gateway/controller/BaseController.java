@@ -15,6 +15,7 @@ import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.sleuth.Tracer;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.MessageSource;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.client.RestTemplate;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -41,7 +43,9 @@ import vn.paytech.provider.gateway.common.JCode.ProviderCode;
 import vn.paytech.provider.gateway.entity.Trace;
 import vn.paytech.provider.gateway.filter.RequestContextHolder;
 import vn.paytech.provider.gateway.io.Rest;
+import vn.paytech.provider.gateway.service.PaymentService;
 import vn.paytech.provider.gateway.service.TraceService;
+import vn.paytech.provider.gateway.service.TransactionService;
 import vn.paytech.provider.gateway.utils.Utils;
 
 
@@ -64,7 +68,16 @@ public class BaseController {
 	Environment env;
 	
 	@Autowired
+	RestTemplate rest;
+	
+	@Autowired
 	protected ApplicationContext context;
+		
+	@Autowired
+	protected PaymentService paymentService;
+	
+	@Autowired
+	protected TransactionService transactionService;
 	
 	public String requestBody;
 	public Date requestTime;
