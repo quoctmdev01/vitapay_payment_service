@@ -30,10 +30,10 @@ public class TransactionController extends BaseController {
 //			@RequestBody TransactionCreateRequest request
 			) throws RestException, Exception {
 		
-		requestBody = mapper.writeValueAsString(request);
+//		requestBody = mapper.writeValueAsString(request);
 		log.info("TEST CREATE TXN");
-		Transaction transactionCreated = transactionService.create(request);
+//		Transaction transactionCreated = transactionService.create(request);
 		
-		return response(transactionCreated);
+		return response("ok");
 	}
 }
