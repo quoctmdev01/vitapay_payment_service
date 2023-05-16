@@ -52,7 +52,7 @@ public class TransactionServiceClient extends BaseServiceClient {
 			
 			log.info("requestCreateTransaction: {}", mapper.writeValueAsString(requestCreateTransaction));
 			
-			String url = transactionServiceBaseUrl + "/api/v1/create12345";
+			String url = transactionServiceBaseUrl + "/api/v1/create";
 			
 			log.info("requestCreateTransaction url: {}", url);
 			
@@ -68,7 +68,7 @@ public class TransactionServiceClient extends BaseServiceClient {
 			headers.setContentType(MediaType.APPLICATION_JSON);
 			headers.add("channel", "PAYMENT_SERVICE");
 			headers.add("traceId", "123123");
-//			headers.add("saveOrder", "false");
+			headers.add("saveTrace", "false");
 						
         	HttpEntity<TransactionCreateRequest> requestEntity = new HttpEntity<>(requestCreateTransaction, headers);
         	        	

@@ -21,9 +21,10 @@ import vn.paytech.provider.gateway.io.TransactionCreateRequest;
 @Slf4j
 public class TransactionController extends BaseController {
 	@CrossOrigin(origins = "*")
-	@PostMapping(value = "/create1", produces = MediaType.APPLICATION_JSON_VALUE)
+	@PostMapping(value = "/create", produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
-	public ResponseEntity create1(
+	public ResponseEntity create(
+			@RequestHeader(name = "traceId", required = true) String traceId,
 			@RequestHeader(name = "channel", required = true) String channel,
 			@RequestHeader(name = "saveOrder", required = false, defaultValue = "false") boolean saveOrder,
 			@RequestBody TransactionCreateRequest request
