@@ -2,22 +2,25 @@ package vn.paytech.provider.gateway.entity;
 
 import java.util.Date;
 
-import javax.persistence.Entity;
-import javax.persistence.Table;
-
 import org.springframework.beans.BeanUtils;
 
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import vn.paytech.provider.gateway.io.TransactionCreateRequest;
 
 import javax.persistence.*;
 
 @Entity
-@Table(name = "transaction", schema = "wallet_schema")
+@Table(schema = "wallet_schema", name = "transaction")
+@NamedQuery(name = "Transaction.findAll", query = "SELECT c FROM Transaction c")
+@Getter
+@Setter
 @Data
 public class Transaction {
 	@Id
     @Column(name = "id")
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
     private String id;
     
     @Column(name = "from_user_id")
