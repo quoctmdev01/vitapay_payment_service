@@ -15,6 +15,7 @@ import vn.paytech.provider.gateway.common.URI;
 import vn.paytech.provider.gateway.entity.Transaction;
 import vn.paytech.provider.gateway.exception.RestException;
 import vn.paytech.provider.gateway.io.TransactionCreateRequest;
+import vn.paytech.provider.gateway.io.TransactionCreateResponse;
 
 @RestController
 @RequestMapping(URI.TRANSACTION_SERVICE + URI.API + URI.V1)
@@ -33,6 +34,7 @@ public class TransactionController extends BaseController {
 		log.info("TEST CREATE TXN");
 		Transaction transactionCreated = transactionService.create(request);
 		log.info("TEST CREATE TXN: {}", mapper.writeValueAsString(transactionCreated));
+		
 		return response(transactionCreated);
 	}
 }

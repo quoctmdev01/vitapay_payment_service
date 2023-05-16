@@ -43,8 +43,7 @@ public class PaymentController extends BaseController {
 	@ResponseBody
 	public ResponseEntity test(
 			@RequestHeader(name = "traceId", required = true) String traceId,
-			@RequestHeader(name = "channel", required = true) String channel,
-			@RequestHeader(name = "saveOrder", required = false, defaultValue = "true") boolean saveOrder
+			@RequestHeader(name = "channel", required = true) String channel
 			) throws RestException, Exception {
 		requestBody = "test";
 		return response("test");
@@ -54,8 +53,7 @@ public class PaymentController extends BaseController {
 	@PostMapping(value = "/get-bank-transfer-method", produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public ResponseEntity bankTransferMethod(
-			@RequestHeader(name = "channel", required = true) String channel,
-			@RequestHeader(name = "saveOrder", required = false, defaultValue = "false") boolean saveOrder
+			@RequestHeader(name = "channel", required = true) String channel
 			) throws RestException, Exception {
 		Map<String, Object> fields1 = new HashMap<>();
 		fields1.put("email", "Email nhận");
@@ -74,7 +72,6 @@ public class PaymentController extends BaseController {
 	@ResponseBody
 	public ResponseEntity qrCodeRequest(
 			@RequestHeader(name = "channel", required = true) String channel,
-			@RequestHeader(name = "saveOrder", required = false, defaultValue = "false") boolean saveOrder,
 			@RequestBody QRCodeRequest request
 			) throws RestException, Exception {
 		requestBody = mapper.writeValueAsString(request);
