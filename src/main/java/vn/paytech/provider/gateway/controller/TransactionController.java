@@ -32,7 +32,7 @@ public class TransactionController extends BaseController {
 		requestBody = mapper.writeValueAsString(request);
 		log.info("TEST CREATE TXN");
 		Transaction transactionCreated = transactionService.create(request);
-		
-		return response("ok");
+		log.info("TEST CREATE TXN: {}" + mapper.writeValueAsString(transactionCreated));
+		return response(transactionCreated);
 	}
 }
