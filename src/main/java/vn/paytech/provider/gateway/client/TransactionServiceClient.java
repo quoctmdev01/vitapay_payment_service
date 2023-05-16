@@ -102,7 +102,7 @@ public class TransactionServiceClient extends BaseServiceClient {
             log.error(e.getMessage(), e);
         }
         
-        log.info("doPayment response: " + responseCreateTransactionStr);
+        log.info("responseCreateTransaction response: " + responseCreateTransactionStr);
         
         if(responseCreateTransactionStr != null) {
         	try {

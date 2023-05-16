@@ -4,6 +4,8 @@ import java.util.Date;
 
 import org.springframework.beans.BeanUtils;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;

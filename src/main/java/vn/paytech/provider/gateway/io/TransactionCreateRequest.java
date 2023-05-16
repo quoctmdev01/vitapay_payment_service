@@ -3,12 +3,16 @@ package vn.paytech.provider.gateway.io;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+
+import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import vn.paytech.provider.gateway.common.JConstants.TransactionStatus;
 
 @Getter
 @Setter
+@Data
 public class TransactionCreateRequest {
 	private String id;
 	private Long fromUserId;
@@ -20,6 +24,10 @@ public class TransactionCreateRequest {
 	private String content;
 	private String status;
 	private String signature;
+	
+	public TransactionCreateRequest() {
+    	
+    }
 
 	public TransactionCreateRequest(String bankCode, Long fromUser, Long toUser, Long amount, Long fee, TransactionStatus status) {
 		this.fromUserId = fromUser;
@@ -29,6 +37,7 @@ public class TransactionCreateRequest {
 		this.bankCode = bankCode;
 		this.status = status.name();
 	}
+	
 	
 	public String generateSignature() {
 		StringBuilder sb = new StringBuilder();
