@@ -110,8 +110,4 @@ public class Transaction {
     public Transaction(TransactionCreateRequest request) {
 		BeanUtils.copyProperties(request, this);
 	}
-    
-    public Transaction(TransactionCreateResponse response) {
-		BeanUtils.copyProperties(response, this);
-	}
 }
