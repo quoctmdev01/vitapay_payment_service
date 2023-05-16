@@ -48,7 +48,7 @@ public class TransactionServiceClient extends BaseServiceClient {
 			 */
 			
 			TransactionStatus status = TransactionStatus.CREATED;
-			TransactionCreateRequest requestCreateTransaction = new TransactionCreateRequest(request, fromUser, toUser, amount, fee, status);
+			TransactionCreateRequest requestCreateTransaction = new TransactionCreateRequest(request.getBankCode(), fromUser, toUser, amount, fee, status);
 			
 			log.info("requestCreateTransaction: {}", mapper.writeValueAsString(requestCreateTransaction));
 			

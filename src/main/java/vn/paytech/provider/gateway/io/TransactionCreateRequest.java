@@ -21,12 +21,12 @@ public class TransactionCreateRequest {
 	private String status;
 	private String signature;
 
-	public TransactionCreateRequest(QRCodeRequest request, Long fromUser, Long toUser, Long amount, Long fee, TransactionStatus status) {
+	public TransactionCreateRequest(String bankCode, Long fromUser, Long toUser, Long amount, Long fee, TransactionStatus status) {
 		this.fromUserId = fromUser;
 		this.toUserId = toUser;
 		this.amount = amount;
 		this.fee = fee;
-		this.bankCode = request.getBankCode();
+		this.bankCode = bankCode;
 		this.status = status.name();
 	}
 	
