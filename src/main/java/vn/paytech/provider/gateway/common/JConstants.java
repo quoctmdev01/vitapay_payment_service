@@ -94,6 +94,40 @@ public class JConstants {
 		}
 	}
 	
+	public static enum PaymentStatus {
+		CREATED("KHỞI TẠO"), REDIRECT("CHUYỂN TIẾP"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"),
+		PROCESSING("PROCESSING"), PENDING("PENDING"), LINKED("ĐÃ LIÊN KẾT"), INIT_LINK("TẠO LIÊN KẾT"),
+		OTP("CONFIRM OTP"), BLOCK("BLOCK"), CONFIRMED("CONFIRMED"), PASSWORD("PASSWORD"), SETTLED("SETTLED"),
+		AUTHORIZING("AUTHORIZING"), AUTHORIZED("AUTHORIZED"), REFUNDED("HOÀN TIỀN"), UNLINK("HỦY LIÊN KẾT"),
+		REFUND_PENDING("Đang chờ hoàn tiền"), VA_QRCODE_CREATE_PENDING("Đang chờ tạo VA và QRCode"), VA_CREATE_FAILED("Lỗi tạo VA"),
+		QRCODE_CREATE_FAILED("Lỗi tạo QRCode"), VA_QRCODE_CREATED_SUCCESS("Khởi tạo VA và QRCode thành công"),
+		TXN_UPDATE_PENDING_START("Chuẩn bị update Transaction sang Pending"),
+		TXN_UPDATE_PENDING_SUCCESS("Update Transaction sang Pending thành công"),
+		TXN_UPDATE_PENDING_FAILED("Update Transaction sang Pending thất bại"), TXN_PENDING("Giao dịch đang chờ xử lý"), ORDER_PENDING("Đơn hàng đang chờ xử lý");
+
+		public final String value;
+
+		PaymentStatus(String value) {
+			this.value = value;
+		}
+	}
+	
+	public static enum TransactionType {
+		TRANSFER("Chuyển tiền"), WITHDRAW("Rút tiền"), FEE("Phí Rút tiền"), DEPOSIT("Nạp tiền"), NAPAS("NAPAS"), PAYMENT("Thanh toán"),
+		TOPUP("Nạp tiền điện thoại"), CASH("GD tiền mặt"), LINK_BANK("Liên kết"), UNLINK_BANK("Hủy liên kết"),
+		RELEASE("Nạp toup"), CARD("GD thẻ"), RECEIVE_TRANSFER("Nhận tiền"), ALL("Tất cả giao dịch"), REGISTER_PAYMENT_ONLINE("Đăng ký thanh toán trực tuyến"); // danh cho
+																										// kiểm tra
+																										// điều kiện
+																										// thanh toán
+																										// (hạn mức)
+
+		public final String value;
+
+		TransactionType(String value) {
+			this.value = value;
+		}
+	}
+	
 	public static enum TransactionStatus {
 		CREATED("KHỞI TẠO"), REDIRECT("CHUYỂN TIẾP"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"),
 		PROCESSING("PROCESSING"), PENDING("PENDING"), LINKED("ĐÃ LIÊN KẾT"), INIT_LINK("TẠO LIÊN KẾT"),
@@ -104,6 +138,20 @@ public class JConstants {
 		public final String value;
 
 		TransactionStatus(String value) {
+			this.value = value;
+		}
+	}
+	
+	public static enum InvoiceStatus {
+		CREATED("KHỞI TẠO"), REDIRECT("CHUYỂN TIẾP"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"),
+		PROCESSING("PROCESSING"), PENDING("PENDING"), LINKED("ĐÃ LIÊN KẾT"), INIT_LINK("TẠO LIÊN KẾT"),
+		OTP("CONFIRM OTP"), BLOCK("BLOCK"), CONFIRMED("CONFIRMED"), PASSWORD("PASSWORD"), SETTLED("SETTLED"),
+		AUTHORIZING("AUTHORIZING"), AUTHORIZED("AUTHORIZED"), REFUNDED("HOÀN TIỀN"), UNLINK("HỦY LIÊN KẾT"),
+		REFUND_PENDING("Đang chờ hoàn tiền");
+
+		public final String value;
+
+		InvoiceStatus(String value) {
 			this.value = value;
 		}
 	}
@@ -144,6 +192,42 @@ public class JConstants {
 		public final int value;
 
 		RoutingStatus(int value) {
+			this.value = value;
+		}
+	}
+	
+	public static enum Method {
+		FORM("Form input"), WEB("WebPay"), WALLET("Wallet"), CARD("CARD"), QRCODE_VA("QRCODE_VA");
+
+		public final String value;
+
+		Method(String value) {
+			this.value = value;
+		}
+	}
+	
+	public enum TransferType {
+		INSTANT, PENDING, BATCH, UNDERGROUND
+	}
+	
+	public enum FeeType {
+		FREE, SENDER, RECEIVER,
+	}
+	
+	public enum EMoneyConst {
+		FUNCTION_VA_QRCODE("000110"),
+		
+		VA_QRCODE_TYPE_ONCE_LIMIT_TIME("ONLY"),
+		VA_QRCODE_TYPE_NOLIMIT_ALL("NO"),
+		VA_QRCODE_TYPE_MANY_LIMIT_TIME("MANY"),
+		
+		VA_QRCODE_PREFIX_REQUEST_ID("PAY"),
+		
+		;
+		
+		public final String value;
+		
+		EMoneyConst(String value) {
 			this.value = value;
 		}
 	}

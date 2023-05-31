@@ -41,6 +41,7 @@ import vn.paytech.provider.gateway.exception.NotFoundException;
 import vn.paytech.provider.gateway.exception.NotFoundInvoiceException;
 import vn.paytech.provider.gateway.exception.NotFoundOrderException;
 import vn.paytech.provider.gateway.exception.RestException;
+import vn.paytech.provider.gateway.exception.SaveDataException;
 import vn.paytech.provider.gateway.io.Rest;
 import vn.paytech.provider.gateway.service.I18nService;
 
@@ -51,6 +52,13 @@ public class ControllerException extends BaseController {
 
 	@Autowired
 	I18nService i18n;
+	
+	@ExceptionHandler(SaveDataException.class)
+    public final ResponseEntity<Rest> handleException(SaveDataException ex, WebRequest request) {
+//        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ex.getMessage());
+        Rest rest = new Rest(CommonCode.SYSTEM_ERROR.code, ex.getMessage());
+		return response(rest, HttpStatus.OK);
+    }
 	
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	@ExceptionHandler(MethodArgumentNotValidException.class)

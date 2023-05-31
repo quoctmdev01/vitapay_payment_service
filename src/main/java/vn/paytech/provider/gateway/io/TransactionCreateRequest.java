@@ -5,6 +5,7 @@ import java.net.URLEncoder;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,27 +16,37 @@ import vn.paytech.provider.gateway.common.JConstants.TransactionStatus;
 @Data
 public class TransactionCreateRequest {
 	private String id;
+	private String refId;
 	private Long fromUserId;
 	private Long toUserId;
 	private Long amount;
 	private Long fee;
+	private String feeType;
+	private String transferType;
 	protected String bankCode;
 	protected String verifyCode;
 	private String content;
 	private String status;
+	private String type;
+	private String method;
+	private String channel;
 	private String signature;
-	
-	public TransactionCreateRequest() {
-    	
-    }
+	private String parentId;
 
-	public TransactionCreateRequest(String bankCode, Long fromUser, Long toUser, Long amount, Long fee, TransactionStatus status) {
+	public TransactionCreateRequest(String orderId, String bankCode, String channel, Long fromUser, Long toUser, Long amount, Long fee, String feeType, String transferType, TransactionStatus status, String method, String type, String parentId) {
 		this.fromUserId = fromUser;
 		this.toUserId = toUser;
 		this.amount = amount;
 		this.fee = fee;
 		this.bankCode = bankCode;
 		this.status = status.name();
+		this.refId = orderId;
+		this.type= type;
+		this.feeType = feeType;
+		this.transferType = transferType;
+		this.method = method;
+		this.channel = channel;
+		this.parentId = parentId;
 	}
 	
 	

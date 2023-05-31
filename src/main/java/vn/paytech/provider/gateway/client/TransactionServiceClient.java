@@ -1,8 +1,10 @@
 package vn.paytech.provider.gateway.client;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Scope;
 import org.springframework.core.env.Environment;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -19,12 +21,15 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
+import vn.paytech.provider.gateway.common.JCode;
 import vn.paytech.provider.gateway.common.JConstants.TransactionStatus;
 import vn.paytech.provider.gateway.entity.Transaction;
-import vn.paytech.provider.gateway.io.QRCodeRequest;
+import vn.paytech.provider.gateway.exception.SaveDataException;
 import vn.paytech.provider.gateway.io.TransactionCreateRequest;
 import vn.paytech.provider.gateway.io.TransactionCreateResponse;
 import vn.paytech.provider.gateway.io.TransactionRequest;
+import vn.paytech.provider.gateway.io.emoney.QRCodeRequest;
+import vn.paytech.provider.gateway.service.TransactionService;
 import vn.paytech.provider.gateway.utils.CryptoSecurity;
 
 @Slf4j
@@ -35,20 +40,23 @@ public class TransactionServiceClient extends BaseServiceClient {
 	@Value("${transaction-service.api.baseUrl}")
 	private String transactionServiceBaseUrl;
 	
+	@Autowired
+	TransactionService transactionService;
+	
 	public TransactionServiceClient(RestTemplate restTemplate, Environment env, ObjectMapper mapper) {
 		super(restTemplate, env, mapper);
 	}
 
-	public TransactionCreateResponse create(QRCodeRequest request, Long fromUser, Long toUser, Long amount, Long fee) {
+	public TransactionCreateResponse create(String orderId, String bankCode, String channel, Long fromUser, Long toUser, Long amount, Long fee, String feeType, String transferType, String method, String type, String parentId) {
 		TransactionCreateResponse responseCreateTransaction = null;
 		String responseCreateTransactionStr = "";
 		try {
 			/**
 			 * for test
 			 */
-			
 			TransactionStatus status = TransactionStatus.CREATED;
-			TransactionCreateRequest requestCreateTransaction = new TransactionCreateRequest(request.getBankCode(), fromUser, toUser, amount, fee, status);
+			String signature;
+			TransactionCreateRequest requestCreateTransaction = new TransactionCreateRequest(orderId, bankCode, channel, fromUser, toUser, amount, fee, feeType, transferType, status, method, type, parentId);
 			
 			log.info("requestCreateTransaction: {}", mapper.writeValueAsString(requestCreateTransaction));
 			
@@ -58,7 +66,7 @@ public class TransactionServiceClient extends BaseServiceClient {
 			
 			CryptoSecurity cryptUtils = new CryptoSecurity("QRCodeKey/private-key.pem", null);
 			
-			String signature = cryptUtils.GetSignature256(requestCreateTransaction.generateSignature());
+			signature = cryptUtils.GetSignature256(requestCreateTransaction.generateSignature());
 			
 			log.info("signature: {}", signature);
 			
@@ -71,11 +79,23 @@ public class TransactionServiceClient extends BaseServiceClient {
 			headers.add("saveTrace", "false");
 						
         	HttpEntity<TransactionCreateRequest> requestEntity = new HttpEntity<>(requestCreateTransaction, headers);
-        	        	
-            ResponseEntity<TransactionCreateResponse> responseEntity = restTemplate.exchange(url, HttpMethod.POST, requestEntity, TransactionCreateResponse.class);
 
-            // get response
-            responseCreateTransaction = responseEntity.getBody();
+        	// định làm theo hướng chia nhỏ đến từng service nghiệp vụ
+//            ResponseEntity<TransactionCreateResponse> responseEntity = restTemplate.exchange(url, HttpMethod.POST, requestEntity, TransactionCreateResponse.class);
+//            responseCreateTransaction = responseEntity.getBody();
+        	
+        	// sau đó làm theo hướng viết tập trung và mở rộng service tổng để dễ trace log hơn, dễ mở rộng hơn
+        	responseCreateTransaction = new TransactionCreateResponse();
+        	responseCreateTransaction.setStatus(JCode.SUCCESS);
+        	responseCreateTransaction.setMessage("Thành công");
+        	try {
+        		Transaction transaction = transactionService.create(requestCreateTransaction);
+            	responseCreateTransaction.setData(transaction);
+        	} catch (DataAccessException e) {
+    			log.error("Lỗi khi lưu dữ liệu giao dịch: " + e.getMessage(), e);
+    	        throw new SaveDataException("Khởi tạo giao dịch không thành công. Vui lòng thử lại!");
+    		}
+        	
             
             log.info("responseCreateTransaction: {}", mapper.writeValueAsString(responseCreateTransaction));
             

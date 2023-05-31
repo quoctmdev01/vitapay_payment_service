@@ -43,9 +43,12 @@ import vn.paytech.provider.gateway.common.JCode.ProviderCode;
 import vn.paytech.provider.gateway.entity.Trace;
 import vn.paytech.provider.gateway.filter.RequestContextHolder;
 import vn.paytech.provider.gateway.io.Rest;
+import vn.paytech.provider.gateway.service.InvoiceService;
+import vn.paytech.provider.gateway.service.OrderService;
 import vn.paytech.provider.gateway.service.PaymentService;
 import vn.paytech.provider.gateway.service.TraceService;
 import vn.paytech.provider.gateway.service.TransactionService;
+import vn.paytech.provider.gateway.service.WalletService;
 import vn.paytech.provider.gateway.utils.Utils;
 
 
@@ -70,6 +73,12 @@ public class BaseController {
 	@Autowired
 	RestTemplate rest;
 	
+	@Value("${vitapay-wallet-service.emoney-user}")
+	protected Long emoneyUserId;
+	
+	@Value("${vitapay-wallet-service.vitapay-user}")
+	protected Long vitapayUserId;
+	
 	@Autowired
 	protected ApplicationContext context;
 		
@@ -78,6 +87,15 @@ public class BaseController {
 	
 	@Autowired
 	protected TransactionService transactionService;
+	
+	@Autowired
+	protected OrderService orderService;
+	
+	@Autowired
+	protected WalletService walletService;
+	
+	@Autowired
+	protected InvoiceService invoiceService;
 	
 	public String requestBody;
 	public Date requestTime;

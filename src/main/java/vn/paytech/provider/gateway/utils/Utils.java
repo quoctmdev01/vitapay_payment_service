@@ -139,6 +139,41 @@ public class Utils {
             return transCode;
         }
     }
+	
+	public static String generateTransactionCode(int charNum) throws NoSuchAlgorithmException {
+        synchronized (lock) {
+            while (generating) {
+                try {
+                    lock.wait();
+                } catch (InterruptedException e) {
+                    // Xử lý ngoại lệ
+                    // ...
+                }
+            }
+
+            generating = true;
+
+            // Tạo chuỗi salt ngẫu nhiên
+            String salt = Long.toString(Instant.now().toEpochMilli());
+
+            // Tạo đối tượng MessageDigest với thuật toán SHA-256
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
+            // Tính toán mã băm từ thời gian hiện tại và salt
+            byte[] hash = digest.digest((Instant.now().toString() + salt).getBytes());
+
+            // Chuyển đổi mã băm thành chuỗi transCode có 10 ký tự bằng cách sử dụng Base64 encoding
+            String transCode = Base64.getEncoder().encodeToString(hash);
+            transCode = transCode.replaceAll("[^A-Za-z0-9]", ""); // Loại bỏ các ký tự đặc biệt
+            
+//            transCode = transCode.substring(0, 10); // Lấy 10 ký tự đầu tiên
+
+            generating = false;
+            lock.notifyAll();
+
+            return transCode;
+        }
+    }
 
 	public static String generateTID() {
 		Long random = Long.valueOf(Utils.uniqueNumeric(5));

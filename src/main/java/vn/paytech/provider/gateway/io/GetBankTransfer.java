@@ -5,10 +5,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-public class QRCodeRequest {
+public class GetBankTransfer {
+	String channel;
 	String orderId;
-	String phone;
-	String email;
-	String identity;
-	String bankCode;
 }

@@ -2,7 +2,17 @@ package vn.paytech.provider.gateway.entity;
 
 import javax.persistence.*;
 
+import org.springframework.beans.BeanUtils;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import lombok.Data;
+import vn.paytech.provider.gateway.common.JConstants.PaymentStatus;
+import vn.paytech.provider.gateway.common.JConstants.TransactionStatus;
+import vn.paytech.provider.gateway.common.JConstants.TransactionType;
+import vn.paytech.provider.gateway.io.vitapay.PaymentVO;
+import vn.paytech.provider.gateway.io.vitapay.VO;
+import vn.paytech.provider.gateway.utils.Utils;
 
 import java.util.Date;
 
@@ -69,6 +79,15 @@ public class Payment {
     @Column(name = "payer_name", length = 250)
     private String payerName;
     
+    @Column(name = "payer_email", length = 50)
+    private String payerEmail;
+    
+    @Column(name = "payer_identity", length = 20)
+    private String payerIdentity;
+    
+    @Column(name = "payer_phone", length = 12)
+    private String payerPhone;
+    
     @Column(name = "card_number", length = 50)
     private String cardNumber;
     
@@ -100,5 +119,46 @@ public class Payment {
 	@PreUpdate
 	protected void onUpdate() {
 		updateDate = new Date();
+	}
+	
+	public Payment() {
+		
+	}
+	
+	public void setStatus(String status) {
+		if(Utils.isNotEmpty(this.content)) {
+			this.content += " => " + status;
+		}
+		this.status = status;
+	}
+	
+	public void setStatus(PaymentStatus status) {
+		if(Utils.isNotEmpty(this.content)) {
+			this.content += " => " + status.name();
+		}
+		this.status = status.name();
+	}
+
+	public Payment(Transaction transaction) {
+		this.id = transaction.getId();
+		this.orderId = transaction.getRefId();
+		this.amount = transaction.getAmount() + transaction.getFee();
+		this.type = transaction.getType();
+		this.bankCode = transaction.getBankCode();
+		this.method = transaction.getMethod();
+	}
+	
+	@JsonIgnore
+	public PaymentVO getVO() {
+		PaymentVO response = new PaymentVO();
+		BeanUtils.copyProperties(this, response);
+		response.setStatus(new VO(status, PaymentStatus.valueOf(status).value));
+		try {
+			response.setType(new VO(status, TransactionType.valueOf(type).value));
+
+		} catch (Exception e) {
+			// TODO: handle exception
+		}
+		return response;
 	}
 }

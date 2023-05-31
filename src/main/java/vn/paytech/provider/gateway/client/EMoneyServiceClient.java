@@ -1,5 +1,8 @@
 package vn.paytech.provider.gateway.client;
 
+import java.security.NoSuchAlgorithmException;
+import java.util.Map;
+
 import javax.annotation.PostConstruct;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +16,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -22,9 +27,12 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
-import vn.paytech.provider.gateway.io.QRCodeEMoneyRequest;
-import vn.paytech.provider.gateway.io.QRCodeEMoneyResponse;
+import vn.paytech.provider.gateway.common.JConstants;
+import vn.paytech.provider.gateway.common.JConstants.EMoneyConst;
+import vn.paytech.provider.gateway.io.emoney.QRCodeEMoneyRequest;
+import vn.paytech.provider.gateway.io.emoney.QRCodeEMoneyResponse;
 import vn.paytech.provider.gateway.utils.CryptoSecurity;
+import vn.paytech.provider.gateway.utils.DateUtils;
 import vn.paytech.provider.gateway.utils.Utils;
 
 @Slf4j
@@ -35,7 +43,7 @@ public class EMoneyServiceClient extends BaseServiceClient {
 	@PostConstruct
 	public void init() {
 		if(Utils.isNotProduct(env)) {
-			emoneyBaseUrl = "http://172.16.1.177:6768";
+//			emoneyBaseUrl = "http://172.16.1.177:6768";
 		}
 	}
 
@@ -43,57 +51,48 @@ public class EMoneyServiceClient extends BaseServiceClient {
         super(restTemplate, env, mapper);
     }
 	
-	public QRCodeEMoneyResponse requestQRCodeVA() {
+	public QRCodeEMoneyResponse requestQRCodeVA(String requestId, String mappingId, Long amount, String issuerId, String memo, String fullName, String email, String phoneNumber, String idNo) throws NoSuchAlgorithmException {
 		QRCodeEMoneyResponse response = null;
 		String responseStr = null;
 		
 		try {
-			/**
-			 * for test
-			 */
-			String bankId = "123";
-			String accountId = "345";
-			Long amount = 10000L;
-			String message = "hello";
-			String guid = "A000000727";
-			String serviceCode = "QRIBFTTA";
-			String transactionCurrency = "VND";
-			String countryCode = "VN";
-			String barCodeFormat = "QR_CODE";
-			String width = "512";
-			String height = "512";
-			
-			QRCodeEMoneyRequest qrCodeRequest2EMoney = new QRCodeEMoneyRequest(bankId, accountId, amount, message, guid, serviceCode, transactionCurrency, countryCode, barCodeFormat, width, height);
-			
-			log.info("qrCodeRequest2EMoney: " + mapper.writeValueAsString(qrCodeRequest2EMoney));
-			
-			String qrCodeRequest2EMoneyQueryString = qrCodeRequest2EMoney.toQueryString();
-			
-			log.info("qrCodeRequest2EMoney query string: " + qrCodeRequest2EMoneyQueryString);
-			
-			String url = emoneyBaseUrl + "/api/v1/qr/base64?" + qrCodeRequest2EMoneyQueryString;
+			String url = emoneyBaseUrl;
 			
 			log.info("qrCodeRequest2EMoney url: " + url);
 			
+			HttpHeaders headers = new HttpHeaders();
+			headers.add("requestId", requestId);
+			headers.add("accountId", emoneyAccountId);
+			headers.add("partnerId", emoneyPartnerId);
+			String requestTime = DateUtils.toNow();
+			headers.add("requestTime", requestTime);
+			
 			CryptoSecurity cryptUtils = new CryptoSecurity("QRCodeKey/private-key.pem", null);
 			
-			String signature = cryptUtils.GetSignature256(qrCodeRequest2EMoneyQueryString);
+			String signature = cryptUtils.GetSignature256(emoneyPartnerId + emoneyAccountId + requestId + requestTime);
+			log.info("signature: {}", signature);
+			headers.add("signature", signature);
 			
-			log.info("signature: " + signature);
+			log.info("headers: {}" , headers);
 			
-			HttpHeaders headers = new HttpHeaders();
-			headers.add("Signature", signature);
-						
-        	HttpEntity<QRCodeEMoneyRequest> requestEntity = new HttpEntity<>(headers);
+			String beginAt = DateUtils.toNow();
+			String endAt = DateUtils.formatDate(DateUtils.addMinutes(30), JConstants.yyyyMMddHHmmss);
+			QRCodeEMoneyRequest qrCodeRequest2EMoney = new QRCodeEMoneyRequest(EMoneyConst.FUNCTION_VA_QRCODE.value, mappingId, EMoneyConst.VA_QRCODE_TYPE_ONCE_LIMIT_TIME.value, amount, issuerId, memo, fullName, email, phoneNumber, idNo, beginAt, endAt);
+			
+			MultiValueMap<String, String> request = qrCodeRequest2EMoney.convertToMultiValueMap();
+			
+			log.info("qrCodeRequest2EMoney: {}", mapper.writeValueAsString(request));
+			
+			HttpEntity<MultiValueMap<String, String>> requestEntity = new HttpEntity<MultiValueMap<String, String>>(request, headers);
         	
         	log.info("headers: {}" , headers);
         	        	
-            ResponseEntity<String> responseEntity = restTemplate.exchange(url, HttpMethod.GET, requestEntity, String.class);
+            ResponseEntity<QRCodeEMoneyResponse> responseEntity = restTemplate.exchange(url, HttpMethod.POST, requestEntity, QRCodeEMoneyResponse.class);
 
             // get response
-            response = new QRCodeEMoneyResponse(responseEntity.getBody());
+            response = responseEntity.getBody();
             
-            log.info("QRCodeEMoneyResponse: " + mapper.writeValueAsString(response));
+            log.info("QRCodeEMoneyResponse: {}", mapper.writeValueAsString(response));
             
             return response;
         } catch (HttpClientErrorException e) {

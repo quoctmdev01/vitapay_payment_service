@@ -46,14 +46,20 @@ public class RequestFilter implements Filter {
 
 	private static Logger log = LoggerFactory.getLogger(RequestFilter.class);
 
-	@Autowired
-	TraceService traceService;
+//	@Autowired
+	private final TraceService traceService;
 
-	@Autowired
-	Tracer tracer;
+//	@Autowired
+	private final Tracer tracer;
 
-	@Autowired
-	ObjectMapper mapper;
+//	@Autowired
+	private final ObjectMapper mapper;
+	
+	public RequestFilter(TraceService traceService, Tracer tracer, ObjectMapper mapper) {
+        this.tracer = tracer;
+        this.mapper = mapper;
+        this.traceService = traceService;
+    }
 
 	@Override
 	public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain)

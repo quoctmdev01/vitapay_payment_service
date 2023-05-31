@@ -6,9 +6,11 @@ import org.springframework.beans.BeanUtils;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
+import vn.paytech.provider.gateway.common.JConstants.TransactionStatus;
 import vn.paytech.provider.gateway.io.TransactionCreateRequest;
 import vn.paytech.provider.gateway.io.TransactionCreateResponse;
 
@@ -109,7 +111,22 @@ public class Transaction {
 
     // constructors, getters and setters
     
+    public Transaction() {
+    	
+    }
+    
     public Transaction(TransactionCreateRequest request) {
 		BeanUtils.copyProperties(request, this);
+//		this.status = request.getStatus();
+		this.createDate = new Date();
+		this.updateDate = new Date();
+	}
+    
+    public void setStatus(String status) {
+		this.status = status;
+	}
+
+	public void setStatus(TransactionStatus status) {
+		this.status = status.name();
 	}
 }

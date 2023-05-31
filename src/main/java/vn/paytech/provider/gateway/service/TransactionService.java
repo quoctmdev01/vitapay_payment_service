@@ -1,5 +1,8 @@
 package vn.paytech.provider.gateway.service;
 
+import java.util.List;
+import java.util.Optional;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -19,5 +22,14 @@ public class TransactionService {
 	
 	public Transaction save(Transaction transaction) {
 		return transactionRepository.save(transaction);
+	}
+
+	public Optional<Transaction> findById(String id) {
+		return transactionRepository.findById(id);
+	}
+
+	public List<Transaction> findByParentId(String parentId) {
+		List<Transaction> transactions = transactionRepository.findByParentId(parentId);
+		return transactions;
 	}
 }
