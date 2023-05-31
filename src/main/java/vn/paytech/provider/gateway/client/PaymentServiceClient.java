@@ -78,7 +78,7 @@ public class PaymentServiceClient {
 		if(templateSetting != null) {
 			// tính phí theo công thức
 			double feeDouble = (templateSetting.getTransactionProcessingFee()
-					+ (templateSetting.getPaymentFee() * amount) / 100.0) * (templateSetting.getUserFeePercent() * 100.0);
+					+ (templateSetting.getPaymentFee() * amount) / 100.0) * (templateSetting.getUserFeePercent() / 100.0);
 			
 			// làm tròn lên
 			fee = (long) Math.ceil(feeDouble); 
