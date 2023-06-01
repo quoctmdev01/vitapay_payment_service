@@ -526,7 +526,7 @@ public class PaymentController extends BaseController {
 		 * Gọi sang EMoney tạo QRCode và VA
 		 */
 		String mappingId = payment.getId();
-		QRCodeEMoneyResponse responseEMoney = emoneyServiceClient.requestQRCodeVA(requestId, mappingId, transaction.getAmount(), request.getBankCode().toUpperCase(), "", request.getFullName(), request.getEmail(), request.getPhone(), request.getIdNo());
+		QRCodeEMoneyResponse responseEMoney = emoneyServiceClient.requestQRCodeVA(requestId, mappingId, transaction.getAmount() + transaction.getFee(), request.getBankCode().toUpperCase(), "", request.getFullName(), request.getEmail(), request.getPhone(), request.getIdNo());
 		if(responseEMoney == null) {
 			try {
 				payment.setStatus(PaymentStatus.VA_CREATE_FAILED);
