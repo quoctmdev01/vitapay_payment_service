@@ -35,8 +35,10 @@ import vn.paytech.provider.gateway.common.URI;
 import vn.paytech.provider.gateway.entity.Invoice;
 import vn.paytech.provider.gateway.entity.Order;
 import vn.paytech.provider.gateway.entity.Payment;
+import vn.paytech.provider.gateway.entity.ProductCost;
 import vn.paytech.provider.gateway.entity.TemplateSetting;
 import vn.paytech.provider.gateway.entity.Transaction;
+import vn.paytech.provider.gateway.entity.User;
 import vn.paytech.provider.gateway.common.JConstants.EMoneyConst;
 import vn.paytech.provider.gateway.common.JConstants.FeeType;
 import vn.paytech.provider.gateway.common.JConstants.FormatType;
@@ -59,6 +61,7 @@ import vn.paytech.provider.gateway.io.vitapay.ApprovePaymentResponse;
 import vn.paytech.provider.gateway.service.TemplateMerchantMappingService;
 import vn.paytech.provider.gateway.service.TemplateService;
 import vn.paytech.provider.gateway.service.TemplateSettingService;
+import vn.paytech.provider.gateway.service.UserService;
 import vn.paytech.provider.gateway.utils.Utils;
 
 @RestController
@@ -75,8 +78,9 @@ public class PaymentController extends BaseController {
 	private final TemplateService templateService;
 	private final TemplateSettingService templateSettingService;
 	private final TemplateMerchantMappingService templateMerchantMappingService;
+	private final UserService userService;
 	
-	public PaymentController(EMoneyServiceClient emoneyServiceClient, TransactionServiceClient transactionServiceClient, OrderServiceClient orderServiceClient, VitapayWalletApiServiceClient vitapayServiceClient, PaymentServiceClient paymentServiceClient, TemplateService templateService, TemplateSettingService templateSettingService, TemplateMerchantMappingService templateMerchantMappingService) {
+	public PaymentController(EMoneyServiceClient emoneyServiceClient, TransactionServiceClient transactionServiceClient, OrderServiceClient orderServiceClient, VitapayWalletApiServiceClient vitapayServiceClient, PaymentServiceClient paymentServiceClient, TemplateService templateService, TemplateSettingService templateSettingService, TemplateMerchantMappingService templateMerchantMappingService, UserService userService) {
 		this.templateService = templateService;
 		this.templateSettingService = templateSettingService;
 		this.templateMerchantMappingService =templateMerchantMappingService;
@@ -85,6 +89,7 @@ public class PaymentController extends BaseController {
 		this.orderServiceClient = orderServiceClient;
 		this.vitapayServiceClient = vitapayServiceClient;
 		this.paymentServiceClient = paymentServiceClient;
+		this.userService = userService;
 	}
 	
 	@CrossOrigin(origins = "*")
@@ -246,6 +251,13 @@ public class PaymentController extends BaseController {
 			throw new RestException(OrderCode.ORDER_STATUS_APPROVED.code, "Đơn hàng đã hoàn thành, không được phép thực hiện lại");
 		}
 		
+		// tìm user merchant
+		String orderChannel = order.getChannel();
+//		User channelUser = userService.findByUserName(orderChannel.toUpperCase());
+//		if(channelUser == null) {
+//			throw new RestException("099", "Không tìm thấy thông tin merchant");
+//		}
+		
 		List<Map<String, Object>> lstBillIds = orderService.getBills(order);
 		
 		if(lstBillIds.size() < 1) {
@@ -302,7 +314,7 @@ public class PaymentController extends BaseController {
 		}
 		
 		// bắt đầu thu tiền giao dịch cha
-		// ghi nợ fromUser = emoney >> thu của user amount + fee
+		// ghi nợ fromUser = emoney >> thu của user amount + fee của emoney
 		int affectedRow = walletService.updateBalanceProc(- parentTransaction.getAmount() - parentTransaction.getFee(), parentTransaction.getFromUserId(), parentTransaction.getId());
 		if(affectedRow < 1) {
 			// ????
@@ -326,22 +338,40 @@ public class PaymentController extends BaseController {
 	        throw new SaveDataException("Lỗi cập nhật trạng thái giao dịch! Vui lòng thử lại!");
 		}
 		
+		
+		Transaction childTransaction = null;
+		
+		
+		String orderType = order.getType();
+		String method = Method.QRCODE_VA.name();
+		String parentId = parentTransaction.getId();
+		
+		Long fromUserId = parentTransaction.getToUserId();
+		Long toUserId = order.getMerchantId();
+		Long fee = 0L; // cần tính toán fee ???
+		String feeType = FeeType.FREE.name();	// dựa theo cấu hình fee
+		String transferType = TransferType.INSTANT.name();
+		
+		
+		
 		for(Map<String, Object> bill: lstBillIds) {
 			long billAmount = Long.parseLong(bill.get(FormatType.CURRENCY.name()).toString());
+			long cost = 0L;
+			// tính chiết khấu nhà cung cấp cho vitapay
+			List<ProductCost> listProductCost = paymentServiceClient.getProductCostFromProvider(order.getProvider().getName(), order.getProviderCode());
+			listProductCost = paymentServiceClient.getProductCostMinMaxBetween(listProductCost, billAmount);
 			
-			Transaction childTransaction = null;
+			ProductCost productCost = paymentServiceClient.getProductCostHightestPriority(listProductCost);
+			
+			if(productCost.isDirect() && productCost.getPrice() != null && productCost.getPrice() > 0) {
+				cost = productCost.getPrice();
+			}
 
-			Long fromUserId = parentTransaction.getToUserId();
-			Long toUserId = order.getMerchantId();
-			Long fee = 0L; // cần tính toán fee ???
-			String feeType = FeeType.FREE.name();	// dựa theo cấu hình fee
-			String transferType = TransferType.INSTANT.name();
+			
 			
 //			Long amount = billAmount;
-			String method = Method.QRCODE_VA.name();
-			String orderType = order.getType();
-			String orderChannel = order.getChannel();
-			String parentId = parentTransaction.getId();
+			
+			
 			TransactionCreateResponse transactionCreateResponse = transactionServiceClient.create(order.getId(), parentTransaction.getBankCode(), orderChannel, fromUserId, toUserId, billAmount, fee, feeType, transferType, method, orderType, parentId);
 			if(!transactionCreateResponse.getStatus().equals(JCode.SUCCESS)) {
 				throw new RestException(transactionCreateResponse.getStatus(), transactionCreateResponse.getMessage());
@@ -401,13 +431,13 @@ public class PaymentController extends BaseController {
 			
 			// bắt đầu thu tiền giao dịch con
 			// ghi nợ fromUser = vitapay >> thu tiền của vitapay amount
-			affectedRow = walletService.updateBalanceProc(-childTransaction.getAmount(), childTransaction.getFromUserId(), childTransaction.getId());
+			affectedRow = walletService.updateBalanceProc(- childTransaction.getAmount() - cost, childTransaction.getFromUserId(), childTransaction.getId());
 			if(affectedRow < 1) {
 				// ????
 				throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
 			}
 			// ghi có toUser: merchant_id >> trả cho nhà cung cấp amount
-			affectedRow = walletService.updateBalanceProc(+childTransaction.getAmount(), childTransaction.getToUserId(), childTransaction.getId());
+			affectedRow = walletService.updateBalanceProc(+ childTransaction.getAmount() + cost, childTransaction.getToUserId(), childTransaction.getId());
 			if(affectedRow < 1) {
 				// ???
 				throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
@@ -461,7 +491,8 @@ public class PaymentController extends BaseController {
 		 */
 		Long fromUserId = emoneyUserId; // cần get User ra
 		Long toUserId = vitapayUserId; // cần get User ra
-		Long fee = 0L; // cần tính toán fee
+		Long userFee = 0L; // fee user chịu
+		Long merchantFee = 0L; // fee merchant chịu
 		String method = Method.QRCODE_VA.name();
 		Long orderAmount = order.getAmount();
 		
@@ -469,26 +500,26 @@ public class PaymentController extends BaseController {
 		// 1. tìm cấu hình theo kênh thanh toán
 		TemplateSetting templateSetting = paymentServiceClient.getTemplateSettingByChannelAndMethod(method, orderAmount, order.getChannel());
 		if(templateSetting != null) {
-			fee = paymentServiceClient.getFeeFromTemplateSettingForUser(templateSetting, orderAmount);
+			userFee = paymentServiceClient.getFeeFromTemplateSettingForUser(templateSetting, orderAmount);
+			merchantFee = paymentServiceClient.getFeeFromTemplateSettingForMerchant(templateSetting, orderAmount);
 		}
 		
 		String feeType = FeeType.FREE.name();	// dựa theo cấu hình fee
 		
-		if(fee > 0) {
+		if(userFee > 0) {
 			feeType = FeeType.SENDER.name();
 		}
 		
 		String transferType = TransferType.INSTANT.name();
 		
-		
-		
 		String type = order.getType();
 		String orderChannel = order.getChannel();
-		TransactionCreateResponse transactionCreateResponse = transactionServiceClient.create(request.getOrderId(), request.getBankCode(), orderChannel, fromUserId, toUserId, orderAmount, fee, feeType, transferType, method, type, null);
+		TransactionCreateResponse transactionCreateResponse = transactionServiceClient.create(request.getOrderId(), request.getBankCode(), orderChannel, fromUserId, toUserId, orderAmount, userFee, feeType, transferType, method, type, null);
 		if(!transactionCreateResponse.getStatus().equals(JCode.SUCCESS)) {
 			throw new RestException(transactionCreateResponse.getStatus(), transactionCreateResponse.getMessage());
 		}
 		Transaction transaction = transactionCreateResponse.getData();
+
 		/** 
 		 * khởi tạo payment db với method VA
 		 * insert payment có status = CREATED
@@ -601,7 +632,7 @@ public class PaymentController extends BaseController {
 		
 		log.info("resp: {}", mapper.writeValueAsString(response(responseEMoney).getBody()));
 		
-		
+		responseEMoney.setTransaction(transaction);
 		return response(responseEMoney);
 	}
 }

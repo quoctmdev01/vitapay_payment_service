@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -87,19 +88,60 @@ public class PaymentServiceClient {
 		return fee;
 	}
 	
-	public ProductCost getProductCostFromProvider(String providerCode, String productCode) {
+	public Long getFeeFromTemplateSettingForMerchant(TemplateSetting templateSetting, Long amount) {
+		Long fee = 0L;
+		
+		if(templateSetting != null) {
+			// tính phí theo công thức
+			double feeDouble = (templateSetting.getTransactionProcessingFee()
+					+ (templateSetting.getPaymentFee() * amount) / 100.0) * (1 - (templateSetting.getUserFeePercent() / 100.0));
+			
+			// làm tròn lên
+			fee = (long) Math.ceil(feeDouble); 
+		}
+		
+		return fee;
+	}
+	
+	public List<ProductCost> getProductCostFromProvider(String providerCode, String productCode) {
 		List<ProductCost> productCosts = productCostService.findByProviderCodeAndProductCode(providerCode, productCode);
 		
-		Optional<ProductCost> highestPriorityProductCostWithStatus = productCosts.stream()
+		List<ProductCost> listProductCost = productCosts.stream()
 		        .filter(ProductCost::isActive)
-		        .max(Comparator.comparingInt(ProductCost::getPriority));
+		        .collect(Collectors.toList());
+		return listProductCost;
+		
+//		List<ProductCost> highestPriorityProductCostWithStatus = productCosts.stream()
+//		        .filter(ProductCost::isActive)
+//		        .max(Comparator.comparingInt(ProductCost::getPriority));
+		
+//		if (highestPriorityProductCostWithStatus.isPresent()) {
+//		    ProductCost productCostWithHighestPriorityAndStatus = highestPriorityProductCostWithStatus.get();
+//
+//		    return productCostWithHighestPriorityAndStatus;
+//		}
+//		
+//		return null;
+	}
+	
+	public List<ProductCost> getProductCostMinMaxBetween(List<ProductCost> productCosts, Long amount) {
+		List<ProductCost> listProductCost = productCosts.stream()
+	        .filter(pc -> pc.getMin() <= amount && pc.getMax() >= amount)
+	        .collect(Collectors.toList());
+		
+		return listProductCost;
+	}
+	
+	public ProductCost getProductCostHightestPriority(List<ProductCost> productCosts) {
+		Optional<ProductCost> highestPriorityProductCostWithStatus = productCosts.stream().max(Comparator.comparingInt(ProductCost::getPriority));
 		
 		if (highestPriorityProductCostWithStatus.isPresent()) {
 		    ProductCost productCostWithHighestPriorityAndStatus = highestPriorityProductCostWithStatus.get();
-
+	
 		    return productCostWithHighestPriorityAndStatus;
 		}
 		
 		return null;
 	}
+	
 }

@@ -49,6 +49,9 @@ public class ProductCost {
 
     @Column(name = "rate")
     private Double rate;
+    
+    @Column(name = "direct")
+    private boolean direct;
 
     @Column(name = "active")
     private boolean active;

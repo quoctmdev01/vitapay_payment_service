@@ -8,6 +8,7 @@ import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
+import vn.paytech.provider.gateway.entity.Transaction;
 
 @Getter
 @Setter
@@ -15,4 +16,5 @@ public class QRCodeEMoneyResponse extends BaseResponse {
 	Partner partner;
 	Account account;
 	List<Resource> resources;
+	Transaction transaction;
 }
