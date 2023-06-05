@@ -39,12 +39,10 @@ public class User {
     private String postCode;
     private String clientType;
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")
-    @Temporal(TemporalType.DATE)
     private LocalDateTime birthDate;
     private String identity;
     private Integer version;// will remove deprecate
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd-MM-yyyy")
-    @Temporal(TemporalType.DATE)
     private LocalDateTime identityDate;
 
     @Length(max = 1024)
