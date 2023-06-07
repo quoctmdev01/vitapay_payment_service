@@ -53,6 +53,11 @@ public class Order {
 	private String serviceProvider;
 	private String providerCode;
 	private String serviceCode;
+	
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "discount_id")
+	private Discount discount;
+	
 	private String payerName;
 	private String payerEmail;
 	private String payerPhone;

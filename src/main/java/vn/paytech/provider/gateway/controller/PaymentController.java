@@ -137,6 +137,10 @@ public class PaymentController extends BaseController {
 		}
 		Order order = _order.get();
 		
+		// tạm remove discount
+		order.setDiscount(null);
+		orderService.save(order);
+		
 		Long fee = 0L;
 		
 		TemplateSetting templateSetting = paymentServiceClient.getTemplateSettingByChannelAndMethod(method, order.getAmount(), payChannel);
@@ -625,6 +629,10 @@ public class PaymentController extends BaseController {
 			log.info("Khởi tạo VA_QRCode thành công! Cập nhật trạng thái payment > VA_QRCODE_CREATED_SUCCESS");
 			payment.setStatus(PaymentStatus.VA_QRCODE_CREATED_SUCCESS);
 			payment = paymentService.save(payment);
+			
+			// tạm bỏ discount khi dùng VA
+			order.setDiscount(null);
+			order = orderService.save(order);
 		} catch (DataAccessException e) {
 			log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
 	        throw new SaveDataException("Khởi tạo giao dịch không thành công. Vui lòng thử lại!");
