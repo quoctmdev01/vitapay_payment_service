@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.validation.Valid;
+
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -38,7 +40,7 @@ import vn.paytech.provider.gateway.entity.Payment;
 import vn.paytech.provider.gateway.entity.ProductCost;
 import vn.paytech.provider.gateway.entity.TemplateSetting;
 import vn.paytech.provider.gateway.entity.Transaction;
-import vn.paytech.provider.gateway.entity.User;
+import org.springframework.validation.BindingResult;
 import vn.paytech.provider.gateway.common.JConstants.EMoneyConst;
 import vn.paytech.provider.gateway.common.JConstants.FeeType;
 import vn.paytech.provider.gateway.common.JConstants.FormatType;
@@ -475,7 +477,7 @@ public class PaymentController extends BaseController {
 	@ResponseBody
 	public ResponseEntity qrCodeRequest(
 			@RequestHeader(name = "channel", required = true) String channel,
-			@RequestBody QRCodeRequest request
+			@Valid @RequestBody QRCodeRequest request
 			) throws RestException, Exception {
 		requestBody = mapper.writeValueAsString(request);
 		

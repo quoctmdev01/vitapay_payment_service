@@ -84,6 +84,19 @@ public class JConstants {
 		}
 	}
 	
+	public static enum Regex {
+		PHONE_NUMBER("KHỞI TẠO"),
+		FULL_NAME("[^(\\'\\\"@#%^&*=)+{<?>}]{1,}"),
+		EMAIL("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")
+		;
+		
+		public final String value;
+
+		Regex(String value) {
+			this.value = value;
+		}
+	}
+	
 	public static enum OrderStatus {
 		CREATED("KHỞI TẠO"), PENDING("KHỞI TẠO"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"), NOT_FOUND("Không tìm thấy order");
 		

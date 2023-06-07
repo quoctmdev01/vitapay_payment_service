@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -18,6 +20,41 @@ import vn.paytech.provider.gateway.common.JConstants;
 
 public class Utils {
 	protected static Logger log = LoggerFactory.getLogger(Utils.class.getName());
+	
+	public static boolean checkByRegex(String regex, String str) {
+        Pattern pattern = Pattern.compile(regex);
+        Matcher matcher = pattern.matcher(str);
+
+        return matcher.matches();
+    }
+	
+	public static boolean isFullname(String fullName) {
+		boolean rs = false;
+		String reg	=	"[^(\\'\\\"@#%^&*=)+{<?>}]{1,}";
+		try{
+			Pattern part = Pattern.compile(reg);
+			Matcher match = part.matcher(fullName);
+			rs	=	match.matches();
+			if(fullName.length() < 2 || fullName.length() > 100)
+				rs = false;
+		}catch (Exception e) {
+			rs = false;
+		}
+		return rs;
+	}
+	
+	public static boolean isPhone(String inputString) {
+		boolean rs = false;
+		String reg	=	"^[0-9]{10}$";
+		try{
+			Pattern part = Pattern.compile(reg);
+			Matcher match = part.matcher(inputString);
+			rs	=	match.matches();
+		}catch (Exception e) {
+			rs = false;
+		}
+		return rs;
+	}
 
 	public static boolean isNotEmpty(Object str) {
 		if (str == null || str.toString().trim().length() == 0 || str.toString().trim().equalsIgnoreCase("null")) {
