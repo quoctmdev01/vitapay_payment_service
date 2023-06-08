@@ -1,7 +1,9 @@
 package vn.paytech.provider.gateway.controller;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -647,7 +649,8 @@ public class PaymentController extends BaseController {
 		log.info("resp: {}", mapper.writeValueAsString(response(responseEMoney).getBody()));
 		LocalDateTime currentDateTime = LocalDateTime.now();
         LocalDateTime newDateTime = currentDateTime.plusMinutes(templateSettingVO.getTemplateMerchantMapping().getOperationExpiryTime());
-		responseEMoney.setOperationExpiryDateTime(newDateTime);
+        Date date = Date.from(newDateTime.atZone(ZoneId.systemDefault()).toInstant());
+		responseEMoney.setOperationExpiryDateTime(date);
 		responseEMoney.setTransaction(transaction);
 		return response(responseEMoney);
 	}

@@ -3,6 +3,7 @@ package vn.paytech.provider.gateway.io.emoney;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -18,5 +19,5 @@ public class QRCodeEMoneyResponse extends BaseResponse {
 	Account account;
 	List<Resource> resources;
 	Transaction transaction;
-	LocalDateTime operationExpiryDateTime;
+	Date operationExpiryDateTime;
 }
