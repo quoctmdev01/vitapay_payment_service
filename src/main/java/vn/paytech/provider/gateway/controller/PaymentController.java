@@ -651,6 +651,7 @@ public class PaymentController extends BaseController {
         LocalDateTime newDateTime = currentDateTime.plusMinutes(templateSettingVO.getTemplateMerchantMapping().getOperationExpiryTime());
         Date date = Date.from(newDateTime.atZone(ZoneId.systemDefault()).toInstant());
 		responseEMoney.setOperationExpiryDateTime(date);
+		responseEMoney.setOperationExpiryTime(templateSettingVO.getTemplateMerchantMapping().getOperationExpiryTime());
 		responseEMoney.setTransaction(transaction);
 		return response(responseEMoney);
 	}
