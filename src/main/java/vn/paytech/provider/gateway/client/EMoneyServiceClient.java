@@ -51,7 +51,7 @@ public class EMoneyServiceClient extends BaseServiceClient {
         super(restTemplate, env, mapper);
     }
 	
-	public QRCodeEMoneyResponse requestQRCodeVA(String requestId, String mappingId, Long amount, String issuerId, String memo, String fullName, String email, String phoneNumber, String idNo) throws NoSuchAlgorithmException {
+	public QRCodeEMoneyResponse requestQRCodeVA(String requestId, String mappingId, Long amount, String issuerId, String memo, String fullName, String email, String phoneNumber, String idNo, int qrCodeExpiryTime) throws NoSuchAlgorithmException {
 		QRCodeEMoneyResponse response = null;
 		String responseStr = null;
 		
@@ -76,7 +76,7 @@ public class EMoneyServiceClient extends BaseServiceClient {
 			log.info("headers: {}" , headers);
 			
 			String beginAt = DateUtils.toNow();
-			String endAt = DateUtils.formatDate(DateUtils.addMinutes(15), JConstants.yyyyMMddHHmmss);
+			String endAt = DateUtils.formatDate(DateUtils.addMinutes(qrCodeExpiryTime), JConstants.yyyyMMddHHmmss);
 			QRCodeEMoneyRequest qrCodeRequest2EMoney = new QRCodeEMoneyRequest(EMoneyConst.FUNCTION_VA_QRCODE.value, mappingId, EMoneyConst.VA_QRCODE_TYPE_ONCE_LIMIT_TIME.value, amount, issuerId, memo, fullName, email, phoneNumber, idNo, beginAt, endAt);
 			
 			MultiValueMap<String, String> request = qrCodeRequest2EMoney.convertToMultiValueMap();

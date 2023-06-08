@@ -14,6 +14,7 @@ import vn.paytech.provider.gateway.common.JConstants.Status;
 import vn.paytech.provider.gateway.entity.ProductCost;
 import vn.paytech.provider.gateway.entity.TemplateMerchantMapping;
 import vn.paytech.provider.gateway.entity.TemplateSetting;
+import vn.paytech.provider.gateway.io.TemplateSettingVO;
 import vn.paytech.provider.gateway.service.ProductCostService;
 import vn.paytech.provider.gateway.service.ProductPriceService;
 import vn.paytech.provider.gateway.service.TemplateMerchantMappingService;
@@ -39,47 +40,62 @@ public class PaymentServiceClient {
 		this.productPriceService = productPriceService;
 	}
 	
-	public TemplateSetting getTemplateSettingByChannelAndMethod(String method, Long amount, String channel) {
+	public TemplateSettingVO getTemplateSettingByChannelAndMethod(String method, Long amount, String channel) {
 		Long fee = 0L;
 		// tính toán fee
 		// 1. tìm cấu hình theo kênh thanh toán
 		LocalDateTime now = LocalDateTime.now();
-		List<TemplateMerchantMapping> templateMerchantMapping = templateMerchantMappingService
-				.findByMerchantNameAndStatusAndStartTimeBeforeAndEndTimeAfter(channel.toUpperCase(),
-						Status.ACTIVE.name(), now, now);
+		
+		TemplateMerchantMapping highestPriorityMapping = getHighestPrirityMappingMerchant(channel, now);
+		
+		if(highestPriorityMapping == null) {
+			return null;
+		}
 
-		// Tìm TemplateMerchantMapping có priority cao nhất
-		Optional<TemplateMerchantMapping> highestPriorityMapping = templateMerchantMapping.stream()
-				.max(Comparator.comparingInt(TemplateMerchantMapping::getPriority));
+		// Tồn tại cấu hình theo kênh thanh toán
+		// 2. tìm cấu hình theo phí
+		List<TemplateSetting> listTemplateSetting = templateSettingService.findTemplateSettingsByConditions(
+				highestPriorityMapping.getTemplate().getId(), method, amount, Status.ACTIVE.name());
 
-		if (highestPriorityMapping.isPresent()) {
-			TemplateMerchantMapping highestPriorityItem = highestPriorityMapping.get();
-			// Tồn tại cấu hình theo kênh thanh toán
-			// 2. tìm cấu hình theo phí
-			List<TemplateSetting> listTemplateSetting = templateSettingService.findTemplateSettingsByConditions(
-					highestPriorityItem.getTemplate().getId(), method, amount, Status.ACTIVE.name());
+		// tìm TemplateSetting có priority cao nhất
+		Optional<TemplateSetting> highestPrioritySetting = listTemplateSetting.stream()
+				.max(Comparator.comparingInt(TemplateSetting::getPriorityLevel));
 
-			// tìm TemplateSetting có priority cao nhất
-			Optional<TemplateSetting> highestPrioritySetting = listTemplateSetting.stream()
-					.max(Comparator.comparingInt(TemplateSetting::getPriorityLevel));
-
-			if (highestPrioritySetting.isPresent()) {
-				TemplateSetting templateSetting = highestPrioritySetting.get();
-				
-				return templateSetting;
-			}
+		if (highestPrioritySetting.isPresent()) {
+			TemplateSetting templateSetting = highestPrioritySetting.get();
+			
+			TemplateSettingVO templateSettingVO = templateSetting.getVO();
+			templateSettingVO.setTemplateMerchantMapping(highestPriorityMapping);
+			
+			return templateSettingVO;
 		}
 
 		return null;
 	}
 	
-	public Long getFeeFromTemplateSettingForUser(TemplateSetting templateSetting, Long amount) {
+	public TemplateMerchantMapping getHighestPrirityMappingMerchant(String channel, LocalDateTime time) {
+		List<TemplateMerchantMapping> templateMerchantMapping = templateMerchantMappingService
+				.findByMerchantNameAndStatusAndStartTimeBeforeAndEndTimeAfter(channel.toUpperCase(),
+						Status.ACTIVE.name(), time, time);
+
+		// Tìm TemplateMerchantMapping có priority cao nhất
+		Optional<TemplateMerchantMapping> highestPriorityMapping = templateMerchantMapping.stream()
+				.max(Comparator.comparingInt(TemplateMerchantMapping::getPriority));
+		
+		if (highestPriorityMapping.isPresent()) {
+			return highestPriorityMapping.get();
+		}
+		
+		return null;
+	}
+	
+	public Long getFeeFromTemplateSettingForUser(TemplateSettingVO templateSettingVO, Long amount) {
 		Long fee = 0L;
 		
-		if(templateSetting != null) {
+		if(templateSettingVO != null) {
 			// tính phí theo công thức
-			double feeDouble = (templateSetting.getTransactionProcessingFee()
-					+ (templateSetting.getPaymentFee() * amount) / 100.0) * (templateSetting.getUserFeePercent() / 100.0);
+			double feeDouble = (templateSettingVO.getTransactionProcessingFee()
+					+ (templateSettingVO.getPaymentFee() * amount) / 100.0) * (templateSettingVO.getUserFeePercent() / 100.0);
 			
 			// làm tròn lên
 			fee = (long) Math.ceil(feeDouble); 
@@ -88,13 +104,13 @@ public class PaymentServiceClient {
 		return fee;
 	}
 	
-	public Long getFeeFromTemplateSettingForMerchant(TemplateSetting templateSetting, Long amount) {
+	public Long getFeeFromTemplateSettingForMerchant(TemplateSettingVO templateSettingVO, Long amount) {
 		Long fee = 0L;
 		
-		if(templateSetting != null) {
+		if(templateSettingVO != null) {
 			// tính phí theo công thức
-			double feeDouble = (templateSetting.getTransactionProcessingFee()
-					+ (templateSetting.getPaymentFee() * amount) / 100.0) * (1 - (templateSetting.getUserFeePercent() / 100.0));
+			double feeDouble = (templateSettingVO.getTransactionProcessingFee()
+					+ (templateSettingVO.getPaymentFee() * amount) / 100.0) * (1 - (templateSettingVO.getUserFeePercent() / 100.0));
 			
 			// làm tròn lên
 			fee = (long) Math.ceil(feeDouble); 

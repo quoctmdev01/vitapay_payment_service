@@ -17,4 +17,5 @@ public class QRCodeEMoneyResponse extends BaseResponse {
 	Account account;
 	List<Resource> resources;
 	Transaction transaction;
+	Integer operationExpiryTime;
 }

@@ -31,6 +31,12 @@ public class TemplateMerchantMapping {
     private LocalDateTime endTime;
 
     private Integer priority;
+    
+    @Column(name = "qrcode_expiry_time")
+    private Integer qrCodeExpiryTime;
+    
+    @Column(name = "operation_expiry_time")
+    private Integer operationExpiryTime;
 
     private String status;
 

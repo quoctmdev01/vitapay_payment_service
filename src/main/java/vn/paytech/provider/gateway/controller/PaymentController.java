@@ -9,6 +9,7 @@ import java.util.Optional;
 import javax.validation.Valid;
 
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -55,6 +56,7 @@ import vn.paytech.provider.gateway.exception.SaveDataException;
 import vn.paytech.provider.gateway.io.Bank;
 import vn.paytech.provider.gateway.io.GetBankTransfer;
 import vn.paytech.provider.gateway.io.OrderResponse;
+import vn.paytech.provider.gateway.io.TemplateSettingVO;
 import vn.paytech.provider.gateway.io.TransactionCreateResponse;
 import vn.paytech.provider.gateway.io.emoney.QRCodeEMoneyResponse;
 import vn.paytech.provider.gateway.io.emoney.QRCodeRequest;
@@ -118,7 +120,7 @@ public class PaymentController extends BaseController {
 		log.info("mappingId: {}, accountNumber: {}, accountName: {}, issuerId: {}, issuerName: {}, type: {}, amount: {}, transactionId: {}, receiveTime: {}, checksum: {}", mappingId, accountNumber, accountName, issuerId, issuerName, type, amount, transactionId, receiveTime, checksum);
 		
 		// validate requestId, mappingId, transactionId
-		
+		restTemplate.exchange("https://872618a92c990b02d7e90ea24438fff4.m.pipedream.net", HttpMethod.POST, null, Object.class);
 
 		return response("test");
 	}
@@ -145,8 +147,8 @@ public class PaymentController extends BaseController {
 		
 		Long fee = 0L;
 		
-		TemplateSetting templateSetting = paymentServiceClient.getTemplateSettingByChannelAndMethod(method, order.getAmount(), payChannel);
-		fee = paymentServiceClient.getFeeFromTemplateSettingForUser(templateSetting, order.getAmount());
+		TemplateSettingVO templateSettingVO = paymentServiceClient.getTemplateSettingByChannelAndMethod(method, order.getAmount(), payChannel);
+		fee = paymentServiceClient.getFeeFromTemplateSettingForUser(templateSettingVO, order.getAmount());
 		
 		Map<String, Object> fields1 = new HashMap<>();
 		fields1.put("fee", fee);
@@ -504,10 +506,10 @@ public class PaymentController extends BaseController {
 		
 		// tính toán fee
 		// 1. tìm cấu hình theo kênh thanh toán
-		TemplateSetting templateSetting = paymentServiceClient.getTemplateSettingByChannelAndMethod(method, orderAmount, order.getChannel());
-		if(templateSetting != null) {
-			userFee = paymentServiceClient.getFeeFromTemplateSettingForUser(templateSetting, orderAmount);
-			merchantFee = paymentServiceClient.getFeeFromTemplateSettingForMerchant(templateSetting, orderAmount);
+		TemplateSettingVO templateSettingVO = paymentServiceClient.getTemplateSettingByChannelAndMethod(method, orderAmount, order.getChannel());
+		if(templateSettingVO != null) {
+			userFee = paymentServiceClient.getFeeFromTemplateSettingForUser(templateSettingVO, orderAmount);
+			merchantFee = paymentServiceClient.getFeeFromTemplateSettingForMerchant(templateSettingVO, orderAmount);
 		}
 		
 		String feeType = FeeType.FREE.name();	// dựa theo cấu hình fee
@@ -563,7 +565,8 @@ public class PaymentController extends BaseController {
 		 * Gọi sang EMoney tạo QRCode và VA
 		 */
 		String mappingId = payment.getId();
-		QRCodeEMoneyResponse responseEMoney = emoneyServiceClient.requestQRCodeVA(requestId, mappingId, transaction.getAmount() + transaction.getFee(), request.getBankCode().toUpperCase(), "", request.getFullName(), request.getEmail(), request.getPhone(), request.getIdNo());
+		int qrCodeExpiryTime = templateSettingVO.getTemplateMerchantMapping().getQrCodeExpiryTime();
+		QRCodeEMoneyResponse responseEMoney = emoneyServiceClient.requestQRCodeVA(requestId, mappingId, transaction.getAmount() + transaction.getFee(), request.getBankCode().toUpperCase(), "", request.getFullName(), request.getEmail(), request.getPhone(), request.getIdNo(), qrCodeExpiryTime);
 		if(responseEMoney == null) {
 			try {
 				payment.setStatus(PaymentStatus.VA_CREATE_FAILED);
@@ -641,7 +644,7 @@ public class PaymentController extends BaseController {
 		}
 		
 		log.info("resp: {}", mapper.writeValueAsString(response(responseEMoney).getBody()));
-		
+		responseEMoney.setOperationExpiryTime(templateSettingVO.getTemplateMerchantMapping().getQrCodeExpiryTime());
 		responseEMoney.setTransaction(transaction);
 		return response(responseEMoney);
 	}

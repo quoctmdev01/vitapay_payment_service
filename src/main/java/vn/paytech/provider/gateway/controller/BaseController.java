@@ -65,6 +65,9 @@ public class BaseController {
 	protected ObjectMapper mapper;
 	
 	@Autowired
+	protected RestTemplate restTemplate;
+	
+	@Autowired
 	TraceService traceService;
 	
 	@Autowired

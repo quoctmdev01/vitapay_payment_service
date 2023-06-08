@@ -1,7 +1,12 @@
 package vn.paytech.provider.gateway.entity;
 
 import lombok.Data;
+import vn.paytech.provider.gateway.io.TemplateSettingVO;
+
 import javax.persistence.*;
+
+import org.springframework.beans.BeanUtils;
+
 import java.time.LocalDateTime;
 
 @Data
@@ -51,4 +56,10 @@ public class TemplateSetting {
 
     @Column(name = "update_date")
     private LocalDateTime updateDate;
+    
+    public TemplateSettingVO getVO() {
+    	TemplateSettingVO tempVO = new TemplateSettingVO();
+    	BeanUtils.copyProperties(this, tempVO);
+    	return tempVO;
+    }
 }
