@@ -644,7 +644,7 @@ public class PaymentController extends BaseController {
 		}
 		
 		log.info("resp: {}", mapper.writeValueAsString(response(responseEMoney).getBody()));
-		responseEMoney.setOperationExpiryTime(templateSettingVO.getTemplateMerchantMapping().getQrCodeExpiryTime());
+		responseEMoney.setOperationExpiryTime(templateSettingVO.getTemplateMerchantMapping().getOperationExpiryTime());
 		responseEMoney.setTransaction(transaction);
 		return response(responseEMoney);
 	}
