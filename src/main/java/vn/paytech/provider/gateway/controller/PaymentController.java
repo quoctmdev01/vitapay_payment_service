@@ -55,6 +55,7 @@ import vn.paytech.provider.gateway.common.JConstants.Method;
 import vn.paytech.provider.gateway.common.JConstants.OrderStatus;
 import vn.paytech.provider.gateway.common.JConstants.PaymentStatus;
 import vn.paytech.provider.gateway.common.JConstants.TransactionStatus;
+import vn.paytech.provider.gateway.common.JConstants.TransactionType;
 import vn.paytech.provider.gateway.common.JConstants.TransferType;
 import vn.paytech.provider.gateway.exception.RestException;
 import vn.paytech.provider.gateway.exception.SaveDataException;
@@ -579,7 +580,7 @@ public class PaymentController extends BaseController {
 		if(merchantFee > 0) {
 			fromUserId = channelUser.getId(); // cần get User ra
 			toUserId = vitapayUserId; // cần get User ra
-			TransactionCreateResponse transactionMerchantFeeCreateResponse = transactionServiceClient.create(request.getOrderId(), request.getBankCode(), orderChannel, fromUserId, toUserId, merchantFee, 0L, FeeType.FREE.name(), transferType, method, type, transaction.getId());
+			TransactionCreateResponse transactionMerchantFeeCreateResponse = transactionServiceClient.create(request.getOrderId(), request.getBankCode(), orderChannel, fromUserId, toUserId, merchantFee, 0L, FeeType.FREE.name(), transferType, method, TransactionType.FEE.name(), transaction.getId());
 			if(!transactionMerchantFeeCreateResponse.getStatus().equals(JCode.SUCCESS)) {
 				throw new RestException(transactionMerchantFeeCreateResponse.getStatus(), transactionMerchantFeeCreateResponse.getMessage());
 			}
