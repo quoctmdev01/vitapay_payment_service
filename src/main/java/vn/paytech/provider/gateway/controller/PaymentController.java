@@ -265,6 +265,7 @@ public class PaymentController extends BaseController {
 				log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
 		        throw new SaveDataException("Lỗi cập nhật trạng thái đơn hàng! Vui lòng thử lại!");
 			}
+			throw new RestException(PaymentCode.AMOUNT_INVALID.code, "Số tiền không khớp, vui lòng kiểm tra lại!");
 		}
 		
 		// lôi order lên
