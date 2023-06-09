@@ -116,7 +116,8 @@ public class JConstants {
 		QRCODE_CREATE_FAILED("Lỗi tạo QRCode"), VA_QRCODE_CREATED_SUCCESS("Khởi tạo VA và QRCode thành công"),
 		TXN_UPDATE_PENDING_START("Chuẩn bị update Transaction sang Pending"),
 		TXN_UPDATE_PENDING_SUCCESS("Update Transaction sang Pending thành công"),
-		TXN_UPDATE_PENDING_FAILED("Update Transaction sang Pending thất bại"), TXN_PENDING("Giao dịch đang chờ xử lý"), ORDER_PENDING("Đơn hàng đang chờ xử lý");
+		TXN_UPDATE_PENDING_FAILED("Update Transaction sang Pending thất bại"), TXN_PENDING("Giao dịch đang chờ xử lý"), ORDER_PENDING("Đơn hàng đang chờ xử lý"),
+		AMOUNT_INVALID("Số tiền không khớp");
 
 		public final String value;
 

@@ -44,6 +44,8 @@ import vn.paytech.provider.gateway.entity.Payment;
 import vn.paytech.provider.gateway.entity.ProductCost;
 import vn.paytech.provider.gateway.entity.TemplateSetting;
 import vn.paytech.provider.gateway.entity.Transaction;
+import vn.paytech.provider.gateway.entity.User;
+
 import org.springframework.validation.BindingResult;
 import vn.paytech.provider.gateway.common.JConstants.EMoneyConst;
 import vn.paytech.provider.gateway.common.JConstants.FeeType;
@@ -192,13 +194,12 @@ public class PaymentController extends BaseController {
 		
 		requestBody = mapper.writeValueAsString(request);
 		
+		
 		// lôi transaction lên
-		Optional<Transaction> _transaction = transactionService.findById(request.getMappingId());
-		if(!_transaction.isPresent()) {
+		Optional<Transaction> _parentTransaction = transactionService.findById(request.getMappingId());
+		if(!_parentTransaction.isPresent()) {
 			throw new RestException(TransactionCode.TRANSACTION_NOT_FOUND.code, "Không tìm thấy giao dịch");
 		}
-		
-		Transaction parentTransaction = _transaction.get();
 		
 		// nếu trạng thái giao dịch cha không phải approved -> không cho phép
 		// hay có thể hiểu là chưa thu tiền thì không cho phép thực hiện
@@ -248,6 +249,21 @@ public class PaymentController extends BaseController {
 			throw new RestException(PaymentCode.ORDER_PENDING.code, "Đơn hàng đang xử lý, không được phép thực hiện");
 		default:
 			break;
+		}
+		
+		Transaction parentTransaction = _parentTransaction.get();
+		
+		// lôi giao dịch con lên nếu có
+		List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
+		
+		if(amount != (parentTransaction.getAmount() + parentTransaction.getFee())) {
+			payment.setStatus(PaymentStatus.AMOUNT_INVALID);
+			try {
+				payment = paymentService.save(payment);
+			} catch (DataAccessException e) {
+				log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
+		        throw new SaveDataException("Lỗi cập nhật trạng thái đơn hàng! Vui lòng thử lại!");
+			}
 		}
 		
 		// lôi order lên
@@ -336,6 +352,26 @@ public class PaymentController extends BaseController {
 		if(affectedRow < 1) {
 			// ???
 			throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
+		}
+		
+		if(childTransactions.size() > 0) {
+			/**
+			 * Thu tiền gd con: gd thu phí merchant
+			 */
+			for(Transaction childTransaction: childTransactions) {
+				affectedRow = walletService.updateBalanceProc(- childTransaction.getAmount() - childTransaction.getFee(), childTransaction.getFromUserId(), childTransaction.getId());
+				if(affectedRow < 1) {
+					// ????
+					throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
+				}
+				// ghi có toUser: vitapay >> trả cho vitapay amount + fee
+				affectedRow = walletService.updateBalanceProc(+ childTransaction.getAmount() + childTransaction.getFee(), childTransaction.getToUserId(), childTransaction.getId());
+				if(affectedRow < 1) {
+					// ???
+					throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
+				}
+			}
+			
 		}
 		
 		// update giao dịch cha sang thành công và payment sang thành công do đã thu tiền thành công
@@ -495,6 +531,12 @@ public class PaymentController extends BaseController {
 			throw new RestException(orderResponse.getStatus(), "Khởi tạo giao dịch không thành công. Vui lòng thử lại!");
 		}
 		Order order = orderResponse.getData();
+		
+		User channelUser = userService.findByUserName(order.getChannel().toUpperCase());
+		if(channelUser == null) {
+			throw new RestException("099", "Không tìm thấy thông tin merchant");
+		}
+		
 		/** 
 		 * gọi sang transaction service khởi tạo giao dịch
 		 * khởi tạo thành công	-> update payment status -> TXN_CREATED_SUCCESS
@@ -530,6 +572,19 @@ public class PaymentController extends BaseController {
 			throw new RestException(transactionCreateResponse.getStatus(), transactionCreateResponse.getMessage());
 		}
 		Transaction transaction = transactionCreateResponse.getData();
+		
+		/**
+		 * Khởi tạo giao dịch con thu phí của merchant
+		 */
+		if(merchantFee > 0) {
+			fromUserId = channelUser.getId(); // cần get User ra
+			toUserId = vitapayUserId; // cần get User ra
+			TransactionCreateResponse transactionMerchantFeeCreateResponse = transactionServiceClient.create(request.getOrderId(), request.getBankCode(), orderChannel, fromUserId, toUserId, merchantFee, 0L, FeeType.FREE.name(), transferType, method, type, transaction.getId());
+			if(!transactionMerchantFeeCreateResponse.getStatus().equals(JCode.SUCCESS)) {
+				throw new RestException(transactionMerchantFeeCreateResponse.getStatus(), transactionMerchantFeeCreateResponse.getMessage());
+			}
+		}
+		
 
 		/** 
 		 * khởi tạo payment db với method VA
