@@ -48,6 +48,11 @@ public class PaymentServiceClient {
 		
 		TemplateMerchantMapping highestPriorityMapping = getHighestPrirityMappingMerchant(channel, now);
 		
+		if(!highestPriorityMapping.getTemplate().getStatus().equals(Status.ACTIVE.name())) {
+			log.info("Template `{} - {}` not ACTIVE", highestPriorityMapping.getTemplate().getId(), highestPriorityMapping.getTemplate().getName());
+			return null;
+		}
+		
 		if(highestPriorityMapping == null) {
 			return null;
 		}
@@ -63,6 +68,11 @@ public class PaymentServiceClient {
 
 		if (highestPrioritySetting.isPresent()) {
 			TemplateSetting templateSetting = highestPrioritySetting.get();
+			
+			if(!templateSetting.getTemplate().getStatus().equals(Status.ACTIVE.name())) {
+				log.info("Template `{} - {}` not ACTIVE", templateSetting.getTemplate().getId(), templateSetting.getTemplate().getName());
+				return null;
+			}
 			
 			TemplateSettingVO templateSettingVO = templateSetting.getVO();
 			templateSettingVO.setTemplateMerchantMapping(highestPriorityMapping);
