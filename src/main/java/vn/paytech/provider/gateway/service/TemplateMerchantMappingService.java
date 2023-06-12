@@ -19,5 +19,9 @@ public interface TemplateMerchantMappingService {
             String status,
             LocalDateTime startTimeBefore,
             LocalDateTime endTimeAfter);
+    
+    List<TemplateMerchantMapping> findByMerchantNameAndStartTimeBeforeAndEndTimeAfter(String merchantName,
+            LocalDateTime startTimeBefore,
+            LocalDateTime endTimeAfter);
 }
 

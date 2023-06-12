@@ -10,6 +10,6 @@ public interface TemplateSettingService {
     TemplateSetting saveTemplateSetting(TemplateSetting templateSetting);
     TemplateSetting getTemplateSettingById(Long id);
     void deleteTemplateSettingById(Long id);
-    List<TemplateSetting> findTemplateSettingsByConditions(Long templateId, String paymentMethod, Long amount, String status);
+    List<TemplateSetting> findTemplateSettingsByConditions(Long templateId, String paymentMethod, Long amount);
 }
 

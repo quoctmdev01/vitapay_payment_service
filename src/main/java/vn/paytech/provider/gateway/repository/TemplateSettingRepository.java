@@ -10,6 +10,6 @@ import vn.paytech.provider.gateway.entity.TemplateSetting;
 
 @Repository
 public interface TemplateSettingRepository extends JpaRepository<TemplateSetting, Long> {
-	List<TemplateSetting> findByTemplateIdAndPaymentMethodAndMinAmountLessThanEqualAndMaxAmountGreaterThanEqualAndStatus(
-            Long templateId, String paymentMethod, Long minAmount, Long maxAmount, String status);
+	List<TemplateSetting> findByTemplateIdAndPaymentMethodAndMinAmountLessThanEqualAndMaxAmountGreaterThanEqual(
+            Long templateId, String paymentMethod, Long minAmount, Long maxAmount);
 }

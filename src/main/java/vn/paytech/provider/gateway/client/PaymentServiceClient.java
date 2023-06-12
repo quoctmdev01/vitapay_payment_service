@@ -14,6 +14,7 @@ import vn.paytech.provider.gateway.common.JConstants.Status;
 import vn.paytech.provider.gateway.entity.ProductCost;
 import vn.paytech.provider.gateway.entity.TemplateMerchantMapping;
 import vn.paytech.provider.gateway.entity.TemplateSetting;
+import vn.paytech.provider.gateway.exception.RestException;
 import vn.paytech.provider.gateway.io.TemplateSettingVO;
 import vn.paytech.provider.gateway.service.ProductCostService;
 import vn.paytech.provider.gateway.service.ProductPriceService;
@@ -46,32 +47,40 @@ public class PaymentServiceClient {
 		// 1. tìm cấu hình theo kênh thanh toán
 		LocalDateTime now = LocalDateTime.now();
 		
-		TemplateMerchantMapping highestPriorityMapping = getHighestPrirityMappingMerchant(channel, now);
-		
-		if(!highestPriorityMapping.getTemplate().getStatus().equals(Status.ACTIVE.name())) {
-			log.info("Template `{} - {}` not ACTIVE", highestPriorityMapping.getTemplate().getId(), highestPriorityMapping.getTemplate().getName());
-			return null;
-		}
+		TemplateMerchantMapping highestPriorityMapping = getHighestPriorityMappingMerchant(channel, now);
 		
 		if(highestPriorityMapping == null) {
-			return null;
+			throw new RestException("404","Không lấy được template_merchant_mapping");
+//			return null;
 		}
 
 		// Tồn tại cấu hình theo kênh thanh toán
 		// 2. tìm cấu hình theo phí
 		List<TemplateSetting> listTemplateSetting = templateSettingService.findTemplateSettingsByConditions(
-				highestPriorityMapping.getTemplate().getId(), method, amount, Status.ACTIVE.name());
+				highestPriorityMapping.getTemplate().getId(), method, amount);
+		
+		if(listTemplateSetting.size() < 1) {
+			throw new RestException("404","Không lấy được template_settings");
+		}
+		
+		List<TemplateSetting> activeTemplateSettings = listTemplateSetting.stream()
+		        .filter(mapping -> mapping.getStatus().equals(Status.ACTIVE.name()))
+		        .collect(Collectors.toList());
+		
+		if(activeTemplateSettings.size() < 1) {
+			throw new RestException("404","Không có template_settings nào đang ACTIVE");
+		}
 
 		// tìm TemplateSetting có priority cao nhất
-		Optional<TemplateSetting> highestPrioritySetting = listTemplateSetting.stream()
+		Optional<TemplateSetting> highestPrioritySetting = activeTemplateSettings.stream()
 				.max(Comparator.comparingInt(TemplateSetting::getPriorityLevel));
 
 		if (highestPrioritySetting.isPresent()) {
 			TemplateSetting templateSetting = highestPrioritySetting.get();
 			
 			if(!templateSetting.getTemplate().getStatus().equals(Status.ACTIVE.name())) {
-				log.info("Template `{} - {}` not ACTIVE", templateSetting.getTemplate().getId(), templateSetting.getTemplate().getName());
-				return null;
+				log.info("Template `{} - {}` không ACTIVE", templateSetting.getTemplate().getId(), templateSetting.getTemplate().getName());
+				throw new RestException("404", "Không tìm thấy template_setting");
 			}
 			
 			TemplateSettingVO templateSettingVO = templateSetting.getVO();
@@ -80,22 +89,37 @@ public class PaymentServiceClient {
 			return templateSettingVO;
 		}
 
+		log.info("Không tìm thấy template_setting nào có priority cao nhất");
 		return null;
 	}
 	
-	public TemplateMerchantMapping getHighestPrirityMappingMerchant(String channel, LocalDateTime time) {
+	public TemplateMerchantMapping getHighestPriorityMappingMerchant(String channel, LocalDateTime time) {
 		List<TemplateMerchantMapping> templateMerchantMapping = templateMerchantMappingService
-				.findByMerchantNameAndStatusAndStartTimeBeforeAndEndTimeAfter(channel.toUpperCase(),
-						Status.ACTIVE.name(), time, time);
+				.findByMerchantNameAndStartTimeBeforeAndEndTimeAfter(channel.toUpperCase(), time, time);
+		
+		if(templateMerchantMapping.size() < 1) {
+			log.info("Không tìm thấy bất kỳ template_merchant_mapping trong db | channel: {} | time: {}", channel.toUpperCase(), time);
+			return null;
+		}
 
+		List<TemplateMerchantMapping> activeMerchantMappings = templateMerchantMapping.stream()
+		        .filter(mapping -> mapping.getStatus().equals(Status.ACTIVE.name()))
+		        .collect(Collectors.toList());
+		
+		if(activeMerchantMappings.size() < 1) {
+			log.info("Không tìm thấy ACTIVE template_merchant_mapping nào");
+			return null;
+		}
+		
 		// Tìm TemplateMerchantMapping có priority cao nhất
-		Optional<TemplateMerchantMapping> highestPriorityMapping = templateMerchantMapping.stream()
+		Optional<TemplateMerchantMapping> highestPriorityMapping = activeMerchantMappings.stream()
 				.max(Comparator.comparingInt(TemplateMerchantMapping::getPriority));
 		
 		if (highestPriorityMapping.isPresent()) {
 			return highestPriorityMapping.get();
 		}
 		
+		log.info("Không lấy được template_merchant_mapping có priotity cao nhất");
 		return null;
 	}
 	

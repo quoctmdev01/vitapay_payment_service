@@ -15,5 +15,8 @@ public interface TemplateMerchantMappingRepository extends JpaRepository<Templat
             String status,
             LocalDateTime startTimeBefore,
             LocalDateTime endTimeAfter);
+
+	List<TemplateMerchantMapping> findByMerchantNameAndStartTimeBeforeAndEndTimeAfter(String merchantName,
+			LocalDateTime startTimeBefore, LocalDateTime endTimeAfter);
 }
 

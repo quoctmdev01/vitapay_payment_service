@@ -38,9 +38,9 @@ public class TemplateSettingServiceImpl implements TemplateSettingService {
         templateSettingRepository.deleteById(id);
     }
     
-    public List<TemplateSetting> findTemplateSettingsByConditions(Long templateId, String paymentMethod, Long amount, String status) {
-        return templateSettingRepository.findByTemplateIdAndPaymentMethodAndMinAmountLessThanEqualAndMaxAmountGreaterThanEqualAndStatus(
-                templateId, paymentMethod, amount, amount, status);
+    public List<TemplateSetting> findTemplateSettingsByConditions(Long templateId, String paymentMethod, Long amount) {
+        return templateSettingRepository.findByTemplateIdAndPaymentMethodAndMinAmountLessThanEqualAndMaxAmountGreaterThanEqual(
+                templateId, paymentMethod, amount, amount);
     }
 }
 

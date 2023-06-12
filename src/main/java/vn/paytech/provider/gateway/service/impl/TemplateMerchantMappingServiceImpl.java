@@ -44,4 +44,10 @@ public class TemplateMerchantMappingServiceImpl implements TemplateMerchantMappi
 			String merchantName, String status, LocalDateTime startTimeBefore, LocalDateTime endTimeAfter) {
 		return templateMerchantMappingRepository.findByMerchantNameAndStatusAndStartTimeBeforeAndEndTimeAfter(merchantName, status, startTimeBefore, endTimeAfter);
 	}
+
+	@Override
+	public List<TemplateMerchantMapping> findByMerchantNameAndStartTimeBeforeAndEndTimeAfter(String merchantName,
+			LocalDateTime startTimeBefore, LocalDateTime endTimeAfter) {
+		return templateMerchantMappingRepository.findByMerchantNameAndStartTimeBeforeAndEndTimeAfter(merchantName, startTimeBefore, endTimeAfter);
+	}
 }
