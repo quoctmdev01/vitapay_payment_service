@@ -178,7 +178,7 @@ public class PaymentController extends BaseController {
 		// kiểm tra status của Payment có hợp lệ không
 		PaymentStatus paymentStatus = payment.validateStatus();
 		
-		if(paymentStatus != PaymentStatus.CREATED) {
+		if(paymentStatus != PaymentStatus.VA_QRCODE_CREATED_SUCCESS) {
 			throw new RestException(PaymentCode.PAYMENT_STATUS_APPROVED.code, "Giao dịch không được phép thực hiện lại");
 		}
 		
