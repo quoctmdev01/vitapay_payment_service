@@ -9,10 +9,12 @@ import org.springframework.util.MultiValueMap;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 @Getter
 @Setter
 @AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class QRCodeEMoneyRequest {
 	String function;		//	000110
 	String mappingId;		//	Username or transactionId in partner system

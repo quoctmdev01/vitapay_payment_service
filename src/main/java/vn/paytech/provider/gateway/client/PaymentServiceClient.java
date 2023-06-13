@@ -6,8 +6,21 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Scope;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestTemplate;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
 import vn.paytech.provider.gateway.common.JConstants.Status;
@@ -15,17 +28,23 @@ import vn.paytech.provider.gateway.entity.ProductCost;
 import vn.paytech.provider.gateway.entity.TemplateMerchantMapping;
 import vn.paytech.provider.gateway.entity.TemplateSetting;
 import vn.paytech.provider.gateway.exception.RestException;
+import vn.paytech.provider.gateway.io.Rest;
 import vn.paytech.provider.gateway.io.TemplateSettingVO;
 import vn.paytech.provider.gateway.service.ProductCostService;
 import vn.paytech.provider.gateway.service.ProductPriceService;
 import vn.paytech.provider.gateway.service.TemplateMerchantMappingService;
 import vn.paytech.provider.gateway.service.TemplateService;
 import vn.paytech.provider.gateway.service.TemplateSettingService;
+import vn.paytech.provider.gateway.utils.DateUtils;
 
 @Slf4j
 @Component
 @Scope("prototype")
-public class PaymentServiceClient {
+public class PaymentServiceClient extends BaseServiceClient {
+	
+	@Autowired
+	@Value("${payment-service.api.baseUrl}")
+	private String paymentServiceBaseUrl;
 	
 	private final TemplateService templateService;
 	private final TemplateSettingService templateSettingService;
@@ -33,7 +52,8 @@ public class PaymentServiceClient {
 	private final ProductCostService productCostService;
 	private final ProductPriceService productPriceService;
 	
-	public PaymentServiceClient(TemplateService templateService, TemplateSettingService templateSettingService, TemplateMerchantMappingService templateMerchantMappingService, ProductCostService productCostService, ProductPriceService productPriceService) {
+	public PaymentServiceClient(RestTemplate restTemplate, Environment env, ObjectMapper mapper, TemplateService templateService, TemplateSettingService templateSettingService, TemplateMerchantMappingService templateMerchantMappingService, ProductCostService productCostService, ProductPriceService productPriceService) {
+		super(restTemplate, env, mapper);
 		this.templateService = templateService;
 		this.templateSettingService = templateSettingService;
 		this.templateMerchantMappingService = templateMerchantMappingService;
@@ -192,6 +212,38 @@ public class PaymentServiceClient {
 		}
 		
 		return null;
+	}
+	
+	public Rest qrCodeVaIPN(String channel, String mappingId, String accountNumber, String accountName, String issuerId, String issuerName, String type, Long amount, String transactionId, String receiveTime, String checksum) {
+		HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        headers.add("channel", channel);
+        headers.add("requestId", DateUtils.toNow());
+        headers.add("accountId", channel);
+        headers.add("partnerId", channel);
+        headers.add("requestTime", DateUtils.toNow());
+
+        // Tạo MultiValueMap để chứa thông tin request params
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("mappingId", mappingId);
+        params.add("accountNumber", accountNumber);
+        params.add("accountName", accountName);
+        params.add("issuerId", issuerId);
+        params.add("issuerName", issuerName);
+        params.add("type", type);
+        params.add("amount", String.valueOf(amount));
+        params.add("transactionId", transactionId);
+        params.add("receiveTime", receiveTime);
+        params.add("checksum", checksum);
+
+        // Tạo HttpEntity với headers và params
+        HttpEntity<MultiValueMap<String, String>> requestEntity = new HttpEntity<>(params, headers);
+        
+        // Thực hiện yêu cầu POST bằng RestTemplate
+        String url = paymentServiceBaseUrl + "/api/v1/qrcode-va-ipn"; // Thay thế bằng URL của API bạn muốn gửi yêu cầu đến
+        ResponseEntity<Rest> response = restTemplate.exchange(url, HttpMethod.POST, requestEntity, Rest.class);
+        
+        return response.getBody();
 	}
 	
 }

@@ -7,12 +7,10 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import javax.validation.Valid;
 
 import org.springframework.dao.DataAccessException;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -35,18 +33,14 @@ import vn.paytech.provider.gateway.common.JCode.CommonCode;
 import vn.paytech.provider.gateway.common.JCode.OrderCode;
 import vn.paytech.provider.gateway.common.JCode.PaymentCode;
 import vn.paytech.provider.gateway.common.JCode.ProviderCode;
-import vn.paytech.provider.gateway.common.JCode.TransactionCode;
-import vn.paytech.provider.gateway.common.JCode.WalletCode;
 import vn.paytech.provider.gateway.common.URI;
 import vn.paytech.provider.gateway.entity.Invoice;
 import vn.paytech.provider.gateway.entity.Order;
 import vn.paytech.provider.gateway.entity.Payment;
 import vn.paytech.provider.gateway.entity.ProductCost;
-import vn.paytech.provider.gateway.entity.TemplateSetting;
 import vn.paytech.provider.gateway.entity.Transaction;
 import vn.paytech.provider.gateway.entity.User;
 
-import org.springframework.validation.BindingResult;
 import vn.paytech.provider.gateway.common.JConstants.EMoneyConst;
 import vn.paytech.provider.gateway.common.JConstants.FeeType;
 import vn.paytech.provider.gateway.common.JConstants.FormatType;
@@ -62,16 +56,20 @@ import vn.paytech.provider.gateway.exception.SaveDataException;
 import vn.paytech.provider.gateway.io.Bank;
 import vn.paytech.provider.gateway.io.GetBankTransfer;
 import vn.paytech.provider.gateway.io.OrderResponse;
+import vn.paytech.provider.gateway.io.Rest;
 import vn.paytech.provider.gateway.io.TemplateSettingVO;
 import vn.paytech.provider.gateway.io.TransactionCreateResponse;
+import vn.paytech.provider.gateway.io.emoney.InquiryQRCodeRequest;
 import vn.paytech.provider.gateway.io.emoney.QRCodeEMoneyResponse;
 import vn.paytech.provider.gateway.io.emoney.QRCodeRequest;
 import vn.paytech.provider.gateway.io.emoney.QRCodeVAIPNRequest;
+import vn.paytech.provider.gateway.io.emoney.Resource;
 import vn.paytech.provider.gateway.io.vitapay.ApprovePaymentResponse;
 import vn.paytech.provider.gateway.service.TemplateMerchantMappingService;
 import vn.paytech.provider.gateway.service.TemplateService;
 import vn.paytech.provider.gateway.service.TemplateSettingService;
 import vn.paytech.provider.gateway.service.UserService;
+import vn.paytech.provider.gateway.utils.DateUtils;
 import vn.paytech.provider.gateway.utils.Utils;
 
 @RestController
@@ -552,5 +550,52 @@ public class PaymentController extends BaseController {
 		responseEMoney.setOperationExpiryTime(templateSettingVO.getTemplateMerchantMapping().getOperationExpiryTime());
 		responseEMoney.setTransaction(transaction);
 		return response(responseEMoney);
+	}
+	
+	@CrossOrigin(origins = "*")
+	@PostMapping(value = "/inquiry-qrcode-va", produces = MediaType.APPLICATION_JSON_VALUE)
+	@ResponseBody
+	public ResponseEntity inquiryQrCodeVa(
+			@RequestHeader(name = "channel", required = true) String channel,
+			@Valid @RequestBody InquiryQRCodeRequest request
+			) throws RestException, Exception {
+		requestBody = mapper.writeValueAsString(request);
+		
+		String mappingId = request.getTransactionId();
+		
+		Transaction parentTransaction = transactionService.findById(mappingId);
+		
+		String 	requestId = java.util.UUID.randomUUID().toString();
+		requestId = EMoneyConst.VA_QRCODE_PREFIX_REQUEST_ID.value + Utils.generateTransactionCode(10);
+		QRCodeEMoneyResponse responseEMoney = emoneyServiceClient.inquiryQRCodeVA(requestId, mappingId);
+		
+		if(responseEMoney == null) {
+			throw new RestException("099", "EMoney phản hồi không hợp lệ! Giao dịch không được xử lý!");
+		}
+		
+		if(!responseEMoney.getCode().equals("SUC")) {
+			throw new RestException("099", responseEMoney.getMessage());
+		}
+		
+		if(responseEMoney.getResources().size() < 1) {
+			throw new RestException("099", "Resource EMoney trả về không có item nào!");
+		}
+		
+		Resource resource = responseEMoney.getResources().get(0);
+		switch (resource.getActive()) {
+		case 1:
+			// chưa thanh toán
+			return response("EMoney phản hồi khách hàng chưa thanh toán!");
+		case 0:
+			// đã thanh toán
+			// -> request trả sản phẩm
+			Rest result = paymentServiceClient.qrCodeVaIPN(channel, mappingId, "0000000000000000", "Fake name", "TCB", "Techcombank", "ONLY", parentTransaction.getAmount() + parentTransaction.getFee(), parentTransaction.getId(), DateUtils.toNow(), "00000000000000");
+			if(!result.getStatus().equals(JCode.SUCCESS)) {
+				return response(result.getMessage());
+			}
+			return response("EMoney phản hồi khách hàng đã thanh toán!");
+		default:
+			return response("EMoney phản hồi Resource có active không hợp lệ: " + String.valueOf(resource.getActive()));
+		}
 	}
 }
