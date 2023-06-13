@@ -178,32 +178,36 @@ public class PaymentController extends BaseController {
 		// kiểm tra status của Payment có hợp lệ không
 		PaymentStatus paymentStatus = payment.validateStatus();
 		
-		switch (paymentStatus) {
-		/**
-		 * Nếu trạng thái thanh toán là đã/đang xử lý rồi thì không được phép thực hiện
-		 * có thể hiểu là toàn bộ luồng thanh toán đã thành công rồi thì không được phép thực hiện
-		 */
-		case APPROVED:
-			throw new RestException(PaymentCode.PAYMENT_STATUS_APPROVED.code, "Giao dịch đã hoàn thành, không được phép thực hiện lại");
-		case VA_QRCODE_CREATE_PENDING:
-			throw new RestException(PaymentCode.VA_QRCODE_CREATE_PENDING.code, "Giao dịch đang trong quá trình tạo VA_QRCODE, chưa được phép thực hiện");
-		case VA_CREATE_FAILED:
-			throw new RestException(PaymentCode.VA_CREATE_FAILED.code, "Giao dịch thất bại khi tạo VA, không được phép thực hiện");
-		case QRCODE_CREATE_FAILED:
-			throw new RestException(PaymentCode.QRCODE_CREATE_FAILED.code, "Giao dịch thất bại khi tạo QRCode, không được phép thực hiện");
-		case TXN_UPDATE_PENDING_START:
-			throw new RestException(PaymentCode.TXN_UPDATE_PENDING_START.code, "Giao dịch đang xử lý, không được phép thực hiện");
-		case TXN_UPDATE_PENDING_SUCCESS:
-			throw new RestException(PaymentCode.TXN_UPDATE_PENDING_SUCCESS.code, "Giao dịch đang xử lý, không được phép thực hiện");
-		case TXN_UPDATE_PENDING_FAILED:
-			throw new RestException(PaymentCode.TXN_UPDATE_PENDING_FAILED.code, "Giao dịch đang xử lý, không được phép thực hiện");
-		case TXN_PENDING:
-			throw new RestException(PaymentCode.TXN_PENDING.code, "Giao dịch đang xử lý, không được phép thực hiện");
-		case ORDER_PENDING:
-			throw new RestException(PaymentCode.ORDER_PENDING.code, "Đơn hàng đang xử lý, không được phép thực hiện");
-		default:
-			break;
+		if(paymentStatus != PaymentStatus.CREATED) {
+			throw new RestException(PaymentCode.PAYMENT_STATUS_APPROVED.code, "Giao dịch không được phép thực hiện lại");
 		}
+		
+//		switch (paymentStatus) {
+//		/**
+//		 * Nếu trạng thái thanh toán là đã/đang xử lý rồi thì không được phép thực hiện
+//		 * có thể hiểu là toàn bộ luồng thanh toán đã thành công rồi thì không được phép thực hiện
+//		 */
+//		case APPROVED:
+//			throw new RestException(PaymentCode.PAYMENT_STATUS_APPROVED.code, "Giao dịch đã hoàn thành, không được phép thực hiện lại");
+//		case VA_QRCODE_CREATE_PENDING:
+//			throw new RestException(PaymentCode.VA_QRCODE_CREATE_PENDING.code, "Giao dịch đang trong quá trình tạo VA_QRCODE, chưa được phép thực hiện");
+//		case VA_CREATE_FAILED:
+//			throw new RestException(PaymentCode.VA_CREATE_FAILED.code, "Giao dịch thất bại khi tạo VA, không được phép thực hiện");
+//		case QRCODE_CREATE_FAILED:
+//			throw new RestException(PaymentCode.QRCODE_CREATE_FAILED.code, "Giao dịch thất bại khi tạo QRCode, không được phép thực hiện");
+//		case TXN_UPDATE_PENDING_START:
+//			throw new RestException(PaymentCode.TXN_UPDATE_PENDING_START.code, "Giao dịch đang xử lý, không được phép thực hiện");
+//		case TXN_UPDATE_PENDING_SUCCESS:
+//			throw new RestException(PaymentCode.TXN_UPDATE_PENDING_SUCCESS.code, "Giao dịch đang xử lý, không được phép thực hiện");
+//		case TXN_UPDATE_PENDING_FAILED:
+//			throw new RestException(PaymentCode.TXN_UPDATE_PENDING_FAILED.code, "Giao dịch đang xử lý, không được phép thực hiện");
+//		case TXN_PENDING:
+//			throw new RestException(PaymentCode.TXN_PENDING.code, "Giao dịch đang xử lý, không được phép thực hiện");
+//		case ORDER_PENDING:
+//			throw new RestException(PaymentCode.ORDER_PENDING.code, "Đơn hàng đang xử lý, không được phép thực hiện");
+//		default:
+//			break;
+//		}
 				
 		
 		
