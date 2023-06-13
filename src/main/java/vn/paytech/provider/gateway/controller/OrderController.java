@@ -37,12 +37,10 @@ public class OrderController extends BaseController {
 			) throws RestException, Exception {
 		requestBody = mapper.writeValueAsString(request);
 		log.info("get Order by id: {}", mapper.writeValueAsString(request));
-		Optional<Order> order = orderService.findById(request.getId());
-		if(!order.isPresent()) {
-			throw new RestException(OrderCode.ORDER_NOT_FOUND);
-		}
-		log.info("get Order by id: {}", mapper.writeValueAsString(order.get()));
+		Order order = orderService.findById(request.getId());
 		
-		return response(order.get());
+		log.info("get Order by id: {}", mapper.writeValueAsString(order));
+		
+		return response(order);
 	}
 }

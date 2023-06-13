@@ -82,12 +82,8 @@ public class OrderServiceClient extends BaseServiceClient {
         	response = new OrderResponse();
         	response.setStatus(JCode.SUCCESS);
         	response.setMessage("Thành công");
-        	Optional<Order> _order = orderService.findById(orderId);
-    		if(!_order.isPresent()) {
-    			log.info("Không tìm thấy đơn hàng!");
-    			throw new RestException(OrderCode.ORDER_NOT_FOUND);
-    		}
-    		Order order = _order.get();
+        	Order order = orderService.findById(orderId);
+    		
         	response.setData(order);
         	
         	log.info("response get order by id: {}", mapper.writeValueAsString(response));

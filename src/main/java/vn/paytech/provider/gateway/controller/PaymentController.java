@@ -103,35 +103,6 @@ public class PaymentController extends BaseController {
 	}
 	
 	@CrossOrigin(origins = "*")
-	@PostMapping(value = "/test", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
-	@ResponseBody
-	public ResponseEntity test(
-			@RequestHeader("requestId") String requestId,
-            @RequestHeader("accountId") String accountId,
-            @RequestHeader("partnerId") String partnerId,
-            @RequestHeader("requestTime") String requestTime,
-            @RequestParam("mappingId") String mappingId,
-            @RequestParam("accountNumber") String accountNumber,
-            @RequestParam("accountName") String accountName,
-            @RequestParam("issuerId") String issuerId,
-            @RequestParam("issuerName") String issuerName,
-            @RequestParam("type") String type,
-            @RequestParam("amount") Long amount,
-            @RequestParam("transactionId") String transactionId,
-            @RequestParam("receiveTime") String receiveTime,
-            @RequestParam("checksum") String checksum
-			) throws RestException, Exception {
-		requestBody = "test";
-		log.info("requestId: {}, accountId: {}, partnerId: {}, requestTime: {}", requestId, accountId, partnerId, requestTime);
-		log.info("mappingId: {}, accountNumber: {}, accountName: {}, issuerId: {}, issuerName: {}, type: {}, amount: {}, transactionId: {}, receiveTime: {}, checksum: {}", mappingId, accountNumber, accountName, issuerId, issuerName, type, amount, transactionId, receiveTime, checksum);
-		
-		// validate requestId, mappingId, transactionId
-		restTemplate.exchange("https://872618a92c990b02d7e90ea24438fff4.m.pipedream.net", HttpMethod.POST, null, Object.class);
-
-		return response("test");
-	}
-	
-	@CrossOrigin(origins = "*")
 	@PostMapping(value = "/get-bank-transfer-method", produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public ResponseEntity bankTransferMethod(
@@ -141,11 +112,7 @@ public class PaymentController extends BaseController {
 		String payChannel = request.getChannel();
 		String method = Method.QRCODE_VA.name();
 		
-		Optional<Order> _order = orderService.findById(request.getOrderId());
-		if(!_order.isPresent()) {
-			throw new RestException(OrderCode.ORDER_NOT_FOUND);
-		}
-		Order order = _order.get();
+		Order order = orderService.findById(request.getOrderId());
 		
 		// tạm remove discount
 		order.setDiscount(null);
@@ -197,10 +164,7 @@ public class PaymentController extends BaseController {
 		
 		
 		// lôi transaction lên
-		Optional<Transaction> _parentTransaction = transactionService.findById(request.getMappingId());
-		if(!_parentTransaction.isPresent()) {
-			throw new RestException(TransactionCode.TRANSACTION_NOT_FOUND.code, "Không tìm thấy giao dịch");
-		}
+		Transaction parentTransaction = transactionService.findById(request.getMappingId());
 		
 		// nếu trạng thái giao dịch cha không phải approved -> không cho phép
 		// hay có thể hiểu là chưa thu tiền thì không cho phép thực hiện
@@ -209,25 +173,14 @@ public class PaymentController extends BaseController {
 //		}
 		
 		// lôi payment lên
-		Optional<Payment> _payment = paymentService.findById(request.getMappingId());
-		if(!_payment.isPresent()) {
-			throw new RestException(PaymentCode.PAYMENT_NOT_FOUND.code, "Không tìm thấy giao dịch thanh toán");
-		}
+		Payment payment = paymentService.findById(request.getMappingId());
 		
-		Payment payment = _payment.get();
+		// kiểm tra status của Payment có hợp lệ không
+		PaymentStatus paymentStatus = payment.validateStatus();
 		
-		PaymentStatus paymentStatus = null;
-		try {
-			paymentStatus = PaymentStatus.valueOf(payment.getStatus());
-		} catch (Exception e) {
-			throw new RestException(CommonCode.SYSTEM_ERROR.code, "Lỗi hệ thống, trạng thái thanh toán không xác định");
-		}
-		if(paymentStatus == null) {
-			throw new RestException(CommonCode.SYSTEM_ERROR.code, "Lỗi hệ thống, trạng thái thanh toán không xác định");
-		}
 		switch (paymentStatus) {
 		/**
-		 * Nếu trạng thái thanh toán là đã APPROVED rồi thì không được phép thực hiện
+		 * Nếu trạng thái thanh toán là đã/đang xử lý rồi thì không được phép thực hiện
 		 * có thể hiểu là toàn bộ luồng thanh toán đã thành công rồi thì không được phép thực hiện
 		 */
 		case APPROVED:
@@ -251,30 +204,21 @@ public class PaymentController extends BaseController {
 		default:
 			break;
 		}
+				
 		
-		Transaction parentTransaction = _parentTransaction.get();
 		
-		// lôi giao dịch con lên nếu có
-		List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
-		
+		/** 
+		 * kiểm tra amount do emoney truyền về có khớp với tổng tiền thanh toán của user khi khởi tạo giao dịch cha không
+		 * Nếu không, cập nhật trạng thái payment về AMOUNT_INVALID, thông báo cho merchant ??? to-do
+		 */
 		if(amount != (parentTransaction.getAmount() + parentTransaction.getFee())) {
 			payment.setStatus(PaymentStatus.AMOUNT_INVALID);
-			try {
-				payment = paymentService.save(payment);
-			} catch (DataAccessException e) {
-				log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-		        throw new SaveDataException("Lỗi cập nhật trạng thái đơn hàng! Vui lòng thử lại!");
-			}
+			payment = paymentService.save(payment);
 			throw new RestException(PaymentCode.AMOUNT_INVALID.code, "Số tiền không khớp, vui lòng kiểm tra lại!");
 		}
 		
 		// lôi order lên
-		Optional<Order> _order = orderService.findById(payment.getOrderId());
-		if(!_order.isPresent()) {
-			throw new RestException(OrderCode.ORDER_NOT_FOUND.code, "Không tìm thấy đơn hàng");
-		}
-		
-		Order order = _order.get();
+		Order order = orderService.findById(payment.getOrderId());
 		
 		if(order.getStatus().equals(OrderStatus.APPROVED.name())) {
 			throw new RestException(OrderCode.ORDER_STATUS_APPROVED.code, "Đơn hàng đã hoàn thành, không được phép thực hiện lại");
@@ -323,55 +267,28 @@ public class PaymentController extends BaseController {
 		// cập nhật payment sang ORDER_PENDING
 		payment.setStatus(PaymentStatus.ORDER_PENDING);
 		order.setStatus(OrderStatus.PENDING);
-		try {
-			order = orderService.save(order);
-			payment = paymentService.save(payment);
-		} catch (DataAccessException e) {
-			log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-	        throw new SaveDataException("Lỗi cập nhật trạng thái đơn hàng! Vui lòng thử lại!");
-		}
+
+		order = orderService.save(order);
+		payment = paymentService.save(payment);
 		
 		// cập nhật payment sang TXN_PENDING
 		payment.setStatus(PaymentStatus.TXN_PENDING);
 		parentTransaction.setStatus(TransactionStatus.PENDING);
-		try {
-			parentTransaction = transactionService.save(parentTransaction);
-			payment = paymentService.save(payment);
-		} catch (DataAccessException e) {
-			log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-	        throw new SaveDataException("Lỗi cập nhật trạng thái giao dịch! Vui lòng thử lại!");
-		}
+
+		parentTransaction = transactionService.save(parentTransaction);
+		payment = paymentService.save(payment);
 		
-		// bắt đầu thu tiền giao dịch cha
-		// ghi nợ fromUser = emoney >> thu của user amount + fee của emoney
-		int affectedRow = walletService.updateBalanceProc(- parentTransaction.getAmount() - parentTransaction.getFee(), parentTransaction.getFromUserId(), parentTransaction.getId());
-		if(affectedRow < 1) {
-			// ????
-			throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
-		}
-		// ghi có toUser: vitapay >> trả cho vitapay amount + fee
-		affectedRow = walletService.updateBalanceProc(+ parentTransaction.getAmount() + parentTransaction.getFee(), parentTransaction.getToUserId(), parentTransaction.getId());
-		if(affectedRow < 1) {
-			// ???
-			throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
-		}
+		// xử lý tiền nong trong giao dịch cha
+		walletService.processMoney(parentTransaction);
 		
+		// lôi giao dịch con lên nếu có để xử lý
+		List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
 		if(childTransactions.size() > 0) {
 			/**
 			 * Thu tiền gd con: gd thu phí merchant
 			 */
 			for(Transaction childTransaction: childTransactions) {
-				affectedRow = walletService.updateBalanceProc(- childTransaction.getAmount() - childTransaction.getFee(), childTransaction.getFromUserId(), childTransaction.getId());
-				if(affectedRow < 1) {
-					// ????
-					throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
-				}
-				// ghi có toUser: vitapay >> trả cho vitapay amount + fee
-				affectedRow = walletService.updateBalanceProc(+ childTransaction.getAmount() + childTransaction.getFee(), childTransaction.getToUserId(), childTransaction.getId());
-				if(affectedRow < 1) {
-					// ???
-					throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
-				}
+				walletService.processMoney(childTransaction);
 			}
 			
 		}
@@ -379,17 +296,10 @@ public class PaymentController extends BaseController {
 		// update giao dịch cha sang thành công và payment sang thành công do đã thu tiền thành công
 		parentTransaction.setStatus(TransactionStatus.APPROVED);
 		payment.setStatus(PaymentStatus.APPROVED);
-		try {
-			parentTransaction = transactionService.save(parentTransaction);
-			payment = paymentService.save(payment);
-		} catch (DataAccessException e) {
-			log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-	        throw new SaveDataException("Lỗi cập nhật trạng thái giao dịch! Vui lòng thử lại!");
-		}
-		
+		parentTransaction = transactionService.save(parentTransaction);
+		payment = paymentService.save(payment);
 		
 		Transaction childTransaction = null;
-		
 		
 		String orderType = order.getType();
 		String method = Method.QRCODE_VA.name();
@@ -400,8 +310,6 @@ public class PaymentController extends BaseController {
 		Long fee = 0L; // cần tính toán fee ???
 		String feeType = FeeType.FREE.name();	// dựa theo cấu hình fee
 		String transferType = TransferType.INSTANT.name();
-		
-		
 		
 		for(Map<String, Object> bill: lstBillIds) {
 			long billAmount = Long.parseLong(bill.get(FormatType.CURRENCY.name()).toString());
@@ -416,25 +324,15 @@ public class PaymentController extends BaseController {
 				cost = productCost.getPrice();
 			}
 
-			
-			
-//			Long amount = billAmount;
-			
-			
 			TransactionCreateResponse transactionCreateResponse = transactionServiceClient.create(order.getId(), parentTransaction.getBankCode(), orderChannel, fromUserId, toUserId, billAmount, fee, feeType, transferType, method, orderType, parentId);
 			if(!transactionCreateResponse.getStatus().equals(JCode.SUCCESS)) {
 				throw new RestException(transactionCreateResponse.getStatus(), transactionCreateResponse.getMessage());
 			}
 			
-			// bắt đầu xử lý giao dịch con
+			// bắt đầu xử lý giao dịch con: các giao dịch với nhà cung cấp
 			childTransaction = transactionCreateResponse.getData();
 			childTransaction.setStatus(TransactionStatus.PENDING);
-			try {
-				childTransaction = transactionService.save(childTransaction);
-			} catch (DataAccessException e) {
-				log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-		        throw new SaveDataException("Lỗi cập nhật trạng thái giao dịch! Vui lòng thử lại!");
-			}
+			childTransaction = transactionService.save(childTransaction);
 			
 			if(childTransaction == null) {
 				throw new SaveDataException("Lỗi cập nhật trạng thái giao dịch! Vui lòng thử lại!");
@@ -444,12 +342,7 @@ public class PaymentController extends BaseController {
 			Invoice invoice = new Invoice(childTransaction, order);
 			invoice.setStatus(InvoiceStatus.CREATED);
 			invoice.setBillId(bill.getOrDefault(FormatType.BILLID.name(), null).toString());
-			try {
-				invoice = invoiceService.save(invoice);
-			} catch (DataAccessException e) {
-				log.error("Lỗi khi lưu dữ liệu invoice: " + e.getMessage(), e);
-		        throw new SaveDataException("Lỗi cập nhật trạng thái giao dịch! Vui lòng thử lại!");
-			}
+			invoice = invoiceService.save(invoice);
 			
 			// chuẩn bị gạch nợ với nhà cung cấp
 			invoice.setStatus(InvoiceStatus.PENDING);
@@ -471,46 +364,21 @@ public class PaymentController extends BaseController {
 			
 			// thành công gạch nợ với nhà cung cấp
 			invoice.setStatus(InvoiceStatus.APPROVED);
-			try {
-				invoice = invoiceService.save(invoice);
-			} catch (DataAccessException e) {
-				log.error("Lỗi khi lưu dữ liệu invoice: " + e.getMessage(), e);
-		        throw new SaveDataException("Lỗi cập nhật trạng thái giao dịch! Vui lòng thử lại!");
-			}
+			invoice = invoiceService.save(invoice);
 			
 			// bắt đầu thu tiền giao dịch con
 			// ghi nợ fromUser = vitapay >> thu tiền của vitapay amount
-			affectedRow = walletService.updateBalanceProc(- childTransaction.getAmount() - cost, childTransaction.getFromUserId(), childTransaction.getId());
-			if(affectedRow < 1) {
-				// ????
-				throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
-			}
-			// ghi có toUser: merchant_id >> trả cho nhà cung cấp amount
-			affectedRow = walletService.updateBalanceProc(+ childTransaction.getAmount() + cost, childTransaction.getToUserId(), childTransaction.getId());
-			if(affectedRow < 1) {
-				// ???
-				throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
-			}
+			walletService.processMoney(childTransaction);
 			
 			// xong giao dịch
 			childTransaction.setStatus(TransactionStatus.APPROVED);
-			try {
-				childTransaction = transactionService.save(childTransaction);
-			} catch (DataAccessException e) {
-				log.error("Lỗi cập nhật trạng thái giao dịch! Tuy nhiên đã trả sản phẩm thành công!: " + e.getMessage(), e);
-		        throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED.code, "Lỗi cập nhật dữ liệu! Tuy nhiên đã trả sản phẩm thành công!");
-			}
+			transactionService.save(childTransaction);
 		}
 		
 		order.setStatus(OrderStatus.APPROVED);
 		payment.setStatus(PaymentStatus.APPROVED);
-		try {
-			order = orderService.save(order);
-			payment = paymentService.save(payment);
-		} catch (DataAccessException e) {
-			log.error("Lỗi cập nhật trạng thái giao dịch! Tuy nhiên đã trả sản phẩm thành công!: " + e.getMessage(), e);
-	        throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED.code, "Lỗi cập nhật dữ liệu! Tuy nhiên đã trả sản phẩm thành công!");
-		}
+		order = orderService.save(order);
+		payment = paymentService.save(payment);
 		
 		return response(order);
 	}
@@ -586,7 +454,6 @@ public class PaymentController extends BaseController {
 				throw new RestException(transactionMerchantFeeCreateResponse.getStatus(), transactionMerchantFeeCreateResponse.getMessage());
 			}
 		}
-		
 
 		/** 
 		 * khởi tạo payment db với method VA
@@ -599,12 +466,7 @@ public class PaymentController extends BaseController {
 		payment.setPayerIdentity(request.getIdNo());
 		payment.setPayerId(order.getPayerId());
 		
-		try {
-			payment = paymentService.save(payment);
-		} catch (DataAccessException e) {
-			log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-	        throw new SaveDataException("Khởi tạo giao dịch không thành công. Vui lòng thử lại!");
-		}
+		payment = paymentService.save(payment);
 		
 		/**
 		 * Chuẩn bị gọi sang EMoney tạo VA và QRCode
@@ -614,12 +476,7 @@ public class PaymentController extends BaseController {
 		requestId = EMoneyConst.VA_QRCODE_PREFIX_REQUEST_ID.value + Utils.generateTransactionCode(10);
 		log.info("requestId generated: {}", requestId);
 		payment.setAuthorizationId(requestId);
-		try {
-			payment = paymentService.save(payment);
-		} catch (DataAccessException e) {
-			log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-	        throw new SaveDataException("Khởi tạo giao dịch không thành công. Vui lòng thử lại!");
-		}
+		payment = paymentService.save(payment);
 		
 		/**
 		 * Gọi sang EMoney tạo QRCode và VA
@@ -628,22 +485,13 @@ public class PaymentController extends BaseController {
 		int qrCodeExpiryTime = templateSettingVO.getTemplateMerchantMapping().getQrCodeExpiryTime();
 		QRCodeEMoneyResponse responseEMoney = emoneyServiceClient.requestQRCodeVA(requestId, mappingId, transaction.getAmount() + transaction.getFee(), request.getBankCode().toUpperCase(), "", request.getFullName(), request.getEmail(), request.getPhone(), request.getIdNo(), qrCodeExpiryTime);
 		if(responseEMoney == null) {
-			try {
-				payment.setStatus(PaymentStatus.VA_CREATE_FAILED);
-				payment = paymentService.save(payment);
-				
-				transaction.setStatus(TransactionStatus.FAILED);
-				transaction = transactionService.save(transaction);
-				
-				throw new RestException(PaymentCode.VA_CREATE_FAILED.code, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
-			} catch (DataAccessException e) {
-				log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-		        throw new SaveDataException("Khởi tạo giao dịch không thành công. Vui lòng thử lại!");
-			} catch (RestException e) {
-				throw e;
-			} catch (Exception e) {
-				throw e;
-			}
+			payment.setStatus(PaymentStatus.VA_CREATE_FAILED);
+			payment = paymentService.save(payment);
+			
+			transaction.setStatus(TransactionStatus.FAILED);
+			transaction = transactionService.save(transaction);
+			
+			throw new RestException(PaymentCode.VA_CREATE_FAILED.code, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
 		}
 		// xử lý các trường hợp lỗi
 		if(!responseEMoney.getCode().equals("SUC")) {
@@ -651,31 +499,21 @@ public class PaymentController extends BaseController {
 			case "???":
 				log.error("Lỗi khi tạo VA...");
 				
-				try {
-					payment.setStatus(PaymentStatus.VA_CREATE_FAILED);
-					payment = paymentService.save(payment);
-					
-					transaction.setStatus(TransactionStatus.FAILED);
-					transaction = transactionService.save(transaction);
-				} catch (DataAccessException e) {
-					log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-			        throw new SaveDataException("Khởi tạo giao dịch không thành công. Vui lòng thử lại!");
-				}
+				payment.setStatus(PaymentStatus.VA_CREATE_FAILED);
+				payment = paymentService.save(payment);
+				
+				transaction.setStatus(TransactionStatus.FAILED);
+				transaction = transactionService.save(transaction);
 				
 				throw new RestException(PaymentCode.VA_CREATE_FAILED.code, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
 			case "????":
 				log.error("Lỗi khi tạo QRCode...");
 				
-				try {
-					payment.setStatus(PaymentStatus.QRCODE_CREATE_FAILED);
-					payment = paymentService.save(payment);
-					
-					transaction.setStatus(TransactionStatus.FAILED);
-					transaction = transactionService.save(transaction);
-				} catch (DataAccessException e) {
-					log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-			        throw new SaveDataException("Khởi tạo giao dịch không thành công. Vui lòng thử lại!");
-				}
+				payment.setStatus(PaymentStatus.QRCODE_CREATE_FAILED);
+				payment = paymentService.save(payment);
+				
+				transaction.setStatus(TransactionStatus.FAILED);
+				transaction = transactionService.save(transaction);
 				
 				throw new RestException(PaymentCode.QRCODE_CREATE_FAILED.code, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
 	
@@ -690,18 +528,13 @@ public class PaymentController extends BaseController {
 		}
 		
 		// khởi tạo payment + transaction thành công, khởi tạo VA và QRCode thành công
-		try {
-			log.info("Khởi tạo VA_QRCode thành công! Cập nhật trạng thái payment > VA_QRCODE_CREATED_SUCCESS");
-			payment.setStatus(PaymentStatus.VA_QRCODE_CREATED_SUCCESS);
-			payment = paymentService.save(payment);
-			
-			// tạm bỏ discount khi dùng VA
-			order.setDiscount(null);
-			order = orderService.save(order);
-		} catch (DataAccessException e) {
-			log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-	        throw new SaveDataException("Khởi tạo giao dịch không thành công. Vui lòng thử lại!");
-		}
+		log.info("Khởi tạo VA_QRCode thành công! Cập nhật trạng thái payment > VA_QRCODE_CREATED_SUCCESS");
+		payment.setStatus(PaymentStatus.VA_QRCODE_CREATED_SUCCESS);
+		payment = paymentService.save(payment);
+		
+		// tạm bỏ discount khi dùng VA
+		order.setDiscount(null);
+		order = orderService.save(order);
 		
 		log.info("resp: {}", mapper.writeValueAsString(response(responseEMoney).getBody()));
 		LocalDateTime currentDateTime = LocalDateTime.now();

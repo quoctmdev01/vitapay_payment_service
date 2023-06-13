@@ -7,9 +7,11 @@ import org.springframework.beans.BeanUtils;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import lombok.Data;
+import vn.paytech.provider.gateway.common.JCode.CommonCode;
 import vn.paytech.provider.gateway.common.JConstants.PaymentStatus;
 import vn.paytech.provider.gateway.common.JConstants.TransactionStatus;
 import vn.paytech.provider.gateway.common.JConstants.TransactionType;
+import vn.paytech.provider.gateway.exception.RestException;
 import vn.paytech.provider.gateway.io.vitapay.PaymentVO;
 import vn.paytech.provider.gateway.io.vitapay.VO;
 import vn.paytech.provider.gateway.utils.Utils;
@@ -146,6 +148,19 @@ public class Payment {
 		this.type = transaction.getType();
 		this.bankCode = transaction.getBankCode();
 		this.method = transaction.getMethod();
+	}
+	
+	public PaymentStatus validateStatus() {
+		PaymentStatus paymentStatus = null;
+		try {
+			paymentStatus = PaymentStatus.valueOf(this.status);
+		} catch (Exception e) {
+			throw new RestException(CommonCode.SYSTEM_ERROR.code, "Lỗi hệ thống, trạng thái thanh toán không xác định");
+		}
+		if(paymentStatus == null) {
+			throw new RestException(CommonCode.SYSTEM_ERROR.code, "Lỗi hệ thống, trạng thái thanh toán không xác định");
+		}
+		return paymentStatus;
 	}
 	
 	@JsonIgnore
