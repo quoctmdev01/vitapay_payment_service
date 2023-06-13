@@ -404,7 +404,7 @@ public class PaymentController extends BaseController {
 		}
 		Order order = orderResponse.getData();
 		
-		if(order.getStatus().equals(OrderStatus.APPROVED)) {
+		if(order.getStatus().equals(OrderStatus.APPROVED.name())) {
 			throw new RestException("099", "Đơn hàng đã được thanh toán, không thể tạo mã nộp tiền.");
 		}
 		
