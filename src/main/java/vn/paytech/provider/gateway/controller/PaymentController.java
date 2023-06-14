@@ -217,19 +217,7 @@ public class PaymentController extends BaseController {
 		
 		
 		
-		/** 
-		 * kiểm tra amount do emoney truyền về có khớp với tổng tiền thanh toán của user khi khởi tạo giao dịch cha không
-		 * Nếu không, cập nhật trạng thái payment về AMOUNT_INVALID, thông báo cho merchant ??? to-do
-		 */
-		if(amount != (parentTransaction.getAmount() + parentTransaction.getFee())) {
-			payment.setStatus(PaymentStatus.AMOUNT_INVALID);
-			payment = paymentService.save(payment);
-			
-			// notify cho merchant
-			
-			
-			throw new RestException(PaymentCode.AMOUNT_INVALID.code, "Số tiền không khớp, vui lòng kiểm tra lại!");
-		}
+		
 		
 		// lôi order lên
 		Order order = orderService.findById(payment.getOrderId());
@@ -244,6 +232,25 @@ public class PaymentController extends BaseController {
 //		if(channelUser == null) {
 //			throw new RestException("099", "Không tìm thấy thông tin merchant");
 //		}
+		
+		/** 
+		 * kiểm tra amount do emoney truyền về có khớp với tổng tiền thanh toán của user khi khởi tạo giao dịch cha không
+		 * Nếu không, cập nhật trạng thái payment về AMOUNT_INVALID, thông báo cho merchant ??? to-do
+		 */
+		if(amount != (parentTransaction.getAmount() + parentTransaction.getFee())) {
+			payment.setStatus(PaymentStatus.AMOUNT_INVALID);
+			payment = paymentService.save(payment);
+			
+			// notify cho merchant
+			CoreChannel channelOrder = coreChannelFactory.createCoreChannel(orderChannel);
+			
+			String errorCode = PaymentCode.AMOUNT_INVALID.code;
+			String errorMessage = "Số tiền không khớp, vui lòng kiểm tra lại!";
+			
+			channelOrder.doPushNotify(errorCode, errorMessage);
+			
+			throw new RestException(errorCode, errorMessage);
+		}
 		
 		List<Map<String, Object>> lstBillIds = orderService.getBills(order);
 		
