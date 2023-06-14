@@ -646,6 +646,7 @@ public class PaymentController extends BaseController {
 		
 		CoreChannel channelOrder = coreChannelFactory.createCoreChannel(channel);
 		channelOrder.setTransaction(parentTransaction);
+		channelOrder.setOrder(order);
 		channelOrder.doApprove();
 		
 		return response("ok");

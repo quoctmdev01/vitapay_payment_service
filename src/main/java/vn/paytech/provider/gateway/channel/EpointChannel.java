@@ -81,6 +81,18 @@ public class EpointChannel extends CoreChannel {
 		Map<String, Object> params = new HashMap<String, Object>();
 		params.put("error_code", errorCode);
 		params.put("error_message", errorMessage);
+		
+		CryptoSecurity cryptUtils = new CryptoSecurity();
+		params.put("checksum", cryptUtils.ComputeSha256Hash(Utils.sortByKeyData(params)));
+		
+		String apiEnpoint = String.format(baseUrl, "customerEvnPaymentVitapayPostbackRequest");
+		
+		HttpHeaders headers;
+		headers = new HttpHeaders();
+		headers.setContentType(MediaType.APPLICATION_JSON);
+		
+		String result = request(HttpMethod.POST, headers, HttpEntity.class, params, String.class, apiEnpoint, true);
+		
 	}
 
 	private void callbackMainApi() throws JsonProcessingException {
