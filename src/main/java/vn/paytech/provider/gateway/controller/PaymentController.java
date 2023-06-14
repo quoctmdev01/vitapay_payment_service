@@ -180,6 +180,8 @@ public class PaymentController extends BaseController {
 			throw new RestException(PaymentCode.PAYMENT_STATUS_APPROVED.code, "Giao dịch không được phép thực hiện lại");
 		}
 		
+		payment.setRefId(transactionId);
+		
 //		switch (paymentStatus) {
 //		/**
 //		 * Nếu trạng thái thanh toán là đã/đang xử lý rồi thì không được phép thực hiện
