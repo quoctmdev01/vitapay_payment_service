@@ -398,7 +398,7 @@ public class PaymentController extends BaseController {
 			transactionService.save(childTransaction);
 			
 			// callback cho merchant
-			requestIPNChannel("PAYMENT_SERVICE", new IpnChannelRequest(childTransaction.getId()));
+			requestIPNChannel(order.getChannel(), new IpnChannelRequest(childTransaction.getId()));
 		}
 		
 		order.setStatus(OrderStatus.APPROVED);
