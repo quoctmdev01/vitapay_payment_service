@@ -127,7 +127,7 @@ public class EpointChannel extends CoreChannel {
 		Long feeProvider = 0L;
 		Long paymentAmount = order.getAmount() + feeProvider + feeThuHo - discount;
 		String txnObj = TXN_OBJ.replace("REQUEST_ID", Utils.genUuid().replaceAll("-", ""))
-				.replace("CUSTOMER_ID", order.getPayerId()).replace("TRANSACTION_ID", transaction.getId())
+				.replace("CUSTOMER_ID", Utils.isNotEmpty(order.getPayerId()) ? order.getPayerId() : "").replace("TRANSACTION_ID", transaction.getId())
 				.replace("TYPE", order.getEcollectTxnType() != null ? order.getEcollectTxnType() : "")
 				.replace("ISSUER_ID", order.getEcollectTxnIssuer() != null ? order.getEcollectTxnIssuer() : "")
 				.replace("AMOUNT", order.getAmount() + "").replace("QUANTITY", "1")
