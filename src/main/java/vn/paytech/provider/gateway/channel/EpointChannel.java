@@ -75,6 +75,13 @@ public class EpointChannel extends CoreChannel {
 
 		callbackEpoint();
 	}
+	
+	@Override
+	public void pushNotify(String errorCode, String errorMessage) throws JsonProcessingException, NoSuchAlgorithmException {
+		Map<String, Object> params = new HashMap<String, Object>();
+		params.put("error_code", errorCode);
+		params.put("error_message", errorMessage);
+	}
 
 	private void callbackMainApi() throws JsonProcessingException {
 		/**

@@ -59,8 +59,14 @@ private static final Logger log = LoggerFactory.getLogger(CoreChannel.class);
 		approve();
 	}
 	
-	public abstract void approve() throws JsonProcessingException, NoSuchAlgorithmException;
+	public void doPushNotify(String errorCode, String errorMessage) throws JsonProcessingException, NoSuchAlgorithmException {
+		pushNotify(errorCode, errorMessage);
+	}
 	
+	public abstract void pushNotify(String errorCode, String errorMessage) throws JsonProcessingException, NoSuchAlgorithmException;
+
+	public abstract void approve() throws JsonProcessingException, NoSuchAlgorithmException;
+		
 	protected <E, R, T> T request(HttpMethod httpMethod, HttpHeaders headers, Class<E> requestType, R requestObj, Class<T> responseType, String url, boolean enableLog) throws JsonProcessingException {
 		LoggingInterceptor interceptor = new LoggingInterceptor(requestType, responseType, enableLog);
 		

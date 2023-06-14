@@ -224,6 +224,10 @@ public class PaymentController extends BaseController {
 		if(amount != (parentTransaction.getAmount() + parentTransaction.getFee())) {
 			payment.setStatus(PaymentStatus.AMOUNT_INVALID);
 			payment = paymentService.save(payment);
+			
+			// notify cho merchant
+			
+			
 			throw new RestException(PaymentCode.AMOUNT_INVALID.code, "Số tiền không khớp, vui lòng kiểm tra lại!");
 		}
 		
