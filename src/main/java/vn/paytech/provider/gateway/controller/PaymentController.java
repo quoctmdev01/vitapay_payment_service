@@ -164,6 +164,8 @@ public class PaymentController extends BaseController {
 		
 		QRCodeVAIPNRequest request = new QRCodeVAIPNRequest(mappingId, accountNumber, accountName, issuerId, issuerName, type, amount, transactionId, receiveTime);
 		
+		log.info("request ipn: " + mapper.writeValueAsString(request));
+		
 		requestBody = mapper.writeValueAsString(request);
 		
 		
