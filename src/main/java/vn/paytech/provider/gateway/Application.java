@@ -7,7 +7,9 @@ import java.util.List;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
+import vn.paytech.provider.gateway.config.ObjectToUrlEncodedConverter;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -17,6 +19,7 @@ import javax.xml.parsers.ParserConfigurationException;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -39,6 +42,9 @@ public class Application {
 //
 //    @Value("${redis.port}")
 //    private int redisPort;
+	
+	@Autowired
+	ObjectMapper mapper;
 
 	public static void main(String[] args) {
 		SpringApplication.run(Application.class, args);
@@ -48,7 +54,9 @@ public class Application {
 
 	@Bean
 	public RestTemplate getRestTemplate() {
-		return new RestTemplate();
+		RestTemplate template = new RestTemplate();
+		template.getMessageConverters().add(new ObjectToUrlEncodedConverter(mapper));
+		return template;
 	}
 
 	
