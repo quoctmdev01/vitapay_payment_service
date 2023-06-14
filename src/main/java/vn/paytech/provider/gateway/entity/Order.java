@@ -72,6 +72,9 @@ public class Order {
 	private String moreInfo;
 	private Date createDate;
 	private Date updateDate;
+	
+	private String ecollectTxnType;
+	private String ecollectTxnIssuer;
 
 	public Order() {
 		

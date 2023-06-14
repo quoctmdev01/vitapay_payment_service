@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import lombok.extern.slf4j.Slf4j;
+import vn.paytech.provider.gateway.channel.CoreChannel;
+import vn.paytech.provider.gateway.channel.CoreChannelFactory;
 import vn.paytech.provider.gateway.client.EMoneyServiceClient;
 import vn.paytech.provider.gateway.client.OrderServiceClient;
 import vn.paytech.provider.gateway.client.PaymentServiceClient;
@@ -37,7 +39,7 @@ import vn.paytech.provider.gateway.common.URI;
 import vn.paytech.provider.gateway.entity.Invoice;
 import vn.paytech.provider.gateway.entity.Order;
 import vn.paytech.provider.gateway.entity.Payment;
-import vn.paytech.provider.gateway.entity.ProductCost;
+//import vn.paytech.provider.gateway.entity.ProductCost;
 import vn.paytech.provider.gateway.entity.Transaction;
 import vn.paytech.provider.gateway.entity.User;
 
@@ -55,6 +57,7 @@ import vn.paytech.provider.gateway.exception.RestException;
 import vn.paytech.provider.gateway.exception.SaveDataException;
 import vn.paytech.provider.gateway.io.Bank;
 import vn.paytech.provider.gateway.io.GetBankTransfer;
+import vn.paytech.provider.gateway.io.IpnChannelRequest;
 import vn.paytech.provider.gateway.io.OrderResponse;
 import vn.paytech.provider.gateway.io.Rest;
 import vn.paytech.provider.gateway.io.TemplateSettingVO;
@@ -88,7 +91,9 @@ public class PaymentController extends BaseController {
 	private final TemplateMerchantMappingService templateMerchantMappingService;
 	private final UserService userService;
 	
-	public PaymentController(EMoneyServiceClient emoneyServiceClient, TransactionServiceClient transactionServiceClient, OrderServiceClient orderServiceClient, VitapayWalletApiServiceClient vitapayServiceClient, PaymentServiceClient paymentServiceClient, TemplateService templateService, TemplateSettingService templateSettingService, TemplateMerchantMappingService templateMerchantMappingService, UserService userService) {
+	private final CoreChannelFactory coreChannelFactory;
+	
+	public PaymentController(EMoneyServiceClient emoneyServiceClient, TransactionServiceClient transactionServiceClient, OrderServiceClient orderServiceClient, VitapayWalletApiServiceClient vitapayServiceClient, PaymentServiceClient paymentServiceClient, TemplateService templateService, TemplateSettingService templateSettingService, TemplateMerchantMappingService templateMerchantMappingService, UserService userService, CoreChannelFactory coreChannelFactory) {
 		this.templateService = templateService;
 		this.templateSettingService = templateSettingService;
 		this.templateMerchantMappingService =templateMerchantMappingService;
@@ -98,6 +103,7 @@ public class PaymentController extends BaseController {
 		this.vitapayServiceClient = vitapayServiceClient;
 		this.paymentServiceClient = paymentServiceClient;
 		this.userService = userService;
+		this.coreChannelFactory = coreChannelFactory;
 	}
 	
 	@CrossOrigin(origins = "*")
@@ -208,7 +214,7 @@ public class PaymentController extends BaseController {
 //		default:
 //			break;
 //		}
-				
+		
 		
 		
 		/** 
@@ -317,16 +323,16 @@ public class PaymentController extends BaseController {
 		
 		for(Map<String, Object> bill: lstBillIds) {
 			long billAmount = Long.parseLong(bill.get(FormatType.CURRENCY.name()).toString());
-			long cost = 0L;
+//			long cost = 0L;
 			// tính chiết khấu nhà cung cấp cho vitapay
-			List<ProductCost> listProductCost = paymentServiceClient.getProductCostFromProvider(order.getProvider().getName(), order.getProviderCode());
-			listProductCost = paymentServiceClient.getProductCostMinMaxBetween(listProductCost, billAmount);
+//			List<ProductCost> listProductCost = paymentServiceClient.getProductCostFromProvider(order.getProvider().getName(), order.getProviderCode());
+//			listProductCost = paymentServiceClient.getProductCostMinMaxBetween(listProductCost, billAmount);
 			
-			ProductCost productCost = paymentServiceClient.getProductCostHightestPriority(listProductCost);
+//			ProductCost productCost = paymentServiceClient.getProductCostHightestPriority(listProductCost);
 			
-			if(productCost.isDirect() && productCost.getPrice() != null && productCost.getPrice() > 0) {
-				cost = productCost.getPrice();
-			}
+//			if(productCost.isDirect() && productCost.getPrice() != null && productCost.getPrice() > 0) {
+//				cost = productCost.getPrice();
+//			}
 
 			TransactionCreateResponse transactionCreateResponse = transactionServiceClient.create(order.getId(), parentTransaction.getBankCode(), orderChannel, fromUserId, toUserId, billAmount, fee, feeType, transferType, method, orderType, parentId);
 			if(!transactionCreateResponse.getStatus().equals(JCode.SUCCESS)) {
@@ -377,12 +383,17 @@ public class PaymentController extends BaseController {
 			// xong giao dịch
 			childTransaction.setStatus(TransactionStatus.APPROVED);
 			transactionService.save(childTransaction);
+			
+			// callback cho merchant
+			requestIPNChannel("PAYMENT_SERVICE", new IpnChannelRequest(childTransaction.getId()));
 		}
 		
 		order.setStatus(OrderStatus.APPROVED);
 		payment.setStatus(PaymentStatus.APPROVED);
 		order = orderService.save(order);
 		payment = paymentService.save(payment);
+		
+		
 		
 		return response(order);
 	}
@@ -599,5 +610,31 @@ public class PaymentController extends BaseController {
 		default:
 			return response("EMoney phản hồi Resource có active không hợp lệ: " + String.valueOf(resource.getActive()));
 		}
+	}
+	
+	@CrossOrigin(origins = "*")
+	@PostMapping(value = "/request-ipn-channel", produces = MediaType.APPLICATION_JSON_VALUE)
+	@ResponseBody
+	public ResponseEntity requestIPNChannel(
+			@RequestHeader(name = "channel", required = true) String channel,
+			@Valid @RequestBody IpnChannelRequest request
+			) throws RestException, Exception {
+		requestBody = mapper.writeValueAsString(request);
+		
+		String transactionId = request.getTransactionId();
+		
+		Transaction parentTransaction = transactionService.findById(transactionId);
+		
+		Order order = orderService.findById(parentTransaction.getRefId());
+		
+		if(!Utils.isNotEmpty(order.getChannel())) {
+			throw new RestException("404", "Channel in order empty");
+		}
+		
+		CoreChannel channelOrder = coreChannelFactory.createCoreChannel(channel);
+		channelOrder.setTransaction(parentTransaction);
+		channelOrder.doApprove();
+		
+		return response("ok");
 	}
 }

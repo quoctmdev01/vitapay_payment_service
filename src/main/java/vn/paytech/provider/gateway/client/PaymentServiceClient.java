@@ -24,14 +24,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
 import vn.paytech.provider.gateway.common.JConstants.Status;
-import vn.paytech.provider.gateway.entity.ProductCost;
+//import vn.paytech.provider.gateway.entity.ProductCost;
 import vn.paytech.provider.gateway.entity.TemplateMerchantMapping;
 import vn.paytech.provider.gateway.entity.TemplateSetting;
 import vn.paytech.provider.gateway.exception.RestException;
 import vn.paytech.provider.gateway.io.Rest;
 import vn.paytech.provider.gateway.io.TemplateSettingVO;
-import vn.paytech.provider.gateway.service.ProductCostService;
-import vn.paytech.provider.gateway.service.ProductPriceService;
+//import vn.paytech.provider.gateway.service.ProductCostService;
+//import vn.paytech.provider.gateway.service.ProductPriceService;
 import vn.paytech.provider.gateway.service.TemplateMerchantMappingService;
 import vn.paytech.provider.gateway.service.TemplateService;
 import vn.paytech.provider.gateway.service.TemplateSettingService;
@@ -49,16 +49,25 @@ public class PaymentServiceClient extends BaseServiceClient {
 	private final TemplateService templateService;
 	private final TemplateSettingService templateSettingService;
 	private final TemplateMerchantMappingService templateMerchantMappingService;
-	private final ProductCostService productCostService;
-	private final ProductPriceService productPriceService;
+//	private final ProductCostService productCostService;
+//	private final ProductPriceService productPriceService;
 	
-	public PaymentServiceClient(RestTemplate restTemplate, Environment env, ObjectMapper mapper, TemplateService templateService, TemplateSettingService templateSettingService, TemplateMerchantMappingService templateMerchantMappingService, ProductCostService productCostService, ProductPriceService productPriceService) {
+	public PaymentServiceClient(
+			RestTemplate restTemplate,
+			Environment env, 
+			ObjectMapper mapper, 
+			TemplateService templateService, 
+			TemplateSettingService templateSettingService, 
+			TemplateMerchantMappingService templateMerchantMappingService 
+//			ProductCostService productCostService,
+//			ProductPriceService productPriceService
+			) {
 		super(restTemplate, env, mapper);
 		this.templateService = templateService;
 		this.templateSettingService = templateSettingService;
 		this.templateMerchantMappingService = templateMerchantMappingService;
-		this.productCostService = productCostService;
-		this.productPriceService = productPriceService;
+//		this.productCostService = productCostService;
+//		this.productPriceService = productPriceService;
 	}
 	
 	public TemplateSettingVO getTemplateSettingByChannelAndMethod(String method, Long amount, String channel) {
@@ -173,46 +182,46 @@ public class PaymentServiceClient extends BaseServiceClient {
 		return fee;
 	}
 	
-	public List<ProductCost> getProductCostFromProvider(String providerCode, String productCode) {
-		List<ProductCost> productCosts = productCostService.findByProviderCodeAndProductCode(providerCode, productCode);
-		
-		List<ProductCost> listProductCost = productCosts.stream()
-		        .filter(ProductCost::isActive)
-		        .collect(Collectors.toList());
-		return listProductCost;
-		
-//		List<ProductCost> highestPriorityProductCostWithStatus = productCosts.stream()
+//	public List<ProductCost> getProductCostFromProvider(String providerCode, String productCode) {
+//		List<ProductCost> productCosts = productCostService.findByProviderCodeAndProductCode(providerCode, productCode);
+//		
+//		List<ProductCost> listProductCost = productCosts.stream()
 //		        .filter(ProductCost::isActive)
-//		        .max(Comparator.comparingInt(ProductCost::getPriority));
-		
+//		        .collect(Collectors.toList());
+//		return listProductCost;
+//		
+////		List<ProductCost> highestPriorityProductCostWithStatus = productCosts.stream()
+////		        .filter(ProductCost::isActive)
+////		        .max(Comparator.comparingInt(ProductCost::getPriority));
+//		
+////		if (highestPriorityProductCostWithStatus.isPresent()) {
+////		    ProductCost productCostWithHighestPriorityAndStatus = highestPriorityProductCostWithStatus.get();
+////
+////		    return productCostWithHighestPriorityAndStatus;
+////		}
+////		
+////		return null;
+//	}
+	
+//	public List<ProductCost> getProductCostMinMaxBetween(List<ProductCost> productCosts, Long amount) {
+//		List<ProductCost> listProductCost = productCosts.stream()
+//	        .filter(pc -> pc.getMin() <= amount && pc.getMax() >= amount)
+//	        .collect(Collectors.toList());
+//		
+//		return listProductCost;
+//	}
+	
+//	public ProductCost getProductCostHightestPriority(List<ProductCost> productCosts) {
+//		Optional<ProductCost> highestPriorityProductCostWithStatus = productCosts.stream().max(Comparator.comparingInt(ProductCost::getPriority));
+//		
 //		if (highestPriorityProductCostWithStatus.isPresent()) {
 //		    ProductCost productCostWithHighestPriorityAndStatus = highestPriorityProductCostWithStatus.get();
-//
+//	
 //		    return productCostWithHighestPriorityAndStatus;
 //		}
 //		
 //		return null;
-	}
-	
-	public List<ProductCost> getProductCostMinMaxBetween(List<ProductCost> productCosts, Long amount) {
-		List<ProductCost> listProductCost = productCosts.stream()
-	        .filter(pc -> pc.getMin() <= amount && pc.getMax() >= amount)
-	        .collect(Collectors.toList());
-		
-		return listProductCost;
-	}
-	
-	public ProductCost getProductCostHightestPriority(List<ProductCost> productCosts) {
-		Optional<ProductCost> highestPriorityProductCostWithStatus = productCosts.stream().max(Comparator.comparingInt(ProductCost::getPriority));
-		
-		if (highestPriorityProductCostWithStatus.isPresent()) {
-		    ProductCost productCostWithHighestPriorityAndStatus = highestPriorityProductCostWithStatus.get();
-	
-		    return productCostWithHighestPriorityAndStatus;
-		}
-		
-		return null;
-	}
+//	}
 	
 	public Rest qrCodeVaIPN(String channel, String mappingId, String accountNumber, String accountName, String issuerId, String issuerName, String type, Long amount, String transactionId, String receiveTime, String checksum) {
 		HttpHeaders headers = new HttpHeaders();

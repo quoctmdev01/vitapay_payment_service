@@ -7,7 +7,10 @@ import java.text.DecimalFormat;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -238,5 +241,36 @@ public class Utils {
     public static String vnd(Long number) {
         DecimalFormat df = new DecimalFormat("###,###,###");
         return df.format(number);
+    }
+    
+    final static String Channel = "Channel";
+    
+    public static String getBeanChannel(String name) {
+        name = name.toLowerCase();
+        String channel = Character.toLowerCase(name.charAt(0)) + name.substring(1) + Channel;
+        return channel;
+    }
+
+    public static String genUuid() {
+		UUID uuid = UUID.randomUUID();
+		return uuid.toString();
+		
+	}
+
+	public static String sortByKeyData(Map<String, Object> map) {
+
+        LinkedHashMap<String, Object> sortedMap = new LinkedHashMap<>();
+        map.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .forEachOrdered(x -> sortedMap.put(x.getKey(), x.getValue()));
+        String data = "";
+
+        for (Map.Entry<String, Object> entry : sortedMap.entrySet()) {
+            Object value = entry.getValue();
+            if (isNotEmpty(value)) {
+                data = data + value;
+            }
+        }
+
+        return data;
     }
 }

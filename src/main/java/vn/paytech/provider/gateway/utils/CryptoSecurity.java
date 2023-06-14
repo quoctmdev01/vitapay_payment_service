@@ -27,7 +27,11 @@ public class CryptoSecurity {
     	this.privateKeyPath = privateKeyPath;
     }
     
-    public String bytesToHex(byte[] hash) {
+    public CryptoSecurity() {
+		// TODO Auto-generated constructor stub
+	}
+
+	public String bytesToHex(byte[] hash) {
         StringBuilder hexString = new StringBuilder(2 * hash.length);
         for (int i = 0; i < hash.length; i++) {
             String hex = Integer.toHexString(0xff & hash[i]);

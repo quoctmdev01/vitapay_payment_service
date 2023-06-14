@@ -5,7 +5,7 @@ import org.springframework.stereotype.Repository;
 
 import vn.paytech.provider.gateway.entity.ProductPrice;
 
-@Repository
+//@Repository
 public interface ProductPriceRepository extends JpaRepository<ProductPrice, Long> {
     // Các phương thức truy vấn khác nếu cần
 }
