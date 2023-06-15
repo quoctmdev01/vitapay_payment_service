@@ -11,6 +11,9 @@ import java.util.Map;
 import javax.validation.Valid;
 
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import lombok.extern.slf4j.Slf4j;
 import vn.paytech.provider.gateway.channel.CoreChannel;
@@ -104,6 +108,46 @@ public class PaymentController extends BaseController {
 		this.paymentServiceClient = paymentServiceClient;
 		this.userService = userService;
 		this.coreChannelFactory = coreChannelFactory;
+	}
+	
+	@CrossOrigin(origins = "*")
+	@PostMapping(value = "/test", produces = MediaType.APPLICATION_JSON_VALUE)
+	@ResponseBody
+	public ResponseEntity test(
+			@RequestBody GetBankTransfer request
+			) throws RestException, Exception {
+		
+		String url = "https://banktest.cawaco.vn/paytech/api/User/Login";
+		String username = "paytech";
+		String password = "paytech@@test@Aa";
+		
+		UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(url)
+                .queryParam("username", username)
+                .queryParam("password", password);
+		
+		// Tạo headers (nếu cần)
+        HttpHeaders headers = new HttpHeaders();
+
+        // Tạo HttpEntity (nếu cần)
+        HttpEntity<?> entity = new HttpEntity<>(headers);
+
+        // Thực hiện yêu cầu POST
+        ResponseEntity<String> response = restTemplate.exchange(
+                builder.toUriString(),
+                HttpMethod.POST,
+                entity,
+                String.class
+        );
+        
+     // Xử lý phản hồi
+        if (response.getStatusCode().is2xxSuccessful()) {
+            String responseBody = response.getBody();
+            log.info(responseBody);
+        } else {
+        	log.info("Yêu cầu không thành công. Mã trạng thái: " + response.getStatusCodeValue());
+        }
+		
+		return response("ok");
 	}
 	
 	@CrossOrigin(origins = "*")
@@ -611,7 +655,7 @@ public class PaymentController extends BaseController {
 		switch (resource.getActive()) {
 		case 1:
 			// chưa thanh toán
-			return response("EMoney phản hồi khách hàng chưa thanh toán!");
+			return response("099","EMoney phản hồi khách hàng chưa thanh toán!");
 		case 0:
 			// đã thanh toán
 			// -> request trả sản phẩm
