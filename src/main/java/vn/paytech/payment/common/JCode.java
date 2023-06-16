@@ -1,0 +1,218 @@
+package vn.paytech.payment.common;
+
+public class JCode {
+	public static String SUCCESS = "000";
+	
+	public static enum CLAZZ {
+		CommonCode,MerchantCode,OrderCode,PROVIDER_NOT_FOUND;
+	}
+
+	public static enum CommonCode {
+		ACCESS_DENY("001"), REQUEST_INVALID("002"), NOT_FOUND("003"), CONFLICT("004"), PROCESSING("005"),
+		SIGN_INVALID("006"), CONTACT_CUSTOMER_SUPPORT("008"), FEATURE_NOT_AVAILABLE("009"), TIMEOUT("098"),
+		TRACE_ID_CONFLICT("010"), TRACE_ID_NOT_FOUND("011"),
+		SYSTEM_ERROR("099"),;
+
+		public final String code;
+
+		CommonCode(String code) {
+			this.code = code;
+		}
+	}
+	
+	public static enum PaymentCode {
+		VA_QRCODE_CREATE_FAILED("2001"),
+		VA_CREATE_FAILED("2002"),
+		QRCODE_CREATE_FAILED("2003"),
+		PAYMENT_NOT_FOUND("2004"),
+		PAYMENT_STATUS_APPROVED("2005"),
+		VA_QRCODE_CREATE_PENDING("2006"),
+		TXN_UPDATE_PENDING_START("2007"),
+		TXN_UPDATE_PENDING_SUCCESS("2008"), 
+		TXN_UPDATE_PENDING_FAILED("2009"), 
+		TXN_PENDING("2010"), 
+		ORDER_PENDING("2011"), 
+		AMOUNT_INVALID("2012"),
+		;
+
+		public final String code;
+
+		PaymentCode(String code) {
+			this.code = code;
+		}
+	}
+	
+	public static enum TransactionCode {
+		TRANSACTION_NOT_FOUND("3001"), 
+		TRANSACTION_UPDATE_STATUS_FAILED("3002"),
+		TRANSACTION_NOT_APPROVED("3003"),
+		;
+
+		public final String code;
+
+		TransactionCode(String code) {
+			this.code = code;
+		}
+	}
+
+	public static enum MerchantCode {
+		MERCHANT_NAME_INVALID("401"), MERCHANT_CODE_INVALID("402"), INVOICE_PAID("403"), MERCHANT_ERROR("404"),
+		PHONE_INVALID("405"), TRANSACTION_STATUS_INVALID("406"), GIFTCODE_LOCKED("407"), GIFTCODE_NOTFOUND("408"),
+		EVN_HN_OVER_PAYMENT_LIMIT("409"), IMEDIA_TOPUP_ERROR("410"), SYSTEM_MAINTAIN("411"), TELCO_MAINTAIN("412"),
+		MERCHANT_CUSTOMER_INVALID("413"),MERCHANT_CUSTOMER_NOT_FOUND("414"),MERCHANT_PENDING("421"),
+        INVOICE_NOTFOUND("422"),
+
+		BACK_TO_CREATE_TRANSACTION("499");
+
+		public final String code;
+
+		MerchantCode(String code) {
+			this.code = code;
+		}
+	}
+	
+	public static enum EvnSpcProviderCode {
+		CANCEL_FAILED_BY_TIME_INVALID("701"),
+		;
+
+		public final String code;
+
+		EvnSpcProviderCode(String code) {
+			this.code = code;
+		}
+	}
+	
+	public static enum EvnCode {
+		EVN_ONLY_CANCEL_ELECTRIC("1001"),
+		EVN_MGR_CODE_DOES_NOT_MATCH("1002"),
+		EVN_INVOICE_PAID_BY_OTHER_PROVIDER("1003"),
+		EVN_INVOICE_DEBT_CANCELED("1004"),
+		;
+		
+		public final String code;
+
+		EvnCode(String code) {
+			this.code = code;
+		}
+	}
+	
+	public static enum ProviderCode {
+		PROVIDER_NOT_FOUND("601"),
+		PROVIDER_RESPONSE_ERROR("602"),
+		PROVIDER_FAILED_RESULT("603"),
+		PROVIDER_INVOICE_NOT_FOUND("604"),
+		PROVIDER_AMOUNT_INVALID("605"),
+		PROVIDER_PENDING_RESULT("606"),
+		PROVIDER_FAILED_CAN_RETRY("607"),
+		PROVIDER_FAILED_OVER_BALANCE_LIMIT("608"),
+		PROVIDER_THUE_BAO_KHOA_NAP_THE("609"),
+		PROVIDER_CONNECT_TIMEOUT("610"),
+		PROVIDER_TELCO_ERROR("611"), // Lỗi nhà mạng, nạp tiền thất bại
+		PROVIDER_ERROR_CAUSE_POSTPAID("612"), // thuê bao trả sau, nạp tiền thất bại
+		PROVIDER_ERROR_CAUSE_NEW_THUE_BAO("613"), // Thuê bao mới kích hoạt, nạp tiền thất bại
+		PROVIDER_ERROR_CAUSE_LOCKED_THUE_BAO("614"), // Thuê bao bị khóa, nạp tiền thất bại
+		PROVIDER_ERROR_CAUSE_INVALID_THUE_BAO("615"), // Thuê bao không hợp lệ, nạp tiền thất bại
+		;
+
+		public final String code;
+
+		ProviderCode(String code) {
+			this.code = code;
+		}
+	}
+	
+	public static enum OrderType {
+		PAYMENT, AUTO_PAYMENT;
+
+		private OrderType() {
+		}
+	}
+	
+	public static enum OrderCode {
+		ORDER_STATUS_APPROVED("501"),
+		ORDER_NOT_FOUND("504"), BILL_NOT_FOUND("505"),
+        ;
+    	public final String code;
+
+        OrderCode(String code) {
+			this.code = code;
+		}
+    }
+	
+	public static enum InvoiceCode {
+		INVOICE_STATUS_NOT_APPROVED("801"),
+        ;
+    	public final String code;
+
+    	InvoiceCode(String code) {
+			this.code = code;
+		}
+    }
+	
+	public static enum TraceCode {
+		TRACE_NOT_FOUND("901"),
+        ;
+    	public final String code;
+
+    	TraceCode(String code) {
+			this.code = code;
+		}
+    }
+	
+	public static enum WalletCode {
+        NOT_ENOUGHT_BALANCE("201"),
+        EXCEED_LIMIT("202"),
+        AMOUNT_MIN_INVALID("203"),
+        DEPOSIT_OR_WITHDRAW_EXCEED_LIMIT_AMOUNT_PER_TRANSACTION("205"),
+        DEPOSIT_OR_WITHDRAW_EXCEED_LIMIT_AMOUNT_PER_TRANSACTION_INTIME("206"),
+        DEPOSIT_EXCEED_LIMIT_COUNTER_PER_TRANSACTION("207"),
+        TOTAL_DEPOSIT_EXCEED_LIMIT_AMOUNT_PER_DAY("208"),
+        TOTAL_DEPOSIT_EXCEED_LIMIT_AMOUNT_INTIME("209"),
+        WITHDRAW_EXCEED_LIMIT_COUNTER_PER_TRANSACTION("210"),
+        MINIUM_AMOUNT_PER_TRANSACTION("211"),
+        USER_NOT_LINK_BANK("212"),
+        TRANSACTION_PENDING("213"),
+        TRANSACTION_TYPE_INVALID("214"),
+        TRANSACTION_TRANSFER_TO_PAYTECH_ERROR("215"),
+        TRANSACTION_AMOUNT_INVALID("216"),
+        TRANSACTION_STATUS_APPROVED("217"),
+        TRANSFER_UNKNOWN_PHONE("218"),
+        USER_NOT_AUTH("219"),
+        REQUEST_INVALID("220"),
+        TRANSACTION_ERROR("221"),
+        TRANSACTION_STATUS_INVALID("222"),
+        TRANSACTION_NOT_FOUND("223"),
+        TRANSACTION_PIN_INVALID("224"),
+        TRANSACTION_PIN_INVALID_WARNING("225"),
+        TRANSACTION_PIN_INVALID_LOECKED("226"),
+        TOTAL_WITHDRAW_EXCEED_LIMIT_AMOUNT_PER_DAY("227"),
+        TOTAL_WITHDRAW_EXCEED_LIMIT_AMOUNT_INTIME("228"),
+        TRANSFER_EXCEED_LIMIT_COUNTER_PER_TRANSACTION("229"),
+        TOTAL_TRANSFER_EXCEED_LIMIT_AMOUNT_PER_DAY("230"),
+        TOTAL_TRANSFER_EXCEED_LIMIT_AMOUNT_INTIME("231"),
+        PAYMENT_EXCEED_LIMIT_AMOUNT_PER_TRANSACTION("232"),
+        PAYMENT_EXCEED_LIMIT_AMOUNT_PER_DAY("233"),
+        TOTAL_ALL_TRANSACTION_EXCEED_LIMIT_AMOUNT_PER_DAY("234"),
+        TOTAL_ALL_TRANSACTION_EXCEED_LIMIT_AMOUNT_INTIME("235"),
+        TOTAL_ALL_TRANSACTION_EXCEED_LIMIT_AMOUNT_PER_MONTHLY("236"),
+        DEPOSIT_OR_WITHDRAW_EXCEED_LIMIT_AMOUNT_IN_24HOURS("237"),
+        TOTAL_DEPOSIT_EXCEED_LIMIT_AMOUNT_IN_24HOURS("238"),
+        TOTAL_WITHDRAW_EXCEED_LIMIT_AMOUNT_IN_24HOURS("239"),
+        TOTAL_TRANSFER_EXCEED_LIMIT_AMOUNT_IN_24HOURS("240"),
+        TOTAL_PAYMENT_EXCEED_LIMIT_AMOUNT_IN_24HOURS("241"),
+        TOTAL_ALL_TRANSACTION_EXCEED_LIMIT_AMOUNT_IN_24HOURS("242"),
+        ORDER_NOT_FOUND("243"),
+        DEPOSIT_EXCEED_LIMIT_COUNTER_PER_DAY_TRANSACTION("245"),
+        TOTAL_WITHDRAW_TRANSACTION_EXCEED_LIMIT_AMOUNT_PER_MONTHLY("246"),
+        VOUCHER_LOCKED("247"),
+        
+        
+        BACK_TO_CREATE_TRANSACTION("299")
+        ;
+    	public final String code;
+
+        WalletCode(String code) {
+			this.code = code;
+		}
+    }
+}
