@@ -1,0 +1,24 @@
+spring.application.title=PaymentService
+spring.application.name=vitapay-payment-service
+spring.profiles.active = local
+server.port = ${PORT:7090}
+#spring.sleuth.otel.exporter.otlp.endpoint=http://138.2.90.213:4317
+#spring.sleuth.otel.config.trace-id-ratio-based: 1.0
+
+#spring.config.import = optional:configserver:http://172.16.1.177:6760
+#management.endpoints.web.exposure.include=*
+#spring.cloud.config.label=dev
+
+
+spring.datasource.test-while-idle=true
+spring.datasource.validation-query=SELECT 1;
+spring.datasource.time-between-eviction-runs-millis=60000
+spring.datasource.hikari.idle-timeout=600000
+spring.datasource.hikari.validationTimeout=300000
+
+spring.datasource.remove-abandoned=true
+spring.datasource.remove-abandoned-timeout=60
+
+spring.datasource.hikari.connectionTimeout=30000
+spring.datasource.hikari.idleTimeout=600000
+spring.datasource.hikari.maxLifetime=1800000

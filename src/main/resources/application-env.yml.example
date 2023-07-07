@@ -1,0 +1,117 @@
+spring:
+  main:
+    banner-mode: console
+  datasource:
+    type: com.zaxxer.hikari.HikariDataSource
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      idleTimeout: 30000
+      maxLifetime: 2000000
+      connectionTimeout: 30000
+      poolName: PaytechHikariPoolPaymentService
+  jpa:
+    open-in-view: false
+#    hibernate:
+#      ddl-auto: none
+#      connection:
+#        provider_class: org.hibernate.hikaricp.internal.HikariCPConnectionProvider
+#      naming:
+#        physical-strategy: org.springframework.boot.orm.jpa.hibernate.SpringPhysicalNamingStrategy
+#    properties:
+#      hibernate:
+#        dialect: org.hibernate.dialect.PostgreSQL95Dialect
+#        format_sql: true
+#        use_sql_comments: true
+#        temp:
+#          use_jdbc_metadata_defaults: false
+#    show-sql: false
+  jackson:
+    serialization:
+      indent-output: true
+      fail-on-empty-beans: false
+  devtools:
+    restart:
+      log-condition-evaluation-delta: false
+      enabled: true
+
+spring.datasource.url: jdbc:postgresql://localhost:5432/db_name
+spring.datasource.username: db_username
+spring.datasource.password: db_password
+spring.datasource.driver-class-name: org.postgresql.Driver
+spring.jpa.show-sql: false
+spring.datasource.testWhileIdle: true
+spring.datasource.validationQuery: SELECT 1
+spring.jpa.database: POSTGRESQL
+spring.sql.init.platform: postgres
+spring.jpa.hibernate.ddl-auto: none      
+
+# Logging Properties
+logging:
+  file:
+    path: logs
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-}, %X{spanId:-}] %logger{36}:%L - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-}, %X{spanId:-}] %logger{36}:%L - %msg%n"
+#  level:
+#    ROOT: INFO
+#    vn.paytech: DEBUG
+#    org.hibernate.SQL: ERROR
+#    org.hibernate.type.descriptor.sql.BasicBinder: ERROR
+#    org.springframework.web: WARN
+#    org.springframework.boot: WARN
+#    org.springframework.security: INFO
+
+# Resource Properties
+resources:
+  add-mappings: false
+# Application Properties
+application:
+  async:
+    core-pool-size: 10
+    max-pool-size: 50
+    queue-capacity: 10000
+
+redis.host: localhost
+redis.port: 6379
+
+emoney:
+  api:
+    baseUrl: http://dev.vitapay.vn:8989/PartnerAPI/services/interfaces
+    accountId: paytechvn
+    partnerId: paytechvn
+    secretKey: 9000009999999999999
+    
+
+mockup:
+  url-mock-60s: http://localhost:${PORT:9090}/provider-gw/api/mockup/wait-60s
+  url-mock-120s: http://localhost:${PORT:9090}/provider-gw/api/mockup/wait-120s
+  
+vitapay-wallet-service:
+  emoney-user: 1191
+  vitapay-user: 99
+  api:
+    baseUrl: http://172.16.50.49:9955
+
+transaction-service:
+  api:
+    baseUrl: http://172.16.50.49:7090/transaction-service # url đến transaction service
+  
+payment-service:
+  api:
+    baseUrl: http://172.16.50.49:7090/payment-service # url đến payment service
+
+order-service:
+  api:
+    baseUrl: http://172.16.50.49:7090/order-service # url đến order service
+    
+mypoint:
+  baseUrl: https://api.sandbox.mypoint.com.vn/8854/gup2start/rest/%s/1.0.0
+  token: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJtZXJjaGFudF9pZCI6Ijc3MiIsImJyYW5kX2lkIjoiNzIxIiwic3RvcmVfaWQiOiIxOTgxMCIsInBvc19pZCI6IjExIiwiaXBfYWRkcmVzcyI6IiIsImlhdCI6MTYyMDg5MTcxMywic3RvcmVfc2l0ZV9pZCI6IjIyNjgyIn0._6PKQWl9tiDG3DJUAFBWOKEs_T8hSB_wdcUccGq0szk
+epoint:
+  baseUrl: https://api.sandbox.evnpoint.com/20984/gup2start/rest/%s/1.0.0
+  token: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJtZXJjaGFudF9pZCI6IjE3MCIsImJyYW5kX2lkIjoiMTQ5Iiwic3RvcmVfaWQiOiIxMjAyIiwicG9zX2lkIjoiNSIsImlwX2FkZHJlc3MiOiIiLCJpYXQiOjE2MDE2MzA1OTQsInN0b3JlX3NpdGVfaWQiOiI0MjA0MSJ9.GWt2my6-5-enSYWVgGXa9yrn_uvKV3dpZxvs8hsiugM
+epoint_web:
+  baseUrl: http://172.16.1.180:8989/MainAPI/services/interfaces
+  clientKey: 998888866600999
+  ipn: http://172.16.1.180:6868/vitapay/ipn
