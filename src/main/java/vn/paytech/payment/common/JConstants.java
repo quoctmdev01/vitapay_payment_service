@@ -236,8 +236,6 @@ public class JConstants {
 		VA_QRCODE_TYPE_NOLIMIT_ALL("NO"),
 		VA_QRCODE_TYPE_MANY_LIMIT_TIME("MANY"),
 		
-		VA_QRCODE_PREFIX_REQUEST_ID("PAY"),
-		
 		;
 		
 		public final String value;

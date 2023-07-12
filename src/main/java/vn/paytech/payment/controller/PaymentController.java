@@ -10,6 +10,7 @@ import java.util.Map;
 
 import javax.validation.Valid;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -95,6 +96,9 @@ public class PaymentController extends BaseController {
 	private final UserService userService;
 	
 	private final CoreChannelFactory coreChannelFactory;
+	
+	@Value("${emoney.api.prefixQrCode}")
+	protected String emoneyPrefixQrcode;
 	
 	public PaymentController(EMoneyServiceClient emoneyServiceClient, TransactionServiceClient transactionServiceClient, OrderServiceClient orderServiceClient, VitapayWalletApiServiceClient vitapayServiceClient, PaymentServiceClient paymentServiceClient, TemplateService templateService, TemplateSettingService templateSettingService, TemplateMerchantMappingService templateMerchantMappingService, UserService userService, CoreChannelFactory coreChannelFactory) {
 		this.templateService = templateService;
@@ -284,20 +288,20 @@ public class PaymentController extends BaseController {
 		 * kiểm tra amount do emoney truyền về có khớp với tổng tiền thanh toán của user khi khởi tạo giao dịch cha không
 		 * Nếu không, cập nhật trạng thái payment về AMOUNT_INVALID, thông báo cho merchant ??? to-do
 		 */
-		if(amount != (parentTransaction.getAmount() + parentTransaction.getFee())) {
-			payment.setStatus(PaymentStatus.AMOUNT_INVALID);
-			payment = paymentService.save(payment);
-			
-			// notify cho merchant
-			CoreChannel channelOrder = coreChannelFactory.createCoreChannel(orderChannel);
-			
-			String errorCode = PaymentCode.AMOUNT_INVALID.code;
-			String errorMessage = "Số tiền không khớp, vui lòng kiểm tra lại!";
-			
-			channelOrder.doPushNotify(errorCode, errorMessage);
-			
-			throw new RestException(errorCode, errorMessage);
-		}
+//		if(amount != (parentTransaction.getAmount() + parentTransaction.getFee())) {
+//			payment.setStatus(PaymentStatus.AMOUNT_INVALID);
+//			payment = paymentService.save(payment);
+//			
+//			// notify cho merchant
+//			CoreChannel channelOrder = coreChannelFactory.createCoreChannel(orderChannel);
+//			
+//			String errorCode = PaymentCode.AMOUNT_INVALID.code;
+//			String errorMessage = "Số tiền không khớp, vui lòng kiểm tra lại!";
+//			
+//			channelOrder.doPushNotify(errorCode, errorMessage);
+//			
+//			throw new RestException(errorCode, errorMessage);
+//		}
 		
 		List<Map<String, Object>> lstBillIds = orderService.getBills(order);
 		
@@ -550,7 +554,7 @@ public class PaymentController extends BaseController {
 		 */
 		payment.setStatus(PaymentStatus.VA_QRCODE_CREATE_PENDING);
 		String 	requestId = java.util.UUID.randomUUID().toString();
-		requestId = EMoneyConst.VA_QRCODE_PREFIX_REQUEST_ID.value + Utils.generateTransactionCode(10);
+		requestId = emoneyPrefixQrcode + Utils.generateTransactionCode(10);
 		log.info("requestId generated: {}", requestId);
 		payment.setAuthorizationId(requestId);
 		payment = paymentService.save(payment);
@@ -637,7 +641,7 @@ public class PaymentController extends BaseController {
 		Transaction parentTransaction = transactionService.findById(mappingId);
 		
 		String 	requestId = java.util.UUID.randomUUID().toString();
-		requestId = EMoneyConst.VA_QRCODE_PREFIX_REQUEST_ID.value + Utils.generateTransactionCode(10);
+		requestId = emoneyPrefixQrcode + Utils.generateTransactionCode(10);
 		QRCodeEMoneyResponse responseEMoney = emoneyServiceClient.inquiryQRCodeVA(requestId, mappingId);
 		
 		if(responseEMoney == null) {
