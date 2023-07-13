@@ -99,6 +99,7 @@ public class Invoice {
     
     public Invoice(Transaction childTransaction, Order order) {
     	this.id = childTransaction.getId();
+    	this.channel = order.getChannel();
 		this.providerId = order.getProvider().getId();
 		this.amount = childTransaction.getAmount();
 		this.customerId = order.getCustomerId();
