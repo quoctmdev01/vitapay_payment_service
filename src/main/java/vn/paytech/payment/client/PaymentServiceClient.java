@@ -23,6 +23,8 @@ import org.springframework.web.client.RestTemplate;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
+import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.common.JCode.MerchantCode;
 import vn.paytech.payment.common.JConstants.Status;
 import vn.paytech.payment.entity.TemplateMerchantMapping;
 import vn.paytech.payment.entity.TemplateSetting;
@@ -76,7 +78,7 @@ public class PaymentServiceClient extends BaseServiceClient {
 		TemplateMerchantMapping highestPriorityMapping = getHighestPriorityMappingMerchant(channel, now);
 		
 		if(highestPriorityMapping == null) {
-			throw new RestException("404","Không lấy được template_merchant_mapping");
+			throw new RestException(MerchantCode.MERCHANT_ERROR, "Không lấy được template_merchant_mapping");
 //			return null;
 		}
 
@@ -86,7 +88,7 @@ public class PaymentServiceClient extends BaseServiceClient {
 				highestPriorityMapping.getTemplate().getId(), method, amount);
 		
 		if(listTemplateSetting.size() < 1) {
-			throw new RestException("404","Không lấy được template_settings");
+			throw new RestException(MerchantCode.MERCHANT_ERROR,"Không lấy được cấu hình tính phí, vui lòng liên hệ Paytech!");
 		}
 		
 		List<TemplateSetting> activeTemplateSettings = listTemplateSetting.stream()
@@ -94,7 +96,7 @@ public class PaymentServiceClient extends BaseServiceClient {
 		        .collect(Collectors.toList());
 		
 		if(activeTemplateSettings.size() < 1) {
-			throw new RestException("404","Không có template_settings nào đang ACTIVE");
+			throw new RestException(MerchantCode.MERCHANT_ERROR,"Không có template_settings nào đang ACTIVE");
 		}
 
 		// tìm TemplateSetting có priority cao nhất
@@ -106,7 +108,7 @@ public class PaymentServiceClient extends BaseServiceClient {
 			
 			if(!templateSetting.getTemplate().getStatus().equals(Status.ACTIVE.name())) {
 				log.info("Template `{} - {}` không ACTIVE", templateSetting.getTemplate().getId(), templateSetting.getTemplate().getName());
-				throw new RestException("404", "Không tìm thấy template_setting");
+				throw new RestException(MerchantCode.MERCHANT_ERROR, "Không tìm thấy template_setting");
 			}
 			
 			TemplateSettingVO templateSettingVO = templateSetting.getVO();

@@ -1,5 +1,6 @@
 package vn.paytech.payment.exception;
 
+import vn.paytech.payment.common.JCode.CommonCode;
 
 public class AccessDeniedException extends RestException {
 
@@ -7,10 +8,10 @@ public class AccessDeniedException extends RestException {
     private String status;
 
     public AccessDeniedException(String message) {
-        super(message);
+        super(CommonCode.ACCESS_DENY,message);
     }
     public AccessDeniedException(String tenantKey, String status,String message) {
-        super(message);
+        super(CommonCode.ACCESS_DENY, message);
         this.tenantKey=tenantKey;
         this.status=status;
     }

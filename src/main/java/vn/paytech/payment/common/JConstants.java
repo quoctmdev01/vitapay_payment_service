@@ -9,22 +9,20 @@ public class JConstants {
 	public static final String EVN_HN = "EVNHaNoi";
 	public static final String FINVIET_WATER = "FinvietWater";
 	public static final String FINVIET_INTERNET = "FinvietInternet";
-	
+
 	public static final String TOPUP = "TOPUP";
 	public static final String TOPUP_DATA = "TOPUPDATA";
-	
 
 	public static final String XPAY = "xpay";
 	public static final String IMEDIA = "imedia";
-	
+
 	public static final String EPOINT = "EPOINT";
 	public static final String MYPOINT = "MYPOINT";
 	public static final String TELLER_V2 = "TELLER_V2";
 	public static final String TEST = "TEST";
-	
-	
+
 	public static int HOUR_LOCAL = 7;
-	
+
 	public static final String UTC_FORMAT = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 	public static final String GLOBAL_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
 	public static final String UTC = "yyyyMMdd'T'HHmmss'Z'";
@@ -56,24 +54,24 @@ public class JConstants {
 	public static final String TIME_ZONE = "yyyy-MM-dd'T'HH:mm:ss";// 2017-07-27T06:43:04.541-07:00
 	public static final String HHmmssSSSddMMyyyy = "HHmmssSSSddMMyyyy";
 	public static final String MMddHHmmss = "MMddHHmmss";
-	
+
 	public enum TopupAccountType {
 		PREPAID, POSTPAID
 	}
-	
+
 	public enum Env {
 		local, dev, stg, prod,
 
 	}
-	
+
 	public static enum FormatType {
 		BILLID, CURRENCY, STRING, NUMBER, DATE, FEE
 	}
-	
+
 	public enum Telco {
 		Viettel, Vinaphone, Mobifone, Vietnamobile, VNmobile, Gmobile
 	}
-	
+
 	public static enum ChannelType {
 		EPOINT("EPOINT"), AUTO("AUTO"), DEFAULT("DEFAULT");
 
@@ -83,41 +81,41 @@ public class JConstants {
 			this.value = value;
 		}
 	}
-	
+
 	public static enum Regex {
-		PHONE_NUMBER("KHỞI TẠO"),
-		FULL_NAME("[^(\\'\\\"@#%^&*=)+{<?>}]{1,}"),
-		EMAIL("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")
-		;
-		
+		PHONE_NUMBER("KHỞI TẠO"), FULL_NAME("[^(\\'\\\"@#%^&*=)+{<?>}]{1,}"),
+		EMAIL("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+
 		public final String value;
 
 		Regex(String value) {
 			this.value = value;
 		}
 	}
-	
+
 	public static enum OrderStatus {
-		CREATED("KHỞI TẠO"), PENDING("KHỞI TẠO"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"), NOT_FOUND("Không tìm thấy order");
-		
+		CREATED("KHỞI TẠO"), PENDING("KHỞI TẠO"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"),
+		NOT_FOUND("Không tìm thấy order");
+
 		public final String value;
 
 		OrderStatus(String value) {
 			this.value = value;
 		}
 	}
-	
+
 	public static enum PaymentStatus {
 		CREATED("KHỞI TẠO"), REDIRECT("CHUYỂN TIẾP"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"),
 		PROCESSING("PROCESSING"), PENDING("PENDING"), LINKED("ĐÃ LIÊN KẾT"), INIT_LINK("TẠO LIÊN KẾT"),
 		OTP("CONFIRM OTP"), BLOCK("BLOCK"), CONFIRMED("CONFIRMED"), PASSWORD("PASSWORD"), SETTLED("SETTLED"),
 		AUTHORIZING("AUTHORIZING"), AUTHORIZED("AUTHORIZED"), REFUNDED("HOÀN TIỀN"), UNLINK("HỦY LIÊN KẾT"),
-		REFUND_PENDING("Đang chờ hoàn tiền"), VA_QRCODE_CREATE_PENDING("Đang chờ tạo VA và QRCode"), VA_CREATE_FAILED("Lỗi tạo VA"),
-		QRCODE_CREATE_FAILED("Lỗi tạo QRCode"), VA_QRCODE_CREATED_SUCCESS("Khởi tạo VA và QRCode thành công"),
+		REFUND_PENDING("Đang chờ hoàn tiền"), VA_QRCODE_CREATE_PENDING("Đang chờ tạo VA và QRCode"),
+		VA_CREATE_FAILED("Lỗi tạo VA"), QRCODE_CREATE_FAILED("Lỗi tạo QRCode"),
+		VA_QRCODE_CREATED_SUCCESS("Khởi tạo VA và QRCode thành công"),
 		TXN_UPDATE_PENDING_START("Chuẩn bị update Transaction sang Pending"),
 		TXN_UPDATE_PENDING_SUCCESS("Update Transaction sang Pending thành công"),
-		TXN_UPDATE_PENDING_FAILED("Update Transaction sang Pending thất bại"), TXN_PENDING("Giao dịch đang chờ xử lý"), ORDER_PENDING("Đơn hàng đang chờ xử lý"),
-		AMOUNT_INVALID("Số tiền không khớp");
+		TXN_UPDATE_PENDING_FAILED("Update Transaction sang Pending thất bại"), TXN_PENDING("Giao dịch đang chờ xử lý"),
+		ORDER_PENDING("Đơn hàng đang chờ xử lý"), AMOUNT_INVALID("Số tiền không khớp");
 
 		public final String value;
 
@@ -125,15 +123,17 @@ public class JConstants {
 			this.value = value;
 		}
 	}
-	
+
 	public static enum TransactionType {
-		TRANSFER("Chuyển tiền"), WITHDRAW("Rút tiền"), FEE("Phí Rút tiền"), DEPOSIT("Nạp tiền"), NAPAS("NAPAS"), PAYMENT("Thanh toán"),
-		TOPUP("Nạp tiền điện thoại"), CASH("GD tiền mặt"), LINK_BANK("Liên kết"), UNLINK_BANK("Hủy liên kết"),
-		RELEASE("Nạp toup"), CARD("GD thẻ"), RECEIVE_TRANSFER("Nhận tiền"), ALL("Tất cả giao dịch"), REGISTER_PAYMENT_ONLINE("Đăng ký thanh toán trực tuyến"); // danh cho
-																										// kiểm tra
-																										// điều kiện
-																										// thanh toán
-																										// (hạn mức)
+		TRANSFER("Chuyển tiền"), WITHDRAW("Rút tiền"), FEE("Phí Rút tiền"), REFUND_FEE("Phí hoàn hủy"),
+		REFUND("Hoàn tiền"), DEPOSIT("Nạp tiền"), NAPAS("NAPAS"), PAYMENT("Thanh toán"), TOPUP("Nạp tiền điện thoại"),
+		CASH("GD tiền mặt"), LINK_BANK("Liên kết"), UNLINK_BANK("Hủy liên kết"), RELEASE("Nạp toup"), CARD("GD thẻ"),
+		RECEIVE_TRANSFER("Nhận tiền"), ALL("Tất cả giao dịch"),
+		REGISTER_PAYMENT_ONLINE("Đăng ký thanh toán trực tuyến"); // danh cho
+		// kiểm tra
+		// điều kiện
+		// thanh toán
+		// (hạn mức)
 
 		public final String value;
 
@@ -141,13 +141,13 @@ public class JConstants {
 			this.value = value;
 		}
 	}
-	
+
 	public static enum TransactionStatus {
 		CREATED("KHỞI TẠO"), REDIRECT("CHUYỂN TIẾP"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"),
 		PROCESSING("PROCESSING"), PENDING("PENDING"), LINKED("ĐÃ LIÊN KẾT"), INIT_LINK("TẠO LIÊN KẾT"),
 		OTP("CONFIRM OTP"), BLOCK("BLOCK"), CONFIRMED("CONFIRMED"), PASSWORD("PASSWORD"), SETTLED("SETTLED"),
 		AUTHORIZING("AUTHORIZING"), AUTHORIZED("AUTHORIZED"), REFUNDED("HOÀN TIỀN"), UNLINK("HỦY LIÊN KẾT"),
-		REFUND_PENDING("Đang chờ hoàn tiền");
+		REFUND_PENDING("Đang chờ hoàn tiền"), CANCELED("CANCELED");
 
 		public final String value;
 
@@ -155,7 +155,7 @@ public class JConstants {
 			this.value = value;
 		}
 	}
-	
+
 	public static enum InvoiceStatus {
 		CREATED("KHỞI TẠO"), REDIRECT("CHUYỂN TIẾP"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"),
 		PROCESSING("PROCESSING"), PENDING("PENDING"), LINKED("ĐÃ LIÊN KẾT"), INIT_LINK("TẠO LIÊN KẾT"),
@@ -169,13 +169,13 @@ public class JConstants {
 			this.value = value;
 		}
 	}
-	
+
 	@Getter
 	public static enum Status {
 		INIT("INIT"), INACTIVE("CHƯA KÍCH HOẠT"), ACTIVE("ĐANG HOẠT ĐỘNG"), UNVERIFY("CHƯA XÁC THỰC"),
 		// WAITINGTOVERIFY("CHỜ XÁC THỰC"),
 		VERIFIED("ĐÃ XÁC THỰC"), BLOCK("KHÓA"), SUCCESS("THÀNH CÔNG"), ERROR("LỖI"),
-		
+
 		MAINTAIN("Bảo trì");
 
 		public final String value;
@@ -199,17 +199,21 @@ public class JConstants {
 		}
 
 	}
-	
+
 	public static enum RoutingStatus {
 		INACTIVE(0), ACTIVE(1), MAINTAIN(2);
-		
+
 		public final int value;
 
 		RoutingStatus(int value) {
 			this.value = value;
 		}
 	}
-	
+
+	public static enum TransactionRefundStatus {
+		CREATED, CONFIRMED, PENDING, REJECTING, WAITING_APPROVE, APPROVED, FAILED, REJECTED, REFUSE;
+	}
+
 	public static enum Method {
 		FORM("Form input"), WEB("WebPay"), WALLET("Wallet"), CARD("CARD"), QRCODE_VA("QRCODE_VA");
 
@@ -219,27 +223,36 @@ public class JConstants {
 			this.value = value;
 		}
 	}
-	
+
 	public enum TransferType {
 		INSTANT, PENDING, BATCH, UNDERGROUND
 	}
-	
+
 	public enum FeeType {
 		FREE, SENDER, RECEIVER,
 	}
-	
+
+	public enum TransactionRefundType {
+
+		/**
+		 * Hoàn tiền transaction
+		 */
+		REFUND_ONLY,
+
+		/**
+		 * Hoàn tiền & Hủy sang nhà cung cấp
+		 */
+		REVERT
+
+	}
+
 	public enum EMoneyConst {
-		FUNCTION_REGISTER_VA_QRCODE("000110"),
-		FUNCTION_INQUIRY_VA_QRCODE("000111"),
-		
-		VA_QRCODE_TYPE_ONCE_LIMIT_TIME("ONLY"),
-		VA_QRCODE_TYPE_NOLIMIT_ALL("NO"),
-		VA_QRCODE_TYPE_MANY_LIMIT_TIME("MANY"),
-		
-		;
-		
+		FUNCTION_REGISTER_VA_QRCODE("000110"), FUNCTION_INQUIRY_VA_QRCODE("000111"),
+		FUNCTION_REFUND_VA_QRCODE("001100"), VA_QRCODE_TYPE_ONCE_LIMIT_TIME("ONLY"), VA_QRCODE_TYPE_NOLIMIT_ALL("NO"),
+		VA_QRCODE_TYPE_MANY_LIMIT_TIME("MANY"), FUNCTION_IPN("IPN003");
+
 		public final String value;
-		
+
 		EMoneyConst(String value) {
 			this.value = value;
 		}

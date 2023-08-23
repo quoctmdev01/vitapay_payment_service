@@ -38,7 +38,7 @@ public class Rest<T> implements Serializable {
 	
 	//set status = 000
 	public Rest(T data) {
-		this.status = JCode.SUCCESS;
+		this.status = CommonCode.OK.getCode();
 		this.message = "Success";
 		this.data =  data;
 	}
@@ -68,8 +68,8 @@ public class Rest<T> implements Serializable {
 	}
 */
 	public Rest(Exception e) {
-		this.status = CommonCode.SYSTEM_ERROR.code;
-		this.message = CommonCode.SYSTEM_ERROR.code;
+		this.status = CommonCode.SYSTEM_ERROR.getCode();
+		this.message = CommonCode.SYSTEM_ERROR.getCode();
 	}
 
 	public Rest(HttpStatus httpStatus, Response errorDetails) {
@@ -84,6 +84,6 @@ public class Rest<T> implements Serializable {
 	
 	@JsonIgnore
 	public boolean isSuccess() {
-		return Utils.isNotEmpty(status) && status.equals(JCode.SUCCESS); 
+		return Utils.isNotEmpty(status) && status.equals(CommonCode.OK.getCode()); 
 	}
 }

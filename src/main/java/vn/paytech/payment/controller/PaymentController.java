@@ -37,8 +37,10 @@ import vn.paytech.payment.client.PaymentServiceClient;
 import vn.paytech.payment.client.TransactionServiceClient;
 import vn.paytech.payment.client.VitapayWalletApiServiceClient;
 import vn.paytech.payment.common.JCode;
+import vn.paytech.payment.common.ServiceResponseCode;
 import vn.paytech.payment.common.URI;
 import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.common.JCode.MerchantCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
@@ -234,7 +236,7 @@ public class PaymentController extends BaseController {
 		PaymentStatus paymentStatus = payment.validateStatus();
 		
 		if(paymentStatus != PaymentStatus.VA_QRCODE_CREATED_SUCCESS) {
-			throw new RestException(PaymentCode.PAYMENT_STATUS_APPROVED.code, "Giao dịch không được phép thực hiện lại");
+			throw new RestException(PaymentCode.PAYMENT_STATUS_APPROVED, "Giao dịch không được phép thực hiện lại");
 		}
 		
 		payment.setRefId(transactionId);
@@ -274,7 +276,7 @@ public class PaymentController extends BaseController {
 		Order order = orderService.findById(payment.getOrderId());
 		
 		if(order.getStatus().equals(OrderStatus.APPROVED.name())) {
-			throw new RestException(OrderCode.ORDER_STATUS_APPROVED.code, "Đơn hàng đã hoàn thành, không được phép thực hiện lại");
+			throw new RestException(OrderCode.ORDER_STATUS_APPROVED, "Đơn hàng đã hoàn thành, không được phép thực hiện lại");
 		}
 		
 		// tìm user merchant
@@ -306,7 +308,7 @@ public class PaymentController extends BaseController {
 		List<Map<String, Object>> lstBillIds = orderService.getBills(order);
 		
 		if(lstBillIds.size() < 1) {
-			throw new RestException(OrderCode.BILL_NOT_FOUND.code, "Không tìm thấy hóa đơn");
+			throw new RestException(OrderCode.BILL_NOT_FOUND, "Không tìm thấy hóa đơn");
 		}
 		
 		// thanh toán thất bại -> tạm bỏ do không có trạng thái thất bại
@@ -397,7 +399,7 @@ public class PaymentController extends BaseController {
 //			}
 
 			TransactionCreateResponse transactionCreateResponse = transactionServiceClient.create(order.getId(), parentTransaction.getBankCode(), orderChannel, fromUserId, toUserId, billAmount, fee, feeType, transferType, method, orderType, parentId);
-			if(!transactionCreateResponse.getStatus().equals(JCode.SUCCESS)) {
+			if(!transactionCreateResponse.getStatus().equals(CommonCode.OK.getCode())) {
 				throw new RestException(transactionCreateResponse.getStatus(), transactionCreateResponse.getMessage());
 			}
 			
@@ -428,9 +430,9 @@ public class PaymentController extends BaseController {
 			// bắt đầu kêu nhà cung cấp trả sản phẩm cho user
 			ApprovePaymentResponse response = vitapayServiceClient.approvePayment(payment);
 			if(response == null) {
-				throw new RestException(ProviderCode.PROVIDER_PENDING_RESULT.code, "Lỗi khi thực hiện giao dịch xóa nợ!. NCC phản hồi NULL. Cần tra soát lại với NCC: " + order.getProvider().getName() + " - " + childTransaction.getId());
+				throw new RestException(ProviderCode.PROVIDER_PENDING_RESULT, "Lỗi khi thực hiện giao dịch xóa nợ!. NCC phản hồi NULL. Cần tra soát lại với NCC: " + order.getProvider().getName() + " - " + childTransaction.getId());
 			}
-			if(!response.getStatus().equals(JCode.SUCCESS)) {
+			if(!response.getStatus().equals(CommonCode.OK.getCode())) {
 				throw new RestException(response.getStatus(), response.getMessage());
 			}
 			
@@ -474,18 +476,18 @@ public class PaymentController extends BaseController {
 		 * Validate lại order : to-do? cần làm gì? validate gì? -- chưa validate gì mới chỉ lấy order ra.
 		 */
 		OrderResponse orderResponse = orderServiceClient.getOrderById(request.getOrderId());
-		if(!orderResponse.getStatus().equals(JCode.SUCCESS)) {
+		if(!orderResponse.getStatus().equals(CommonCode.OK.getCode())) {
 			throw new RestException(orderResponse.getStatus(), "Khởi tạo giao dịch không thành công. Vui lòng thử lại!");
 		}
 		Order order = orderResponse.getData();
 		
 		if(order.getStatus().equals(OrderStatus.APPROVED.name())) {
-			throw new RestException("099", "Đơn hàng đã được thanh toán, không thể tạo mã nộp tiền.");
+			throw new RestException(CommonCode.SYSTEM_ERROR, "Đơn hàng đã được thanh toán, không thể tạo mã nộp tiền.");
 		}
 		
 		User channelUser = userService.findByUserName(order.getChannel().toUpperCase());
 		if(channelUser == null) {
-			throw new RestException("099", "Không tìm thấy thông tin merchant");
+			throw new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy thông tin merchant");
 		}
 		
 		/** 
@@ -519,7 +521,7 @@ public class PaymentController extends BaseController {
 		String type = order.getType();
 		String orderChannel = order.getChannel();
 		TransactionCreateResponse transactionCreateResponse = transactionServiceClient.create(request.getOrderId(), request.getBankCode(), orderChannel, fromUserId, toUserId, orderAmount, userFee, feeType, transferType, method, type, null);
-		if(!transactionCreateResponse.getStatus().equals(JCode.SUCCESS)) {
+		if(!transactionCreateResponse.getStatus().equals(CommonCode.OK.getCode())) {
 			throw new RestException(transactionCreateResponse.getStatus(), transactionCreateResponse.getMessage());
 		}
 		Transaction transaction = transactionCreateResponse.getData();
@@ -531,7 +533,7 @@ public class PaymentController extends BaseController {
 			fromUserId = channelUser.getId(); // cần get User ra
 			toUserId = vitapayUserId; // cần get User ra
 			TransactionCreateResponse transactionMerchantFeeCreateResponse = transactionServiceClient.create(request.getOrderId(), request.getBankCode(), orderChannel, fromUserId, toUserId, merchantFee, 0L, FeeType.FREE.name(), transferType, method, TransactionType.FEE.name(), transaction.getId());
-			if(!transactionMerchantFeeCreateResponse.getStatus().equals(JCode.SUCCESS)) {
+			if(!transactionMerchantFeeCreateResponse.getStatus().equals(CommonCode.OK.getCode())) {
 				throw new RestException(transactionMerchantFeeCreateResponse.getStatus(), transactionMerchantFeeCreateResponse.getMessage());
 			}
 		}
@@ -572,7 +574,7 @@ public class PaymentController extends BaseController {
 			transaction.setStatus(TransactionStatus.FAILED);
 			transaction = transactionService.save(transaction);
 			
-			throw new RestException(PaymentCode.VA_CREATE_FAILED.code, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
+			throw new RestException(PaymentCode.VA_CREATE_FAILED, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
 		}
 		// xử lý các trường hợp lỗi
 		if(!responseEMoney.getCode().equals("SUC")) {
@@ -586,7 +588,7 @@ public class PaymentController extends BaseController {
 				transaction.setStatus(TransactionStatus.FAILED);
 				transaction = transactionService.save(transaction);
 				
-				throw new RestException(PaymentCode.VA_CREATE_FAILED.code, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
+				throw new RestException(PaymentCode.VA_CREATE_FAILED, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
 			case "????":
 				log.error("Lỗi khi tạo QRCode...");
 				
@@ -596,15 +598,15 @@ public class PaymentController extends BaseController {
 				transaction.setStatus(TransactionStatus.FAILED);
 				transaction = transactionService.save(transaction);
 				
-				throw new RestException(PaymentCode.QRCODE_CREATE_FAILED.code, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
+				throw new RestException(PaymentCode.QRCODE_CREATE_FAILED, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
 	
 			default:
-				throw new RestException(PaymentCode.QRCODE_CREATE_FAILED.code, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
+				throw new RestException(PaymentCode.QRCODE_CREATE_FAILED, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
 			}
 			
 		} else {
 			if(responseEMoney.getResources().size() < 1) {
-				throw new RestException(PaymentCode.QRCODE_CREATE_FAILED.code, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
+				throw new RestException(PaymentCode.QRCODE_CREATE_FAILED, "Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
 			}
 		}
 		
@@ -645,15 +647,15 @@ public class PaymentController extends BaseController {
 		QRCodeEMoneyResponse responseEMoney = emoneyServiceClient.inquiryQRCodeVA(requestId, mappingId);
 		
 		if(responseEMoney == null) {
-			throw new RestException("099", "EMoney phản hồi không hợp lệ! Giao dịch không được xử lý!");
+			throw new RestException(CommonCode.SYSTEM_ERROR, "EMoney phản hồi không hợp lệ! Giao dịch không được xử lý!");
 		}
 		
 		if(!responseEMoney.getCode().equals("SUC")) {
-			throw new RestException("099", responseEMoney.getMessage());
+			throw new RestException(CommonCode.SYSTEM_ERROR, responseEMoney.getMessage());
 		}
 		
 		if(responseEMoney.getResources().size() < 1) {
-			throw new RestException("099", "Resource EMoney trả về không có item nào!");
+			throw new RestException(CommonCode.SYSTEM_ERROR, "Resource EMoney trả về không có item nào!");
 		}
 		
 		Resource resource = responseEMoney.getResources().get(0);
@@ -665,7 +667,7 @@ public class PaymentController extends BaseController {
 			// đã thanh toán
 			// -> request trả sản phẩm
 			Rest result = paymentServiceClient.qrCodeVaIPN(channel, mappingId, "0000000000000000", "Fake name", "TCB", "Techcombank", "ONLY", parentTransaction.getAmount() + parentTransaction.getFee(), parentTransaction.getId(), DateUtils.toNow(), "00000000000000");
-			if(!result.getStatus().equals(JCode.SUCCESS)) {
+			if(!result.getStatus().equals(CommonCode.OK.getCode())) {
 				return response(result.getMessage());
 			}
 			return response("EMoney phản hồi khách hàng đã thanh toán!");
@@ -690,7 +692,7 @@ public class PaymentController extends BaseController {
 		Order order = orderService.findById(parentTransaction.getRefId());
 		
 		if(!Utils.isNotEmpty(order.getChannel())) {
-			throw new RestException("404", "Channel in order empty");
+			throw new RestException(MerchantCode.MERCHANT_ERROR, "Channel in order empty");
 		}
 		
 		CoreChannel channelOrder = coreChannelFactory.createCoreChannel(channel);

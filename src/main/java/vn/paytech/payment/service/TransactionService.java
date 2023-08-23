@@ -1,7 +1,10 @@
 package vn.paytech.payment.service;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
+
+import javax.transaction.Transactional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
@@ -9,7 +12,8 @@ import org.springframework.stereotype.Service;
 
 import lombok.extern.slf4j.Slf4j;
 import vn.paytech.payment.common.JCode.TransactionCode;
-import vn.paytech.payment.common.JCode.WalletCode;
+import vn.paytech.payment.common.JConstants.TransactionStatus;
+import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.SaveDataException;
@@ -19,6 +23,7 @@ import vn.paytech.payment.repository.TransactionRepository;
 @Service
 @Slf4j
 public class TransactionService {
+
 	@Autowired
 	private TransactionRepository transactionRepository;
 
@@ -26,23 +31,38 @@ public class TransactionService {
 		Transaction transaction = new Transaction(request);
 		return save(transaction);
 	}
-	
+
 	public Transaction save(Transaction transaction) {
 		try {
 			return transactionRepository.save(transaction);
 		} catch (DataAccessException e) {
 			log.error("Lỗi khi lưu dữ liệu transaction: " + e.getMessage(), e);
-	        throw new SaveDataException("Lỗi cập nhật trạng thái giao dịch! Vui lòng thử lại!");
+			throw new SaveDataException("Lỗi cập nhật trạng thái giao dịch! Vui lòng thử lại!");
 		}
 	}
 
 	public Transaction findById(String id) {
 		Optional<Transaction> optionalTransaction = transactionRepository.findById(id);
-		return optionalTransaction.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND.code, "Không tìm thấy giao dịch"));
+		return optionalTransaction.orElseThrow(
+				() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy giao dịch"));
 	}
 
 	public List<Transaction> findByParentId(String parentId) {
 		List<Transaction> transactions = transactionRepository.findByParentId(parentId);
 		return transactions;
 	}
+
+	public Optional<Transaction> findTransaction(String parentId, TransactionType type, TransactionStatus status) {
+		return transactionRepository.findTransaction(parentId, type.name(), status == null ? null : status.name());
+	}
+
+	@Transactional
+	public int updateTransactionStatus(String id, TransactionStatus status) {
+		return transactionRepository.updateTransactionStatus(id, status.name(), new Date());
+	}
+
+	public void deleteTransactions(List<Transaction> transactions) {
+		transactionRepository.deleteAll(transactions);
+	}
+
 }

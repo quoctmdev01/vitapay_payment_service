@@ -41,11 +41,11 @@ public class PaymentService {
 
 	public Payment findById(String id) {
 		Optional<Payment> optionalPayment = paymentRepository.findById(id);
-		return optionalPayment.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND.code, "Không tìm thấy giao dịch thanh toán"));
+		return optionalPayment.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND, "Không tìm thấy giao dịch thanh toán"));
 	}
 
 	public Payment findByOrderId(String id) {
 		Optional<Payment> optionalPayment = paymentRepository.findByOrderId(id);
-		return optionalPayment.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND.code, "Không tìm thấy giao dịch thanh toán"));
+		return optionalPayment.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND, "Không tìm thấy giao dịch thanh toán"));
 	}
 }

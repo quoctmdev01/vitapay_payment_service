@@ -2,25 +2,27 @@ package vn.paytech.payment.entity;
 
 import java.util.Date;
 
-import org.springframework.beans.BeanUtils;
+import javax.persistence.Column;
+import javax.persistence.Entity;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
+import javax.persistence.Id;
+import javax.persistence.NamedQuery;
+import javax.persistence.Table;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
+import org.springframework.beans.BeanUtils;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.NoArgsConstructor;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.io.TransactionCreateRequest;
-import vn.paytech.payment.io.TransactionCreateResponse;
-
-import javax.persistence.*;
 
 @Entity
 @Table(schema = "wallet_schema", name = "transaction")
 @NamedQuery(name = "Transaction.findAll", query = "SELECT c FROM Transaction c")
-@Getter
-@Setter
+@AllArgsConstructor
+@NoArgsConstructor
 @Data
 public class Transaction {
 	@Id
@@ -109,12 +111,6 @@ public class Transaction {
     @Column(name = "note")
     private String note;
 
-    // constructors, getters and setters
-    
-    public Transaction() {
-    	
-    }
-    
     public Transaction(TransactionCreateRequest request) {
 		BeanUtils.copyProperties(request, this);
 //		this.status = request.getStatus();

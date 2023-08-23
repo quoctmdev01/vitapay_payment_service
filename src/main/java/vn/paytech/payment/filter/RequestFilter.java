@@ -95,7 +95,7 @@ public class RequestFilter implements Filter {
 		if(traceIdNotEmpty && channelNotEmpty && saveTrace) {
 			response.addHeader(REQUEST_TRACE_ID_HEADER_NAME, traceId);
 			if (traceService.existsByRequestTraceIdAndRequestChannel(traceId, channel)) {
-				Rest rest = new Rest(CommonCode.CONFLICT.code, "traceId Conflict");
+				Rest<?> rest = new Rest<Void>(CommonCode.CONFLICT.getCode(), "traceId Conflict");
 				byte[] responseToSend = restResponseBytes(rest);
 				response.setHeader("Content-Type", "application/json");
 				response.addHeader(INTERNAL_TRACE_ID_HEADER_NAME, tracer.currentSpan().context().traceId());

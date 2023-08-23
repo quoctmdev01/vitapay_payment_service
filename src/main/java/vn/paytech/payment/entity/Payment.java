@@ -155,10 +155,10 @@ public class Payment {
 		try {
 			paymentStatus = PaymentStatus.valueOf(this.status);
 		} catch (Exception e) {
-			throw new RestException(CommonCode.SYSTEM_ERROR.code, "Lỗi hệ thống, trạng thái thanh toán không xác định");
+			throw new RestException(CommonCode.SYSTEM_ERROR, "Lỗi hệ thống, trạng thái thanh toán không xác định");
 		}
 		if(paymentStatus == null) {
-			throw new RestException(CommonCode.SYSTEM_ERROR.code, "Lỗi hệ thống, trạng thái thanh toán không xác định");
+			throw new RestException(CommonCode.SYSTEM_ERROR, "Lỗi hệ thống, trạng thái thanh toán không xác định");
 		}
 		return paymentStatus;
 	}

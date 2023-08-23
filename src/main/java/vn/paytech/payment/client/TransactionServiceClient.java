@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
 import vn.paytech.payment.common.JCode;
+import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.exception.SaveDataException;
@@ -86,7 +87,7 @@ public class TransactionServiceClient extends BaseServiceClient {
         	
         	// sau đó làm theo hướng viết tập trung và mở rộng service tổng để dễ trace log hơn, dễ mở rộng hơn
         	responseCreateTransaction = new TransactionCreateResponse();
-        	responseCreateTransaction.setStatus(JCode.SUCCESS);
+        	responseCreateTransaction.setStatus(CommonCode.OK.getCode());
         	responseCreateTransaction.setMessage("Thành công");
         	try {
         		Transaction transaction = transactionService.create(requestCreateTransaction);

@@ -14,8 +14,8 @@ public class QRCodeRequest {
 	String orderId;
 	
 //	@Pattern(regexp = "[^(\\'\\\"@#%^&*=)+{<?>}]{1,}", message = "Họ và tên không hợp lệ")
-	@Size(min = 2, max = 100, message = "Họ và tên phải có từ 2 đến 100 ký tự")
-    @Pattern(regexp = "[^('\"@#%^&*=)+{<?>}]{1,}", message = "Họ và Tên không hợp lệ. Vui lòng kiểm tra lại!")
+//	@Size(min = 2, max = 100, message = "Họ và tên phải có từ 2 đến 100 ký tự")
+//  @Pattern(regexp = "[^('\"@#%^&*=)+{<?>}]{1,}", message = "Họ và Tên không hợp lệ. Vui lòng kiểm tra lại!")
 	String fullName;
 	
 	@Pattern(regexp = "^[0-9]{0,11}$", message = "Số điện thoại không hợp lệ")

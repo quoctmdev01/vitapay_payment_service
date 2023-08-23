@@ -1,8 +1,12 @@
 package vn.paytech.payment.repository;
 
+import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,5 +15,14 @@ import vn.paytech.payment.entity.Transaction;
 @Repository
 @Transactional
 public interface TransactionRepository extends JpaRepository<Transaction, String> {
+
 	List<Transaction> findByParentId(String parentId);
+
+	@Modifying
+	@Query(value = "UPDATE Transaction t SET t.status = :status, t.updateDate = :updateDate WHERE t.id = :id AND t.status != :status")
+	int updateTransactionStatus(String id, String status, Date updateDate);
+	
+	@Query(value = "SELECT t FROM Transaction t WHERE (:parentId IS NULL OR t.parentId = :parentId) AND (:type IS NULL OR t.type = :type) AND (:status IS NULL OR t.status = :status)")
+	Optional<Transaction> findTransaction(String parentId, String type, String status);
+	
 }

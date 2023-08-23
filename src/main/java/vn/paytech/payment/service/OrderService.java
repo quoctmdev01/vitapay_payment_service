@@ -35,7 +35,7 @@ public class OrderService {
 	
 	public Order findById(String id) {
 		Optional<Order> optionalOrder = orderRepository.findById(id);
-		return optionalOrder.orElseThrow(() -> new RestException(OrderCode.ORDER_NOT_FOUND.code, "Không tìm thấy đơn hàng"));
+		return optionalOrder.orElseThrow(() -> new RestException(OrderCode.ORDER_NOT_FOUND, "Không tìm thấy đơn hàng"));
 	}
 
 	public Order save(Order order) {

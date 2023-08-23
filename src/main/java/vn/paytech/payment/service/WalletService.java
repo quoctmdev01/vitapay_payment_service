@@ -1,5 +1,7 @@
 package vn.paytech.payment.service;
 
+import javax.transaction.Transactional;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -22,17 +24,33 @@ public class WalletService {
 		return walletRepository.updateBalanceProc(total, walletId, transactionId);
 	}
 	
+	@Transactional
 	public void processMoney(Transaction transaction) {
 		int affectedRow = this.updateBalanceProc(- transaction.getAmount() - transaction.getFee(), transaction.getFromUserId(), transaction.getId());
 		if(affectedRow < 1) {
 			// ????
-			throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
+			throw new RestException(WalletCode.TRANSACTION_ERROR, "Lỗi khi xử lý giao dịch!");
 		}
 		// ghi có toUser: vitapay >> trả cho vitapay amount + fee
 		affectedRow = this.updateBalanceProc(+ transaction.getAmount() + transaction.getFee(), transaction.getToUserId(), transaction.getId());
 		if(affectedRow < 1) {
 			// ???
-			throw new RestException(WalletCode.TRANSACTION_ERROR.code, "Lỗi khi xử lý giao dịch!");
+			throw new RestException(WalletCode.TRANSACTION_ERROR, "Lỗi khi xử lý giao dịch!");
+		}
+	}
+	
+	@Transactional
+	public void processRefundMoney(Transaction transaction) {
+		int affectedRow = this.updateBalanceProc(- transaction.getAmount() - transaction.getFee(), transaction.getToUserId(), transaction.getId());
+		if(affectedRow < 1) {
+			// ????
+			throw new RestException(WalletCode.TRANSACTION_ERROR, "Lỗi khi xử lý giao dịch!");
+		}
+		// ghi có toUser: vitapay >> trả cho vitapay amount + fee
+		affectedRow = this.updateBalanceProc(+ transaction.getAmount() + transaction.getFee(), transaction.getFromUserId(), transaction.getId());
+		if(affectedRow < 1) {
+			// ???
+			throw new RestException(WalletCode.TRANSACTION_ERROR, "Lỗi khi xử lý giao dịch!");
 		}
 	}
 }

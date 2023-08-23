@@ -23,6 +23,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
 import vn.paytech.payment.common.JCode;
+import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
@@ -80,7 +81,7 @@ public class OrderServiceClient extends BaseServiceClient {
         	
         	// sau đó làm theo hướng viết tập trung và mở rộng service tổng để dễ trace log hơn, dễ mở rộng hơn
         	response = new OrderResponse();
-        	response.setStatus(JCode.SUCCESS);
+        	response.setStatus(CommonCode.OK.getCode());
         	response.setMessage("Thành công");
         	Order order = orderService.findById(orderId);
     		
