@@ -22,6 +22,7 @@ import vn.paytech.payment.client.PaymentServiceClient;
 import vn.paytech.payment.client.VitapayWalletApiServiceClient;
 import vn.paytech.payment.common.Command;
 import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.common.JCode.MerchantCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
@@ -209,7 +210,6 @@ public class PaymentFacade {
 		qrCodeResource.setTransactionId(transactionId);
 		qrCodeResource.setAccountNumber(accountNumber);
 
-		logger.info("Đang save payment và qrcode resource");
 		// @formatter:off
 		transactionalExecutorService.transactionalExecute(
 				doPersistPayment(payment),
@@ -274,6 +274,15 @@ public class PaymentFacade {
 			order.setStatus(OrderStatus.APPROVED);
 			order = orderService.save(order);
 		}
+
+		if (!Utils.isNotEmpty(order.getChannel())) {
+			throw new RestException(MerchantCode.MERCHANT_ERROR, "Channel in order empty");
+		}
+
+		CoreChannel channelOrder = coreChannelFactory.createCoreChannel(orderChannel);
+		channelOrder.setTransaction(parentTransaction);
+		channelOrder.setOrder(order);
+		channelOrder.doApprove();
 
 		return order;
 	}
@@ -404,12 +413,14 @@ public class PaymentFacade {
 
 	private Command doPersistPayment(Payment payment) {
 		return () -> {
+			logger.info("Đang persist payment");
 			paymentService.save(payment);
 		};
 	}
 
 	private Command doPersistQRCodeResource(QRCodeResource qrCodeResource) {
 		return () -> {
+			logger.info("Đang persist qrCodeResource");
 			qrCodeResourceService.save(qrCodeResource);
 		};
 	}
