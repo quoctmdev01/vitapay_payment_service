@@ -489,7 +489,7 @@ public class PaymentFacade {
 		qrCodeResource.setIssuerId(request.getBankCode().toUpperCase());
 		qrCodeResource.setMemo("");
 		qrCodeResource.setIdNo(request.getIdNo());
-		qrCodeResource.setFullname("PAYTECH " + transaction.getChannel().toUpperCase());
+		qrCodeResource.setFullname("PAYTECH " + order.getChannel().toUpperCase());
 		qrCodeResource.setEmail(request.getEmail());
 		qrCodeResource.setPhoneNumber(request.getPhone());
 		qrCodeResource.setCreatedTime(new Date());
