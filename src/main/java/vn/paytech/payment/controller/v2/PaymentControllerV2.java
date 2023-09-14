@@ -2,6 +2,7 @@ package vn.paytech.payment.controller.v2;
 
 import javax.validation.Valid;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -15,20 +16,18 @@ import org.springframework.web.bind.annotation.RestController;
 
 import lombok.extern.slf4j.Slf4j;
 import vn.paytech.payment.client.EMoneyServiceClient;
-import vn.paytech.payment.client.OrderServiceClient;
-import vn.paytech.payment.client.PaymentServiceClient;
-import vn.paytech.payment.client.TransactionServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.URI;
 import vn.paytech.payment.controller.BaseController;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.io.emoney.EmoneyIpnResponse;
+import vn.paytech.payment.io.emoney.EmoneyIpnResponseCode;
 import vn.paytech.payment.io.emoney.QRCodeRequest;
 import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
 import vn.paytech.payment.io.vitapay.ConfirmRefundTransactionRequest;
 import vn.paytech.payment.io.vitapay.CreateRefundTransactionRequest;
 import vn.paytech.payment.io.vitapay.ExecuteRefundTransactionRequest;
-import vn.paytech.payment.service.UserService;
 import vn.paytech.payment.service.facade.PaymentFacade;
 import vn.paytech.payment.service.facade.TransactionRefundFacade;
 
@@ -37,32 +36,14 @@ import vn.paytech.payment.service.facade.TransactionRefundFacade;
 @Slf4j
 public class PaymentControllerV2 extends BaseController {
 
-	private final PaymentFacade paymentFacade;
-	private final TransactionRefundFacade transactionRefundFacade;
-	private final UserService userService;
-	private final EMoneyServiceClient emoneyServiceClient;
-	private final OrderServiceClient orderServiceClient;
-	private final PaymentServiceClient paymentServiceClient;
-	private final TransactionServiceClient transactionServiceClient;
+	@Autowired
+	private PaymentFacade paymentFacade;
 
-	// @formatter:off
-	public PaymentControllerV2(
-			PaymentFacade paymentFacade, 
-			TransactionRefundFacade transactionRefundFacade,
-			UserService userService, 
-			EMoneyServiceClient emoneyServiceClient,
-			OrderServiceClient orderServiceClient, 
-			PaymentServiceClient paymentServiceClient,
-			TransactionServiceClient transactionServiceClient) {
-		this.paymentFacade = paymentFacade;
-		this.transactionRefundFacade = transactionRefundFacade;
-		this.userService = userService;
-		this.emoneyServiceClient = emoneyServiceClient;
-		this.orderServiceClient = orderServiceClient;
-		this.paymentServiceClient = paymentServiceClient;
-		this.transactionServiceClient = transactionServiceClient;
-	}
-	// @formatter:on
+	@Autowired
+	private TransactionRefundFacade transactionRefundFacade;
+
+	@Autowired
+	private EMoneyServiceClient emoneyServiceClient;
 
 	@CrossOrigin(origins = "*")
 	@PostMapping(value = "/qrcode-va-ipn", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
@@ -82,21 +63,27 @@ public class PaymentControllerV2 extends BaseController {
 			@RequestParam(value = "transactionId", required = true) String transactionId,
 			@RequestParam(value = "resourceId", required = true) String resourceId,
 			@RequestParam(value = "refer", required = false) String refer,
+			@RequestParam(value = "status", required = true) String status,
 			@RequestParam(value = "receiveTime", required = true) String receiveTime,
 			@RequestParam(value = "checksum", required = true) String checksum) throws RestException, Exception {
 
-		QRCodeVAIPNRequest request = new QRCodeVAIPNRequest(mappingId, accountNumber, accountName, issuerId, issuerName,
-				type, amount, transactionId, resourceId, refer, receiveTime);
+		QRCodeVAIPNRequest request = new QRCodeVAIPNRequest(channel, requestId, accountId, partnerId, requestTime,
+				mappingId, accountNumber, accountName, issuerId, issuerName, type, amount, transactionId, resourceId,
+				refer, status, receiveTime, checksum);
 
 		log.info("request ipn: " + mapper.writeValueAsString(request));
-
 		requestBody = mapper.writeValueAsString(request);
-
-		Order order = paymentFacade.qrCodeVaIPN(channel, requestId, accountId, partnerId, requestTime, mappingId,
-				accountNumber, accountName, issuerId, issuerName, type, amount, transactionId, resourceId, refer,
-				receiveTime, checksum);
-
-		return response(order);
+		try {
+			Order order = paymentFacade.qrCodeVaIPN(request);
+		} catch (RestException e) {
+			log.error(e.getMessage(), e);
+			return ResponseEntity.ok(emoneyServiceClient.responseEmoney(e.getStatus(), e.getMessage()));
+		} catch (Exception e) {
+			log.error(e.getMessage(), e);
+			return ResponseEntity
+					.ok(new EmoneyIpnResponse(EmoneyIpnResponseCode.BUS, EmoneyIpnResponseCode.BUS.name()));
+		}
+		return ResponseEntity.ok(new EmoneyIpnResponse(EmoneyIpnResponseCode.SUC, EmoneyIpnResponseCode.SUC.name()));
 	}
 
 	// @formatter:off

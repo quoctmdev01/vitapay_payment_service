@@ -28,7 +28,6 @@ import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
 import vn.paytech.payment.common.JCode.WalletCode;
-import vn.paytech.payment.common.JConstants.EMoneyConst;
 import vn.paytech.payment.common.JConstants.FeeType;
 import vn.paytech.payment.common.JConstants.FormatType;
 import vn.paytech.payment.common.JConstants.InvoiceStatus;
@@ -50,6 +49,7 @@ import vn.paytech.payment.io.TemplateSettingVO;
 import vn.paytech.payment.io.TransactionCreateRequest;
 import vn.paytech.payment.io.emoney.QRCodeEMoneyResponse;
 import vn.paytech.payment.io.emoney.QRCodeRequest;
+import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
 import vn.paytech.payment.io.vitapay.ApprovePaymentResponse;
 import vn.paytech.payment.service.InvoiceService;
 import vn.paytech.payment.service.OrderService;
@@ -119,34 +119,17 @@ public class PaymentFacade {
 
 	// -------------------------QR CODE VA IPN-------------------------
 	// @formatter:off
-	public Order qrCodeVaIPN(
-			String channel, 
-			String requestId, 
-			String accountId, 
-			String partnerId, 
-			String requestTime,
-			String mappingId, 
-			String accountNumber, 
-			String accountName, 
-			String issuerId, 
-			String issuerName, 
-			String type,
-			Long amount,
-			String transactionId, 
-			String resourceId,
-			String refer,
-			String receiveTime,
-			String checksum
-		) throws RestException, Exception {
+	public Order qrCodeVaIPN(QRCodeVAIPNRequest request) throws RestException, Exception {
 		// @formatter:on
 
 		// lôi transaction lên
-		Transaction parentTransaction = transactionService.findById(mappingId);
+		Transaction parentTransaction = transactionService.findById(request.getMappingId());
 
 		// lôi payment lên
-		Payment payment = paymentService.findById(mappingId);
+		Payment payment = paymentService.findById(request.getMappingId());
 
-		QRCodeResource qrCodeResource = qrCodeResourceService.findQRCodeResource(payment.getId(), resourceId)
+		QRCodeResource qrCodeResource = qrCodeResourceService
+				.findQRCodeResource(payment.getId(), request.getResourceId())
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND,
 						"Không tìm thấy payment với mapping id và resource id."));
 
@@ -156,7 +139,7 @@ public class PaymentFacade {
 		logger.info("Đã lấy liệu, đang kiểm tra.");
 
 		if (StringUtils.hasText(payment.getRefId())) {
-			if (payment.getRefId().equals(transactionId)) {
+			if (payment.getRefId().equals(request.getTransactionId())) {
 				logger.warn("DUPLICATE_REQUEST");
 				throw new RestException(WalletCode.DUPLICATE_REQUEST);
 			}
@@ -178,7 +161,7 @@ public class PaymentFacade {
 		 * khi khởi tạo giao dịch cha không Nếu không, cập nhật trạng thái payment về
 		 * AMOUNT_INVALID, thông báo cho merchant ??? to-do
 		 */
-		if (amount != (parentTransaction.getAmount() + parentTransaction.getFee())) {
+		if (request.getAmount() != (parentTransaction.getAmount() + parentTransaction.getFee())) {
 			logger.warn("Request amount != parent transaction amount. Payment -> AMOUNT_INVALID");
 
 			payment.setStatus(PaymentStatus.AMOUNT_INVALID);
@@ -195,8 +178,16 @@ public class PaymentFacade {
 			throw new RestException(errorCode, errorMessage);
 		}
 
-		emoneyServiceClient.verifyChecksumIPN(requestId, EMoneyConst.FUNCTION_IPN.value, transactionId,
-				qrCodeResource.getResourceId(), accountNumber, qrCodeResource.getAmount(), receiveTime, checksum);
+		switch (request.getStatus()) {
+		case "SUC":
+		case "WOR":
+			break;
+		default:
+			throw new RestException(PaymentCode.PAYMENT_STATUS_INVALID,
+					"Trạng thái IPN không hợp lệ : " + request.getStatus());
+		}
+
+		emoneyServiceClient.verifyChecksumIPN(request, qrCodeResource);
 
 		List<BillData> listBillIds = orderService.getBills(order).stream().map(BillData::new)
 				.collect(Collectors.toList());
@@ -206,9 +197,9 @@ public class PaymentFacade {
 			throw new RestException(OrderCode.BILL_NOT_FOUND, "Không tìm thấy hóa đơn");
 		}
 
-		payment.setRefId(transactionId);
-		qrCodeResource.setTransactionId(transactionId);
-		qrCodeResource.setAccountNumber(accountNumber);
+		payment.setRefId(request.getTransactionId());
+		qrCodeResource.setTransactionId(request.getTransactionId());
+		qrCodeResource.setAccountNumber(request.getAccountNumber());
 
 		// @formatter:off
 		transactionalExecutorService.transactionalExecute(

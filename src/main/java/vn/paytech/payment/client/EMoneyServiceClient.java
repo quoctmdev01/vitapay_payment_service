@@ -29,8 +29,11 @@ import vn.paytech.payment.common.JConstants;
 import vn.paytech.payment.common.JConstants.EMoneyConst;
 import vn.paytech.payment.entity.QRCodeResource;
 import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.io.emoney.EmoneyIpnResponse;
+import vn.paytech.payment.io.emoney.EmoneyIpnResponseCode;
 import vn.paytech.payment.io.emoney.QRCodeEMoneyRequest;
 import vn.paytech.payment.io.emoney.QRCodeEMoneyResponse;
+import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
 import vn.paytech.payment.io.emoney.RefundVAResponse;
 import vn.paytech.payment.utils.CommonUtils;
 import vn.paytech.payment.utils.CryptoSecurity;
@@ -413,6 +416,26 @@ public class EMoneyServiceClient extends BaseServiceClient {
 		throw new RestException(CommonCode.REQUEST_INVALID, "Checksum không hợp lệ.");
 	}
 
+	public void verifyChecksumIPN(QRCodeVAIPNRequest request, QRCodeResource qrCodeResource) throws Exception {
+		try {
+			System.out.println("checksum");
+			System.out.println(emoneyPartnerId + emoneyAccountId + request.getRequestId()
+					+ EMoneyConst.FUNCTION_IPN.value + request.getTransactionId() + qrCodeResource.getResourceId()
+					+ request.getAccountNumber() + qrCodeResource.getAmount() + request.getStatus()
+					+ request.getReceiveTime() + emoneySecretKey);
+			if (request.getChecksum()
+					.equals(hash(emoneyPartnerId + emoneyAccountId + request.getRequestId()
+							+ EMoneyConst.FUNCTION_IPN.value + request.getTransactionId()
+							+ qrCodeResource.getResourceId() + request.getAccountNumber() + qrCodeResource.getAmount()
+							+ request.getStatus() + request.getReceiveTime() + emoneySecretKey))) {
+				return;
+			}
+		} catch (Exception e) {
+		}
+		log.warn("Checksum không hợp lệ.");
+		throw new RestException(CommonCode.REQUEST_INVALID, "Checksum không hợp lệ.");
+	}
+
 	public String hash(String text) throws NoSuchAlgorithmException, UnsupportedEncodingException {
 		MessageDigest md;
 		md = MessageDigest.getInstance("MD5");
@@ -436,6 +459,48 @@ public class EMoneyServiceClient extends BaseServiceClient {
 			} while (two_halfs++ < 1);
 		}
 		return buf.toString();
+	}
+
+	public EmoneyIpnResponse responseEmoney(String code, String message) {
+		switch (code) {
+
+		// TRANSACTION_NOT_FOUND
+		case "3001":
+			// PAYMENT_NOT_FOUND
+		case "2004":
+			// NOT_FOUND
+		case "003":
+			// ORDER_NOT_FOUND
+		case "002":
+			// ORDER_NOT_FOUND
+		case "504":
+			// BILL_NOT_FOUND
+		case "505":
+			return new EmoneyIpnResponse(EmoneyIpnResponseCode.FAI,
+					"Thất bại, mã lỗi : " + code + ", message : " + message);
+		// PAYMENT_STATUS_INVALID
+		case "2013":
+			return new EmoneyIpnResponse(EmoneyIpnResponseCode.WOR,
+					"Sai trạng thái & điều kiện giao dịch, code : " + code);
+		// AMOUNT_INVALID
+		case "2012":
+			return new EmoneyIpnResponse(EmoneyIpnResponseCode.WOA,
+					"Amount invalid : " + code + ", message : " + message);
+		// DUPLICATE_REQUEST
+		case "253":
+			// DUPLICATE_PAYMENT
+		case "254":
+			return new EmoneyIpnResponse(EmoneyIpnResponseCode.DUP, "Mã lỗi : " + code + ", message : " + message);
+		// Lỗi gạch nợ
+		// TRANSACTION_STATUS_INVALID
+		case "3004":
+			// MerchantCode.MERCHANT_ERROR
+		case "404":
+			return new EmoneyIpnResponse(EmoneyIpnResponseCode.SUC, EmoneyIpnResponseCode.SUC.name());
+		default:
+			log.error("Mã lỗi chưa xác định : {} . Response -> BUS", code);
+			return new EmoneyIpnResponse(EmoneyIpnResponseCode.BUS, "Lỗi chưa xác định, hãy thử lại sau.");
+		}
 	}
 
 }
