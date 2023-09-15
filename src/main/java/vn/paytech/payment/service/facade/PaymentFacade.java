@@ -196,7 +196,7 @@ public class PaymentFacade {
 					"Trạng thái IPN không hợp lệ : " + request.getStatus());
 		}
 
-		if (request.getAccountNumber().equals(qrCodeResource.getAccountNumber())) {
+		if (!request.getAccountNumber().equals(qrCodeResource.getAccountNumber())) {
 			throw new RestException(MerchantCode.MERCHANT_CODE_INVALID, "Số tài khoản không hợp lệ.");
 		}
 
