@@ -22,6 +22,7 @@ import vn.paytech.payment.client.PaymentServiceClient;
 import vn.paytech.payment.client.VitapayWalletApiServiceClient;
 import vn.paytech.payment.common.Command;
 import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.common.JCode.MerchantCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
@@ -195,6 +196,10 @@ public class PaymentFacade {
 					"Trạng thái IPN không hợp lệ : " + request.getStatus());
 		}
 
+		if (request.getAccountNumber().equals(qrCodeResource.getAccountNumber())) {
+			throw new RestException(MerchantCode.MERCHANT_CODE_INVALID, "Số tài khoản không hợp lệ.");
+		}
+
 		emoneyServiceClient.verifyChecksumIPN(request, qrCodeResource);
 
 		List<BillData> listBillIds = orderService.getBills(order).stream().map(BillData::new)
@@ -207,7 +212,6 @@ public class PaymentFacade {
 
 		payment.setRefId(request.getTransactionId());
 		qrCodeResource.setTransactionId(request.getTransactionId());
-		qrCodeResource.setAccountNumber(request.getAccountNumber());
 
 		// @formatter:off
 		transactionalExecutorService.transactionalExecute(
@@ -507,7 +511,6 @@ public class PaymentFacade {
 		 */
 		int qrCodeExpiryTime = templateSettingVO.getTemplateMerchantMapping().getQrCodeExpiryTime();
 		QRCodeEMoneyResponse responseEMoney = emoneyServiceClient.requestQRCodeVA(qrCodeResource, qrCodeExpiryTime);
-		qrCodeResourceService.save(qrCodeResource);
 
 		if (responseEMoney == null) {
 			payment.setStatus(PaymentStatus.VA_CREATE_FAILED);
@@ -515,10 +518,14 @@ public class PaymentFacade {
 
 			transaction.setStatus(TransactionStatus.FAILED);
 			transaction = transactionService.save(transaction);
-
+			qrCodeResourceService.save(qrCodeResource);
 			throw new RestException(PaymentCode.VA_CREATE_FAILED,
 					"Lỗi trong quá trình tạo mã nạp tiền. Vui lòng thử lại!");
 		}
+
+		qrCodeResource.setAccountNumber(responseEMoney.getResources().get(0).getAccountNumber());
+		qrCodeResourceService.save(qrCodeResource);
+
 		// xử lý các trường hợp lỗi
 		if (!responseEMoney.getCode().equals("SUC")) {
 			switch (responseEMoney.getCode()) {
