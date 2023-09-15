@@ -22,7 +22,6 @@ import vn.paytech.payment.client.PaymentServiceClient;
 import vn.paytech.payment.client.VitapayWalletApiServiceClient;
 import vn.paytech.payment.common.Command;
 import vn.paytech.payment.common.JCode.CommonCode;
-import vn.paytech.payment.common.JCode.MerchantCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
@@ -139,12 +138,24 @@ public class PaymentFacade {
 		logger.info("Đã lấy liệu, đang kiểm tra.");
 
 		if (StringUtils.hasText(payment.getRefId())) {
+			ServiceResponseCode errorCode = null;
+			String errorMessage = null;
+
 			if (payment.getRefId().equals(request.getTransactionId())) {
+				errorCode = WalletCode.DUPLICATE_REQUEST;
+				errorMessage = "Trùng mã giao dịch, vui lòng kiểm tra lại!";
 				logger.warn("DUPLICATE_REQUEST");
-				throw new RestException(WalletCode.DUPLICATE_REQUEST);
+			} else {
+				errorCode = WalletCode.DUPLICATE_PAYMENT;
+				errorMessage = "Thanh toán nhiều lần, vui lòng kiểm tra lại!";
+				logger.warn("DUPLICATE_PAYMENT");
 			}
-			logger.warn("DUPLICATE_PAYMENT");
-			throw new RestException(WalletCode.DUPLICATE_PAYMENT);
+
+			// notify cho merchant
+			CoreChannel channelOrder = coreChannelFactory.createCoreChannel(order.getChannel());
+			channelOrder.doPushNotify(errorCode.getCode(), errorMessage);
+
+			throw new RestException(errorCode);
 		}
 
 		if (order.getStatus().equals(OrderStatus.APPROVED.name())) {
@@ -152,9 +163,6 @@ public class PaymentFacade {
 			throw new RestException(OrderCode.ORDER_STATUS_APPROVED,
 					"Đơn hàng đã hoàn thành, không được phép thực hiện lại");
 		}
-
-		// tìm user merchant
-		String orderChannel = order.getChannel();
 
 		/**
 		 * kiểm tra amount do emoney truyền về có khớp với tổng tiền thanh toán của user
@@ -168,7 +176,7 @@ public class PaymentFacade {
 			payment = paymentService.save(payment);
 
 			// notify cho merchant
-			CoreChannel channelOrder = coreChannelFactory.createCoreChannel(orderChannel);
+			CoreChannel channelOrder = coreChannelFactory.createCoreChannel(order.getChannel());
 
 			ServiceResponseCode errorCode = PaymentCode.AMOUNT_INVALID;
 			String errorMessage = "Số tiền không khớp, vui lòng kiểm tra lại!";
@@ -266,11 +274,7 @@ public class PaymentFacade {
 			order = orderService.save(order);
 		}
 
-		if (!Utils.isNotEmpty(order.getChannel())) {
-			throw new RestException(MerchantCode.MERCHANT_ERROR, "Channel in order empty");
-		}
-
-		CoreChannel channelOrder = coreChannelFactory.createCoreChannel(orderChannel);
+		CoreChannel channelOrder = coreChannelFactory.createCoreChannel(order.getChannel());
 		channelOrder.setTransaction(parentTransaction);
 		channelOrder.setOrder(order);
 		channelOrder.doApprove();
