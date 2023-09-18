@@ -470,6 +470,7 @@ public class PaymentFacade {
 						TransactionStatus.CREATED, method, TransactionType.FEE.name(), transaction.getId()))
 				: null;
 
+		Date date = new Date();
 		Payment payment = new Payment(transaction);
 		payment.setStatus(PaymentStatus.VA_QRCODE_CREATE_PENDING);
 		String requestId = java.util.UUID.randomUUID().toString();
@@ -479,6 +480,8 @@ public class PaymentFacade {
 		payment.setPayerPhone(request.getPhone());
 		payment.setPayerIdentity(request.getIdNo());
 		payment.setPayerId(order.getPayerId());
+		payment.setCreateDate(date);
+		payment.setUpdateDate(date);
 
 		QRCodeResource qrCodeResource = new QRCodeResource();
 		qrCodeResource.setOrderId(order.getId());
@@ -491,8 +494,8 @@ public class PaymentFacade {
 		qrCodeResource.setFullname("PAYTECH " + order.getChannel().toUpperCase());
 		qrCodeResource.setEmail(request.getEmail());
 		qrCodeResource.setPhoneNumber(request.getPhone());
-		qrCodeResource.setCreatedTime(new Date());
-		qrCodeResource.setUpdatedTime(qrCodeResource.getCreatedTime());
+		qrCodeResource.setCreatedTime(date);
+		qrCodeResource.setUpdatedTime(date);
 
 		// Persist objects
 		try {
@@ -576,7 +579,7 @@ public class PaymentFacade {
 		LocalDateTime currentDateTime = LocalDateTime.now();
 		LocalDateTime newDateTime = currentDateTime
 				.plusMinutes(templateSettingVO.getTemplateMerchantMapping().getOperationExpiryTime());
-		Date date = Date.from(newDateTime.atZone(ZoneId.systemDefault()).toInstant());
+		date = Date.from(newDateTime.atZone(ZoneId.systemDefault()).toInstant());
 		responseEMoney.setOperationExpiryDateTime(date);
 		responseEMoney.setOperationExpiryTime(templateSettingVO.getTemplateMerchantMapping().getOperationExpiryTime());
 		responseEMoney.setTransaction(transaction);
