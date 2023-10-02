@@ -31,6 +31,7 @@ import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.service.PaymentService;
+import vn.paytech.payment.utils.CommonUtils;
 import vn.paytech.payment.utils.CryptoSecurity;
 import vn.paytech.payment.utils.DateUtils;
 import vn.paytech.payment.utils.Utils;
@@ -79,19 +80,60 @@ public class EpointChannel extends CoreChannel {
 	@Override
 	public void pushNotify(String errorCode, String errorMessage) throws JsonProcessingException, NoSuchAlgorithmException {
 		Map<String, Object> params = new HashMap<String, Object>();
-		params.put("error_code", errorCode);
-		params.put("error_message", errorMessage);
+		params.put("pos_access_token", token);
+		params.put("merchant_code", order.getServiceProvider());
+		params.put("provider_name", order.getServiceProvider());
+		params.put("transaction_id", transaction.getId());
+		params.put("order_id", order.getBillId());
+		params.put("amount", transaction.getAmount());
+		params.put("merchant_transaction_id", order.getRefId());
+		params.put("telco", order.getMoreInfo());
+		params.put("transaction_datetime", new SimpleDateFormat("yyyyMMddhhmmss").format(transaction.getUpdateDate()));
+		if(transaction.getStatus().equals(TransactionStatus.APPROVED.name())) {
+			params.put("error_code", "000");
+			params.put("error_message", i18n.msg("000"));
+		}else {
+			params.put("error_code", "001");
+			params.put("error_message", i18n.msg("007"));
+		}
 		
-		CryptoSecurity cryptUtils = new CryptoSecurity();
-		params.put("checksum", cryptUtils.ComputeSha256Hash(Utils.sortByKeyData(params)));
+		if(transaction.getMethod() == Method.CARD.name()) {
+			params.put("payment_method", "ATM");
+		}else {
+			params.put("payment_method", "MBANKING");
+		}
 		
-		String apiEnpoint = String.format(baseUrl, "customerEvnPaymentVitapayPostbackRequest");
+		params.put("utm_source", order.getPayerId());
+		params.put("utm_campaign", order.getCustomerId());
+		params.put("utm_content", "");
+		params.put("utm_medium", "");
 		
-		HttpHeaders headers;
-		headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		
-		String result = request(HttpMethod.POST, headers, HttpEntity.class, params, String.class, apiEnpoint, true);
+		try {
+			if(transaction.getMethod().equalsIgnoreCase(Method.CARD.name()) ) {
+				// get payment
+//				Payment payment = paymentService.findByOrderId(order.getId());
+				Payment payment = paymentService.findById(transaction.getParentId());
+				
+				String bankCode = transaction.getBankCode();
+				if(bankCode.contains("_")) {
+					bankCode = bankCode.split("\\_")[1];
+				}
+				if(Utils.isNotEmpty(payment.getCardNumber())) {
+					params.put("bank_code", bankCode.toUpperCase());
+					params.put("card_number_enc", DigestUtils
+						      .md5Hex(payment.getCardNumber()).toUpperCase());
+				}
+			}
+			
+			params.put("checksum", CommonUtils.sha256(Utils.sortByKeyData(params)));
+			
+			log.info("request: " + mapper.writeValueAsString(params));
+			String apiEnpoint = String.format(baseUrl, "customerEvnPaymentVitapayPostbackRequest");
+			ResponseEntity<Map> resultData = restTemplate.postForEntity(apiEnpoint, params, Map.class);
+			log.info("response: " + mapper.writeValueAsString(resultData.getBody()));
+		} catch (Exception e1) {
+			log.error(e1.getMessage(), e1);
+		}
 		
 	}
 
