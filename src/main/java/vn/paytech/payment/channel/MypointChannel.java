@@ -76,6 +76,8 @@ public class MypointChannel extends CoreChannel {
 		try {
 			// build request
 			MyPointProductPaymentRequest request = new MyPointProductPaymentRequest(order, token, transaction);
+			request.setError_code(errorCode);
+			request.setError_message(errorMessage);
 			try {
 				if (request.getPayment_method().equalsIgnoreCase(JConstants.Method.CARD.name())) {
 					// get payment

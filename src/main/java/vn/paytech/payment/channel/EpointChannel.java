@@ -89,13 +89,9 @@ public class EpointChannel extends CoreChannel {
 		params.put("merchant_transaction_id", order.getRefId());
 		params.put("telco", order.getMoreInfo());
 		params.put("transaction_datetime", new SimpleDateFormat("yyyyMMddhhmmss").format(transaction.getUpdateDate()));
-		if(transaction.getStatus().equals(TransactionStatus.APPROVED.name())) {
-			params.put("error_code", "000");
-			params.put("error_message", i18n.msg("000"));
-		}else {
-			params.put("error_code", "001");
-			params.put("error_message", i18n.msg("007"));
-		}
+		
+		params.put("error_code", errorCode);
+		params.put("error_message", errorMessage);
 		
 		if(transaction.getMethod() == Method.CARD.name()) {
 			params.put("payment_method", "ATM");
