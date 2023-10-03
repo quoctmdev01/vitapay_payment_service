@@ -73,6 +73,23 @@ public class MypointChannel extends CoreChannel {
 	
 	@Override
 	public void pushNotify(String errorCode, String errorMessage) throws JsonProcessingException, NoSuchAlgorithmException {
+		Map<String, Object> params = new HashMap<String, Object>();
+		params.put("error_code", errorCode);
+		params.put("error_message", errorMessage);
+		
+		CryptoSecurity cryptUtils = new CryptoSecurity();
+		params.put("checksum", cryptUtils.ComputeSha256Hash(Utils.sortByKeyData(params)));
+		
+		String apiEnpoint = String.format(baseUrl, "customerPartnerPaymentVitapayPostbackRequest");
+		
+		HttpHeaders headers;
+		headers = new HttpHeaders();
+		headers.setContentType(MediaType.APPLICATION_JSON);
+		
+		String result = request(HttpMethod.POST, headers, HttpEntity.class, params, String.class, apiEnpoint, true);
+	}
+	
+	public void test(String errorCode, String errorMessage) throws JsonProcessingException, NoSuchAlgorithmException {
 		try {
 			// build request
 			MyPointProductPaymentRequest request = new MyPointProductPaymentRequest(order, token, transaction);
@@ -132,58 +149,59 @@ public class MypointChannel extends CoreChannel {
 	}
 
 	private void callbackMypoint() throws JsonProcessingException, NoSuchAlgorithmException {
-		// epoint postback
-		Map<String, Object> params = new HashMap<String, Object>();
-		params.put("pos_access_token", token);
-		params.put("merchant_code", order.getProvider().getName());
-		params.put("provider_name", order.getProvider().getName());
-		params.put("transaction_id", transaction.getId());
-		params.put("order_id", order.getBillId());
-		params.put("amount", transaction.getAmount());
-		params.put("merchant_transaction_id", order.getRefId());
-		params.put("telco", order.getMoreInfo());
-		params.put("transaction_datetime", new SimpleDateFormat("yyyyMMddhhmmss").format(transaction.getUpdateDate()));
-		if (transaction.getStatus().equals(TransactionStatus.APPROVED.name())) {
-			params.put("error_code", "000");
-			params.put("error_message", i18n.msg("000"));
-		} else {
-			params.put("error_code", "001");
-			params.put("error_message", i18n.msg("007"));
-		}
-
-		if (transaction.getMethod() == Method.CARD.name()) {
-			params.put("payment_method", "ATM");
-		} else {
-			params.put("payment_method", "MBANKING");
-		}
-
-		params.put("utm_source", order.getPayerId());
-		params.put("utm_campaign", order.getCustomerId());
-		params.put("utm_content", "");
-		params.put("utm_medium", "");
-
-		if (transaction.getMethod().equalsIgnoreCase(Method.CARD.name())) {
-			// get payment
-			Payment payment = paymentService.findByOrderId(order.getId());
-			String bankCode = transaction.getBankCode();
-			if (bankCode.contains("_")) {
-				bankCode = bankCode.split("\\_")[1];
+		try {
+			// build request
+			MyPointProductPaymentRequest request = new MyPointProductPaymentRequest(order, token, transaction);
+			try {
+				if (request.getPayment_method().equalsIgnoreCase(JConstants.Method.CARD.name())) {
+					// get payment
+					Payment payment = paymentService.findById(transaction.getParentId());
+					
+					if (payment != null) {
+						String bankCode = payment.getBankCode();
+						if (bankCode.contains("_")) {
+							bankCode = bankCode.split("\\_")[1];
+						}
+						if(Utils.isNotEmpty(payment.getCardNumber())) {
+							request.setBank_code(bankCode.toUpperCase());
+							request.setCard_number_encrypted(DigestUtils.md5Hex(payment.getCardNumber()).toUpperCase());
+						}
+					}
+				} else {
+					request.setBank_code("VITAPAY");
+					request.setCard_number_encrypted(DigestUtils.md5Hex(transaction.getFromUserId() + ""));
+				}
+			} catch (Exception e) {
+				log.error(e.getMessage());
 			}
-			if (Utils.isNotEmpty(payment.getCardNumber())) {
-				params.put("bank_code", bankCode.toUpperCase());
-				params.put("card_number_enc", DigestUtils.md5Hex(payment.getCardNumber()).toUpperCase());
-			}
-		}
-		CryptoSecurity cryptUtils = new CryptoSecurity();
-		params.put("checksum", cryptUtils.ComputeSha256Hash(Utils.sortByKeyData(params)));
+			
+			
+			HttpHeaders headers = new HttpHeaders();
+			headers.setContentType(MediaType.APPLICATION_JSON);
+			if(order.getProviderCode().equalsIgnoreCase("evoucher")) {
+				String url = xBaseUrl + "/8854/gup2start/partner/rest/order/api/v1.0/callback";
+				headers.add("X-Api-Key", xApiKey);
+				
+				log.info("Request IPN: {} - Url: {}", "MYPOINT", url);
+				log.info("Request IPN: {} - X-Api-Key: {}", "MYPOINT", mapper.writeValueAsString(headers.get("X-Api-Key")));
+				log.info("Request IPN: {} - Body: {}", "MYPOINT", mapper.writeValueAsString(request));
+				
+				HttpEntity<MyPointProductPaymentRequest> requestEntity = new HttpEntity<MyPointProductPaymentRequest>(request, headers);
 
-//		log.info("request: " + mapper.writeValueAsString(params));
-		String apiEnpoint = String.format(baseUrl, "customerPartnerPaymentVitapayPostbackRequest");
-		
-		HttpHeaders headers;
-		headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		
-		String result = request(HttpMethod.POST, headers, HttpEntity.class, params, String.class, apiEnpoint, true);
+				ResponseEntity<String> responseEntity = restTemplate.exchange(url, HttpMethod.POST, requestEntity, String.class);
+				log.info("Response IPN: {} - Body: {}", "MYPOINT", mapper.writeValueAsString(responseEntity.getBody()));
+			} else {
+				String api = String.format(baseUrl, "customerPartnerPaymentVitapayPostbackRequest");
+				log.info("Request IPN: {} - Url: {}", "MYPOINT", api);
+				log.info("Request IPN: {} - X-Api-Key: {}", "MYPOINT", mapper.writeValueAsString(headers.get("X-Api-Key")));
+				log.info("Request IPN: {} - Body: {}", "MYPOINT", mapper.writeValueAsString(request));
+				
+				HttpEntity<MyPointProductPaymentRequest> requestEntity = new HttpEntity<MyPointProductPaymentRequest>(request, headers);
+				ResponseEntity<String> responseEntity = restTemplate.exchange(api, HttpMethod.POST, requestEntity, String.class);
+				log.info("Response IPN: {} - Body: {}", "MYPOINT", mapper.writeValueAsString(responseEntity.getBody()));
+			}
+		} catch (Exception e) {
+			log.error(e.getMessage(), e);
+		}
 	}
 }
