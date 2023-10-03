@@ -135,7 +135,7 @@ public class PaymentFacade {
 
 		// lôi order lên
 		Order order = orderService.findById(payment.getOrderId());
-		
+
 		// notify cho merchant
 		CoreChannel channelOrder = coreChannelFactory.createCoreChannel(order.getChannel());
 		channelOrder.setOrder(order);
@@ -157,7 +157,8 @@ public class PaymentFacade {
 				logger.warn("DUPLICATE_PAYMENT");
 			}
 
-			channelOrder.doPushNotify(errorCode.getCode(), errorMessage);
+			// NOTE : Tạm bỏ noti
+//			channelOrder.doPushNotify(errorCode.getCode(), errorMessage);
 			throw new RestException(errorCode);
 		}
 
@@ -182,8 +183,8 @@ public class PaymentFacade {
 			ServiceResponseCode errorCode = PaymentCode.AMOUNT_INVALID;
 			String errorMessage = "Số tiền không khớp, vui lòng kiểm tra lại!";
 
-			channelOrder.doPushNotify(errorCode.getCode(), errorMessage);
-
+			// NOTE : Tạm bỏ noti
+//			channelOrder.doPushNotify(errorCode.getCode(), errorMessage);
 			throw new RestException(errorCode, errorMessage);
 		}
 
