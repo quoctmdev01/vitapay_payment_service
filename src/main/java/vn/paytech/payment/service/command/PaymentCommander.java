@@ -59,6 +59,7 @@ public class PaymentCommander {
 	/**
 	 * Refund transaction
 	 */
+	@Deprecated
 	public NamedCommand doRefundTransaction(Transaction transaction) throws Exception {
 		return new NamedCommand("Process Refund Transaction[" + transaction.getId() + "]", () -> {
 			AssertUtil.isTrue(

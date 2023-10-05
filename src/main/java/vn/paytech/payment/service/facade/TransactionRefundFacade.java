@@ -244,8 +244,8 @@ public class TransactionRefundFacade {
 				// @formatter:off
 				transactionalExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
-						refundRequest.getType() == TransactionRefundType.REVERT ? paymentCommander.doRefundTransaction(childTransaction) : Command.skip("Refund child transaction"),
-						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(childTransaction) : Command.skip("Cancel with provider")
+						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(childTransaction) : Command.skip("Cancel with provider"),
+						refundRequest.getType() == TransactionRefundType.REVERT ? paymentCommander.doUpdateTransactionStatus(childTransaction, TransactionStatus.REFUNDED) : Command.skip("Update child transaction status -> REFUNDED")
 				);
 				// @formatter:on
 			} catch (FailedResultRestException e) {
