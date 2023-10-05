@@ -47,6 +47,10 @@ public class TransactionService {
 				() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy giao dịch"));
 	}
 
+	public int countTransactions(String parentId, TransactionType type, TransactionStatus status) {
+		return transactionRepository.countTransactions(parentId, type.name(), status.name());
+	}
+
 	public List<Transaction> findByParentId(String parentId) {
 		List<Transaction> transactions = transactionRepository.findByParentId(parentId);
 		return transactions;
@@ -57,8 +61,14 @@ public class TransactionService {
 	}
 
 	@Transactional
-	public int updateTransactionStatus(String id, TransactionStatus status) {
-		return transactionRepository.updateTransactionStatus(id, status.name(), new Date());
+	public int updateTransactionStatus(String id, TransactionStatus status, Date updateDate) {
+		return transactionRepository.updateTransactionStatus(id, status.name(), updateDate);
+	}
+
+	@Transactional
+	public int updateTransactionStatus(String id, TransactionStatus status, TransactionStatus currentStatus,
+			Date updateDate) {
+		return transactionRepository.updateTransactionStatus(id, status.name(), currentStatus.name(), updateDate);
 	}
 
 	public void deleteTransactions(List<Transaction> transactions) {

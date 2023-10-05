@@ -476,7 +476,8 @@ public class PaymentController extends BaseController {
 			throw new RestException(CommonCode.SYSTEM_ERROR, "Đơn hàng đã được thanh toán, không thể tạo mã nộp tiền.");
 		}
 
-		User channelUser = userService.findByUserName(order.getChannel().toUpperCase());
+		User channelUser = userService.findByUserName(order.getChannel().toUpperCase())
+				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
 		if (channelUser == null) {
 			throw new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy thông tin merchant");
 		}

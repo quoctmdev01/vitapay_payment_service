@@ -44,6 +44,13 @@ public class TransactionRefundRequestService {
 	}
 
 	@Transactional
+	public int updateTransactionRefundRequestStatus(String id, TransactionRefundStatus status,
+			TransactionRefundStatus currentStatus, String message, String reason, int reload, Date updateDate) {
+		return transactionRefundRequestRepository.updateTransactionRefundRequestStatus(id, status, currentStatus,
+				message, reason, reload, updateDate);
+	}
+
+	@Transactional
 	public int updateTransactionRefundRequestStatus(String id, String message, String reason, Date updateDate) {
 		return transactionRefundRequestRepository.updateTransactionRefundRequestStatus(id, message, reason, updateDate);
 	}

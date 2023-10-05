@@ -1,6 +1,9 @@
 package vn.paytech.payment.service;
 
+import java.util.Date;
 import java.util.Optional;
+
+import javax.transaction.Transactional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
@@ -20,19 +23,19 @@ import vn.paytech.payment.utils.Utils;
 public class PaymentService {
 	@Autowired
 	private PaymentRepository paymentRepository;
-	
+
 	public Payment save(Payment payment) {
 		try {
 			Payment result = paymentRepository.save(payment);
 			return result;
 		} catch (DataAccessException e) {
 			log.error("Lỗi khi lưu dữ liệu payment: " + e.getMessage(), e);
-	        throw new SaveDataException("Lỗi cập nhật trạng thái thanh toán! Vui lòng thử lại!");
+			throw new SaveDataException("Lỗi cập nhật trạng thái thanh toán! Vui lòng thử lại!");
 		}
 	}
-	
+
 	public Payment updateStatus(Payment currentPayment, PaymentStatus newStatus) {
-		if(Utils.isNotEmpty(currentPayment.getId())) {
+		if (Utils.isNotEmpty(currentPayment.getId())) {
 			currentPayment.setContent(currentPayment.getStatus() + " => " + newStatus.name());
 		}
 		Payment payment = save(currentPayment);
@@ -41,11 +44,28 @@ public class PaymentService {
 
 	public Payment findById(String id) {
 		Optional<Payment> optionalPayment = paymentRepository.findById(id);
-		return optionalPayment.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND, "Không tìm thấy giao dịch thanh toán"));
+		return optionalPayment.orElseThrow(
+				() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND, "Không tìm thấy giao dịch thanh toán"));
 	}
 
 	public Payment findByOrderId(String id) {
 		Optional<Payment> optionalPayment = paymentRepository.findByOrderId(id);
-		return optionalPayment.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND, "Không tìm thấy giao dịch thanh toán"));
+		return optionalPayment.orElseThrow(
+				() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND, "Không tìm thấy giao dịch thanh toán"));
 	}
+
+	@Transactional
+	public int updatePaymentStatus(String id, PaymentStatus status, Date updateDate) {
+		return paymentRepository.updatePaymentStatus(id, status.name(), updateDate);
+	}
+
+	@Transactional
+	public int updatePaymentStatus(String id, PaymentStatus status, PaymentStatus currentStatus, Date updateDate) {
+		return paymentRepository.updatePaymentStatus(id, status.name(), currentStatus.name(), updateDate);
+	}
+	
+	public int countPaymentByRefIdAndOrderId(String refId, String orderId, PaymentStatus status) {
+		return paymentRepository.countPaymentByRefIdAndOrderId(refId, orderId, status != null ? status.name() : null);
+	}
+
 }

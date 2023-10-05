@@ -21,8 +21,11 @@ public interface TransactionRefundRequestRepository extends JpaRepository<Transa
 
 	@Modifying
 	@Query(value = "UPDATE TransactionRefundRequest t SET t.status = :status, t.message = :message, t.reason = :reason, t.reload = :reload, t.updatedTime = :date WHERE t.id = :id AND t.status != :status")
-	int updateTransactionRefundRequestStatus(String id, TransactionRefundStatus status, String message, String reason,
-			int reload, Date date);
+	int updateTransactionRefundRequestStatus(String id, TransactionRefundStatus status, String message, String reason, int reload, Date date);
+	
+	@Modifying
+	@Query(value = "UPDATE TransactionRefundRequest t SET t.status = :status, t.message = :message, t.reason = :reason, t.reload = :reload, t.updatedTime = :date WHERE t.id = :id AND t.status = :currenStatus")
+	int updateTransactionRefundRequestStatus(String id, TransactionRefundStatus status, TransactionRefundStatus currenStatus, String message, String reason, int reload, Date date);
 	
 	@Modifying
 	@Query(value = "UPDATE TransactionRefundRequest t SET t.message = :message, t.reason = :reason, t.updatedTime = :date WHERE t.id = :id")

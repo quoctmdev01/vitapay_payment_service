@@ -418,15 +418,10 @@ public class EMoneyServiceClient extends BaseServiceClient {
 
 	public void verifyChecksumIPN(QRCodeVAIPNRequest request, QRCodeResource qrCodeResource) throws Exception {
 		try {
-			System.out.println("checksum");
-			System.out.println(emoneyPartnerId + emoneyAccountId + request.getRequestId()
-					+ EMoneyConst.FUNCTION_IPN.value + request.getTransactionId() + qrCodeResource.getResourceId()
-					+ request.getAccountNumber() + qrCodeResource.getAmount() + request.getStatus()
-					+ request.getReceiveTime() + emoneySecretKey);
 			if (request.getChecksum()
 					.equals(hash(emoneyPartnerId + emoneyAccountId + request.getRequestId()
 							+ EMoneyConst.FUNCTION_IPN.value + request.getTransactionId()
-							+ qrCodeResource.getResourceId() + request.getAccountNumber() + qrCodeResource.getAmount()
+							+ qrCodeResource.getResourceId() + request.getAccountNumber() + request.getAmount()
 							+ request.getStatus() + request.getReceiveTime() + emoneySecretKey))) {
 				return;
 			}

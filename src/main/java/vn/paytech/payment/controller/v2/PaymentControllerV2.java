@@ -28,7 +28,7 @@ import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
 import vn.paytech.payment.io.vitapay.ConfirmRefundTransactionRequest;
 import vn.paytech.payment.io.vitapay.CreateRefundTransactionRequest;
 import vn.paytech.payment.io.vitapay.ExecuteRefundTransactionRequest;
-import vn.paytech.payment.service.facade.PaymentFacade;
+import vn.paytech.payment.service.facade.QrCodePaymentFacade;
 import vn.paytech.payment.service.facade.TransactionRefundFacade;
 
 @RestController
@@ -37,7 +37,7 @@ import vn.paytech.payment.service.facade.TransactionRefundFacade;
 public class PaymentControllerV2 extends BaseController {
 
 	@Autowired
-	private PaymentFacade paymentFacade;
+	private QrCodePaymentFacade qrCodePaymentFacade;
 
 	@Autowired
 	private TransactionRefundFacade transactionRefundFacade;
@@ -48,7 +48,8 @@ public class PaymentControllerV2 extends BaseController {
 	@CrossOrigin(origins = "*")
 	@PostMapping(value = "/qrcode-va-ipn", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
 	@ResponseBody
-	public ResponseEntity<?> qrCodeVaIPN(@RequestHeader(name = "channel", required = true) String channel,
+	public ResponseEntity<?> qrCodeVaIPN(
+			@RequestHeader(name = "channel", required = true) String channel,
 			@RequestHeader(value = "requestId", required = true) String requestId,
 			@RequestHeader(value = "accountId", required = true) String accountId,
 			@RequestHeader(value = "partnerId", required = true) String partnerId,
@@ -74,7 +75,7 @@ public class PaymentControllerV2 extends BaseController {
 		log.info("request ipn: " + mapper.writeValueAsString(request));
 		requestBody = mapper.writeValueAsString(request);
 		try {
-			Order order = paymentFacade.qrCodeVaIPN(request);
+			Order order = qrCodePaymentFacade.qrCodeVaIPN(request);
 		} catch (RestException e) {
 			log.error(e.getMessage(), e);
 			return ResponseEntity.ok(emoneyServiceClient.responseEmoney(e.getStatus(), e.getMessage()));
@@ -94,7 +95,7 @@ public class PaymentControllerV2 extends BaseController {
 			@RequestHeader(name = "channel", required = true) String channel,
 			@Valid @RequestBody QRCodeRequest request) throws RestException, Exception {
 		requestBody = mapper.writeValueAsString(request);
-		return response(paymentFacade.qrCodeRequest(channel, request));
+		return response(qrCodePaymentFacade.qrCodeRequest(channel, request));
 	}
 	// @formatter:on
 

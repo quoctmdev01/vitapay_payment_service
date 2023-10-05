@@ -1,5 +1,6 @@
 package vn.paytech.payment.service;
 
+import java.util.Date;
 import java.util.Optional;
 
 import javax.transaction.Transactional;
@@ -33,10 +34,15 @@ public class InvoiceService {
 	public Optional<Invoice> findInvoice(String billId, String orderId, String status) {
 		return invoiceRepository.findInvoice(billId, orderId, status);
 	}
+	
+	@Transactional
+	public int updateInvoiceStatus(String id, InvoiceStatus status, Date updateDate) {
+		return invoiceRepository.updateInvoiceStatus(id, status.name(), updateDate);
+	}
 
 	@Transactional
-	public int updateInvoiceStatus(String id, InvoiceStatus status) {
-		return invoiceRepository.updateInvoiceStatus(id, status.name());
+	public int updateInvoiceStatus(String id, InvoiceStatus status, InvoiceStatus currentStatus, Date updateDate) {
+		return invoiceRepository.updateInvoiceStatus(id, status.name(), currentStatus.name(), updateDate);
 	}
 
 }

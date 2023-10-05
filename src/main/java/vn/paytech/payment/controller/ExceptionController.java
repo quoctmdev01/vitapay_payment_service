@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.handler.annotation.support.MethodArgumentNotValidException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -103,6 +104,12 @@ public class ExceptionController extends BaseController {
 			Rest<?> rest = new Rest<>(CommonCode.REQUEST_INVALID.getCode(), Arrays.asList(ex.getMessage()).get(0));
 			return response(rest, HttpStatus.OK);
 		}
+	}
+
+	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+	public final ResponseEntity<Rest<?>> handleHttpRequestMethodNotSupportedExceptions(
+			HttpRequestMethodNotSupportedException ex) throws JsonProcessingException {
+		return response(new Rest<>(CommonCode.REQUEST_INVALID.getCode(), ex.getMessage()), HttpStatus.OK);
 	}
 
 //	@ResponseStatus(HttpStatus.BAD_REQUEST)

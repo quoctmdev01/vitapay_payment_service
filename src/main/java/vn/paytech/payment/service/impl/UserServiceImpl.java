@@ -1,5 +1,7 @@
 package vn.paytech.payment.service.impl;
 
+import java.util.Optional;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -18,7 +20,7 @@ public class UserServiceImpl implements UserService {
 	}
 
 	@Override
-	public User findByUserName(String userName) {
+	public Optional<User> findByUserName(String userName) {
 		return userRepository.findByUserName(userName);
 	}
 

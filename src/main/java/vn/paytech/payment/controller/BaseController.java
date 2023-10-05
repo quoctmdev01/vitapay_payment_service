@@ -28,6 +28,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.ServiceResponseCode;
 import vn.paytech.payment.entity.Trace;
+import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.filter.RequestContextHolder;
 import vn.paytech.payment.io.Rest;
 import vn.paytech.payment.service.InvoiceService;
@@ -96,7 +97,7 @@ public class BaseController {
 	}
 
 	protected ResponseEntity<?> response(ServiceResponseCode responseCode) throws JsonProcessingException {
-		return response(responseCode.getCode(), msg(responseCode.getCode()));
+		return response(responseCode.getCode(), msg(responseCode.getCode()), null);
 	}
 
 	protected ResponseEntity<?> response(Object data) throws JsonProcessingException {
@@ -106,7 +107,7 @@ public class BaseController {
 	public String msg(String code) {
 		return msg.getMessage(code, null, new Locale("vi"));
 	}
-	
+
 	protected ResponseEntity<?> response(ServiceResponseCode responseCode, Object data) throws JsonProcessingException {
 		return response(responseCode.getCode(), data);
 	}
@@ -160,12 +161,8 @@ public class BaseController {
 		Set<ConstraintViolation<T>> constraintViolations = validator.validate(t);
 		if (constraintViolations.size() > 0) {
 			// Validation failed, build error set and throw invalid input error
-			Set<String> errors = constraintViolations.stream().map(c -> c.getMessage()).collect(Collectors.toSet());
-			String error = "";
-			for (String e : errors) {
-				error = error + msg(e) + ".";
-			}
-			throw new IllegalArgumentException(error);
+			throw new RestException(CommonCode.REQUEST_INVALID,
+					constraintViolations.stream().map(c -> c.getMessage()).collect(Collectors.joining(", ")));
 		}
 	}
 

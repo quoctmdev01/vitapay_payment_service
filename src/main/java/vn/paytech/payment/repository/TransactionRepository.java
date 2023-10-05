@@ -22,7 +22,14 @@ public interface TransactionRepository extends JpaRepository<Transaction, String
 	@Query(value = "UPDATE Transaction t SET t.status = :status, t.updateDate = :updateDate WHERE t.id = :id AND t.status != :status")
 	int updateTransactionStatus(String id, String status, Date updateDate);
 	
+	@Modifying
+	@Query(value = "UPDATE Transaction t SET t.status = :status, t.updateDate = :updateDate WHERE t.id = :id AND t.status = :currentStatus")
+	int updateTransactionStatus(String id, String status, String currentStatus, Date updateDate);
+	
 	@Query(value = "SELECT t FROM Transaction t WHERE (:parentId IS NULL OR t.parentId = :parentId) AND (:type IS NULL OR t.type = :type) AND (:status IS NULL OR t.status = :status)")
 	Optional<Transaction> findTransaction(String parentId, String type, String status);
+	
+	@Query(value = "SELECT COUNT(t.id) FROM Transaction t WHERE (:parentId IS NULL OR t.parentId = :parentId) AND (:type IS NULL OR t.type = :type) AND (:status IS NULL OR t.status = :status)")
+	int countTransactions(String parentId, String type, String status);
 	
 }
