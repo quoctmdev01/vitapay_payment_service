@@ -246,12 +246,65 @@ public class QrCodePaymentFacade {
 		}
 
 		// @formatter:off
-		AssertUtil.isTrue(
-				request.getAccountNumber().equals(qrCodeResource.getAccountNumber()),
-				MerchantCode.MERCHANT_CODE_INVALID, 
-				"Số tài khoản không hợp lệ."
-		);
+//		AssertUtil.isTrue(
+//				request.getAccountNumber().equals(qrCodeResource.getAccountNumber()),
+//				MerchantCode.MERCHANT_CODE_INVALID, 
+//				"Số tài khoản không hợp lệ."
+//		);
 		// @formatter:on
+		
+		// check số tài khoản không khớp
+		if(!request.getAccountNumber().equals(qrCodeResource.getAccountNumber())) {
+			logger.warn("Request QR IPN AccountNumber ({}) != QRCodeResource AccountNumber ({}). Payment -> IPN_ACCOUNT_NUMBER_INVALID",
+					request.getAccountNumber(), qrCodeResource.getAccountNumber());
+			ServiceResponseCode errorCode = PaymentCode.IPN_ACCOUNT_NUMBER_INVALID;
+			String errorMessage = "Số tài khoản không khớp, vui lòng kiểm tra lại!";
+
+			try {
+				Payment invalidPayment = new Payment();
+				Transaction invalidTransaction = new Transaction();
+
+				BeanUtils.copyProperties(payment, invalidPayment, "id", "amount", "authorizationId", "createDate",
+						"updateDate");
+				BeanUtils.copyProperties(parentTransaction, invalidTransaction, "id", "amount", "fee", "createDate",
+						"updateDate");
+
+				Date date = new Date();
+				invalidPayment.setRefId(request.getTransactionId());
+				invalidPayment.setAmount(request.getAmount());
+				invalidPayment.setStatus(PaymentStatus.IPN_ACCOUNT_NUMBER_INVALID);
+				invalidPayment.setCreateDate(date);
+				invalidPayment.setUpdateDate(date);
+
+				invalidTransaction.setAmount(request.getAmount());
+				invalidTransaction.setFee(0l);
+				invalidTransaction.setStatus(TransactionStatus.PENDING);
+				invalidTransaction.setNote("Giao dịch sai số tài khoản.");
+				invalidTransaction.setCreateDate(date);
+				invalidTransaction.setUpdateDate(date);
+
+				logger.warn("Đang process invalid account number.");
+				// @formatter:off
+				transactionalExecutorService.transactionalExecute(
+						paymentCommander.doPersistTransaction(invalidTransaction),
+						new NamedCommand("Set invalid payment id với transaction id.", () -> {
+							invalidPayment.setId(invalidTransaction.getId());
+						}),
+						paymentCommander.doPersistPayment(invalidPayment),
+						invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), invalidTransaction, order),
+						paymentCommander.doProcessMoney(invalidTransaction),
+						doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
+				);
+				// @formatter:on
+			} catch (FailedResultRestException e) {
+				errorCode = WalletCode.DUPLICATE_REQUEST;
+				errorMessage = "Trùng mã giao dịch, vui lòng kiểm tra lại!";
+			}
+			// NOTE : tạm bỏ notify cho merchant
+//			channelOrder.doPushNotify(errorCode.getCode(), errorMessage);
+			throw new RestException(errorCode, errorMessage);
+		}
+		
 
 		List<Invoice> invoices = new ArrayList<Invoice>();
 		// lôi giao dịch con lên nếu có để xử lý
