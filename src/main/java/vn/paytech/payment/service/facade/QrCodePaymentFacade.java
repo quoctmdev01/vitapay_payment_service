@@ -17,7 +17,6 @@ import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.client.EMoneyServiceClient;
 import vn.paytech.payment.client.PaymentServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
-import vn.paytech.payment.common.JCode.MerchantCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
