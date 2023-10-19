@@ -9,10 +9,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import vn.paytech.payment.client.InvoiceServiceClient;
 import vn.paytech.payment.client.VitapayWalletApiServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
+import vn.paytech.payment.common.JCode.TransactionCode;
+import vn.paytech.payment.common.JCode.WalletCode;
 import vn.paytech.payment.common.JConstants.FeeType;
 import vn.paytech.payment.common.JConstants.FormatType;
 import vn.paytech.payment.common.JConstants.InvoiceStatus;
@@ -23,11 +26,15 @@ import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.exception.result.FailedResultRestException;
+import vn.paytech.payment.exception.result.PendingResultRestException;
+import vn.paytech.payment.io.Rest;
 import vn.paytech.payment.io.TransactionCreateRequest;
 import vn.paytech.payment.io.vitapay.ApprovePaymentResponse;
 import vn.paytech.payment.service.InvoiceService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.TransactionService;
+import vn.paytech.payment.service.CommandExecutorService;
 
 @Service
 public class InvoiceCommander {
@@ -45,6 +52,15 @@ public class InvoiceCommander {
 
 	@Autowired
 	private VitapayWalletApiServiceClient vitapayServiceClient;
+
+	@Autowired
+	private InvoiceServiceClient invoiceServiceClient;
+
+	@Autowired
+	private CommandExecutorService transactionalExecutorService;
+
+	@Autowired
+	private PaymentCommander paymentCommander;
 
 	/**
 	 * Khởi tạo, Persist Invoice & Transaction với nhà cung cấp
@@ -125,4 +141,71 @@ public class InvoiceCommander {
 		});
 	}
 
+	public NamedCommand doCancelInvoice(String invoiceId) throws Exception {
+		return new NamedCommand("Hủy sang nhà cung cấp Invoice[" + invoiceId + "]", () -> {
+			Rest<?> response = invoiceServiceClient.revertInvoice(invoiceId);
+
+			if (response == null) {
+				throw new PendingResultRestException(WalletCode.INVOICE_SERVICE_CONNECTION_TIMEOUT,
+						"Mất kết nối với hệ thống hủy hóa đơn, vui lòng thử lại sau.");
+			}
+
+			switch (response.getStatus()) {
+			case "000":
+			case "804": // INVOICE_REFUNDED
+				break;
+			case "003": // NOT_FOUND
+			case "009": // FEATURE_NOT_AVAILABLE
+			case "802": // INVOICE_NOT_FOUND
+			case "803": // INVOICE_STATUS_INVALID
+				throw new FailedResultRestException(WalletCode.INVOICE_SERVICE_FAILED_RESULT,
+						"Hệ thống trả về mã lỗi thất bại (" + response.getStatus() + ") khi hủy hóa đơn.");
+			case "414": // MERCHANT_CUSTOMER_NOT_FOUND
+			case "603": // PROVIDER_FAILED_RESULT
+			case "604": // PROVIDER_INVOICE_NOT_FOUND
+			case "701": // CANCEL_FAILED_BY_TIME_INVALID
+				throw new PendingResultRestException(WalletCode.INVOICE_SERVICE_FAILED_RESULT,
+						"Nhà cung cấp trả về kết quả thất bại (" + response.getStatus() + ") khi hủy hóa đơn.");
+			case "602": // PROVIDER_RESPONSE_ERROR
+			case "606": // PROVIDER_PENDING_RESULT
+				throw new PendingResultRestException(WalletCode.INVOICE_SERVICE_PENDING_RESULT,
+						"Nhà cung cấp trả về kết quả pending (" + response.getStatus()
+								+ ") khi hủy hóa đơn, hãy thử lại sau.");
+			default:
+				throw new PendingResultRestException(WalletCode.INVOICE_SERVICE_UNDEFINED_RESULT,
+						"Hệ thống trả về mã lỗi chưa xác định (" + response.getStatus() + ") khi hủy hóa đơn.");
+			}
+		});
+	}
+
+	/**
+	 * Gạch hóa đơn sang nhà cung cấp. Nên execute thủ công KHÔNG sử dụng executor
+	 */
+	// @formatter:off
+	public NamedCommand doApproveInvoices(List<Invoice> invoices, Payment payment) throws Exception {
+		return new NamedCommand("Approve " + invoices.size() +" Invoices, with Payment[" + payment.getId() + "], Order[" + payment.getOrderId() + "]", () -> {
+			Transaction transaction = null;
+			for (Invoice invoice : invoices) {
+				transaction = transactionService.findById(invoice.getId());
+				switch (TransactionStatus.valueOf(transaction.getStatus())) {
+				case APPROVED:
+					continue;
+				case PROCESSING:
+					transactionalExecutorService.transactionalExecute(
+							paymentCommander.doUpdateTransactionStatus(transaction, TransactionStatus.PENDING),
+							doUpdateInvoiceStatus(invoice, InvoiceStatus.PENDING)
+					);
+				case PENDING:
+					transactionalExecutorService.transactionalExecute(
+							doApproveInvoice(invoice, payment)
+					);
+					break;
+				default:
+					throw new RestException(TransactionCode.TRANSACTION_STATUS_INVALID);
+				}
+			}
+		});
+	}
+	// @formatter:on
+	
 }

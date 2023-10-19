@@ -36,6 +36,15 @@ public class TransactionRefundRequest {
 	@Column(name = "transaction_id")
 	private String transactionId;
 	
+	@Column(name = "method")
+	private String method;
+	
+	@Column(name = "channel")
+	private String channel;
+	
+	@Column(name = "order_id")
+	private String orderId;
+	
 	@Column(name = "amount")
 	private Long amount;
 	

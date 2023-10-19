@@ -3,11 +3,6 @@ package vn.paytech.payment.service.facade;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import javax.validation.ConstraintViolation;
-import javax.validation.Validator;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +20,7 @@ import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
 import vn.paytech.payment.common.JCode.WalletCode;
 import vn.paytech.payment.common.JConstants.FeeType;
+import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.TransactionRefundStatus;
 import vn.paytech.payment.common.JConstants.TransactionRefundType;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
@@ -48,7 +44,7 @@ import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.PaymentService;
 import vn.paytech.payment.service.TransactionRefundRequestService;
 import vn.paytech.payment.service.TransactionService;
-import vn.paytech.payment.service.TransactionalExecutorService;
+import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.command.PaymentCommander;
@@ -59,9 +55,9 @@ import vn.paytech.payment.utils.CommonUtils;
  * Facade phuc vu transaction
  */
 @Service
-public class TransactionRefundFacade {
+public class QrCodeRefundFacade {
 
-	private static final Logger logger = LoggerFactory.getLogger(TransactionRefundFacade.class);
+	private static final Logger logger = LoggerFactory.getLogger(QrCodeRefundFacade.class);
 
 	@Autowired
 	private TransactionService transactionService;
@@ -76,7 +72,7 @@ public class TransactionRefundFacade {
 	private PaymentService paymentService;
 
 	@Autowired
-	private TransactionalExecutorService transactionalExecutorService;
+	private CommandExecutorService commandExecutorService;
 
 	@Autowired
 	private PaymentServiceClient paymentServiceClient;
@@ -88,9 +84,6 @@ public class TransactionRefundFacade {
 	private EMoneyServiceClient emoneyServiceClient;
 
 	@Autowired
-	private Validator validator;
-
-	@Autowired
 	private PaymentCommander paymentCommander;
 
 	// --------------------------------------------------
@@ -99,16 +92,6 @@ public class TransactionRefundFacade {
 	 */
 	public TransactionRefundRequest requestRefundTransaction(CreateRefundTransactionRequest createRequest)
 			throws Exception {
-		// Validate
-		Set<ConstraintViolation<CreateRefundTransactionRequest>> violations = validator.validate(createRequest);
-		if (!violations.isEmpty()) {
-			String errorsMsg = violations.stream().map(ConstraintViolation<CreateRefundTransactionRequest>::getMessage)
-					.collect(Collectors.joining(", "));
-			logger.error("Lỗi khi validate redownload DownloadSoftpinResponse : " + errorsMsg);
-			throw new RestException(CommonCode.REQUEST_INVALID, errorsMsg);
-		}
-
-		logger.info("Checking transaction.");
 		Transaction parentTransaction = transactionService.findById(createRequest.getTransactionId());
 
 		// @formatter:off
@@ -122,6 +105,12 @@ public class TransactionRefundFacade {
 				!StringUtils.hasText(parentTransaction.getParentId()), 
 				CommonCode.REQUEST_INVALID,
 				"Giao dịch không phải là giao dịch cha."
+		);
+		
+		AssertUtil.isTrue(
+				parentTransaction.getMethod().equals(Method.QRCODE_VA.name()), 
+				CommonCode.REQUEST_INVALID,
+				"Giao dịch không phải là QRCODE_VA."
 		);
 		// @formatter:on
 
@@ -158,8 +147,9 @@ public class TransactionRefundFacade {
 
 		refundRequest.setId(CommonUtils.getNumericUUID());
 		refundRequest.setTransactionId(createRequest.getTransactionId());
-//		refundRequest.setRefId(emoneyPrefixQrcode + CommonUtils.getNumericUUID());
 		refundRequest.setStatus(TransactionRefundStatus.CREATED);
+		refundRequest.setOrderId(parentTransaction.getRefId());
+		refundRequest.setMethod(parentTransaction.getMethod());
 		refundRequest.setAmount(amount);
 		refundRequest.setType(createRequest.getTransactionRefundType());
 		refundRequest.setRefundType(createRequest.getRefundType());
@@ -186,7 +176,7 @@ public class TransactionRefundFacade {
 
 		logger.info("Đang tiến hành khởi tạo.");
 		// @formatter:off
-		transactionalExecutorService.transactionalExecute(
+		commandExecutorService.transactionalExecute(
 				// Check không có yêu cầu nào active
 				doCheckActiveRefundRequest(refundRequest.getTransactionId()),
 				// Check số tiền đã hoàn không vượt quá tổng tiền
@@ -207,6 +197,13 @@ public class TransactionRefundFacade {
 			throws Exception {
 		TransactionRefundRequest refundRequest = transactionRefundRequestService.findById(confirmRequest.getRequestId())
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
+		// @formatter:off
+		AssertUtil.isTrue(
+				refundRequest.getMethod().equals(Method.QRCODE_VA.name()), 
+				CommonCode.REQUEST_INVALID,
+				"Refund Request không phải là QRCODE_VA."
+		);
+		// @formatter:on
 		try {
 			return confirmRefundTransaction(refundRequest);
 		} catch (RestException e) {
@@ -242,7 +239,7 @@ public class TransactionRefundFacade {
 			}
 			try {
 				// @formatter:off
-				transactionalExecutorService.transactionalExecute(
+				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
 						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(childTransaction) : Command.skip("Cancel with provider"),
 						refundRequest.getType() == TransactionRefundType.REVERT ? paymentCommander.doUpdateTransactionStatus(childTransaction, TransactionStatus.REFUNDED) : Command.skip("Update child transaction status -> REFUNDED")
@@ -250,7 +247,7 @@ public class TransactionRefundFacade {
 				// @formatter:on
 			} catch (FailedResultRestException e) {
 				// @formatter:off
-				transactionalExecutorService.transactionalExecute(
+				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.FAILED)
 				);
 				// @formatter:on
@@ -260,13 +257,13 @@ public class TransactionRefundFacade {
 			Payment payment = paymentService.findById(refundRequest.getTransactionId());
 			// @formatter:off
 			try {
-				transactionalExecutorService.transactionalExecute(
+				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.WAITING_APPROVE),
 						doRequestEmoney(refundRequest, payment)
 				);
 			} catch (FailedResultRestException e) {
 				// @formatter:off
-				transactionalExecutorService.transactionalExecute(
+				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.REJECTING)
 				);
 				// @formatter:on
@@ -286,6 +283,14 @@ public class TransactionRefundFacade {
 		TransactionRefundRequest refundRequest = transactionRefundRequestService.findById(executeRequest.getRequestId())
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
 
+		// @formatter:off
+		AssertUtil.isTrue(
+				refundRequest.getMethod().equals(Method.QRCODE_VA.name()), 
+				CommonCode.REQUEST_INVALID,
+				"Refund Request không phải là QRCODE_VA."
+		);
+		// @formatter:on
+		
 		try {
 			return executeRefundTransaction(refundRequest, executeRequest);
 		} catch (RestException e) {
@@ -319,7 +324,7 @@ public class TransactionRefundFacade {
 					+ executeRequest.getReason());
 
 			// @formatter:off
-			transactionalExecutorService.transactionalExecute(
+			commandExecutorService.transactionalExecute(
 					doRefuseRefundTransaction(refundRequest)
 			);
 			// @formatter:on
@@ -345,7 +350,7 @@ public class TransactionRefundFacade {
 					"Không thể lấy giao dịch thu và hoàn phí."
 			);
 			
-			transactionalExecutorService.transactionalExecute(
+			commandExecutorService.transactionalExecute(
 					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.APPROVED),
 					paymentCommander.doProcessMoney(refundFeeTransactions)
 			);
@@ -363,6 +368,13 @@ public class TransactionRefundFacade {
 			throws Exception {
 		TransactionRefundRequest refundRequest = transactionRefundRequestService.findById(executeRequest.getRequestId())
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
+		// @formatter:off
+		AssertUtil.isTrue(
+				refundRequest.getMethod().equals(Method.QRCODE_VA.name()), 
+				CommonCode.REQUEST_INVALID,
+				"Refund Request không phải là QRCODE_VA."
+		);
+		// @formatter:on
 		return rejectRefundTransaction(refundRequest);
 	}
 
@@ -370,7 +382,7 @@ public class TransactionRefundFacade {
 		switch (refundRequest.getStatus()) {
 		case CREATED:
 		case REJECTING:
-			transactionalExecutorService.transactionalExecute(doRejectRefundTransaction(refundRequest));
+			commandExecutorService.transactionalExecute(doRejectRefundTransaction(refundRequest));
 			return refundRequest;
 		default:
 			throw new RestException(CommonCode.REQUEST_INVALID,

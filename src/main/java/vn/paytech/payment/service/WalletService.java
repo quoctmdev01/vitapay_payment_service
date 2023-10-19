@@ -39,6 +39,7 @@ public class WalletService {
 		}
 	}
 	
+	@Deprecated
 	@Transactional
 	public void processRefundMoney(Transaction transaction) {
 		int affectedRow = this.updateBalanceProc(- transaction.getAmount() - transaction.getFee(), transaction.getToUserId(), transaction.getId());

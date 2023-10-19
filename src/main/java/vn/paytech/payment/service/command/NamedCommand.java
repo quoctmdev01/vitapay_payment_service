@@ -15,7 +15,7 @@ public class NamedCommand implements Command {
 	}
 
 	@Override
-	public void execute() {
+	public void execute() throws Exception {
 		command.execute();
 	}
 

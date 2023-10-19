@@ -1,24 +1,5 @@
 package vn.paytech.payment;
 
-import java.io.File;
-import java.nio.file.Files;
-import java.util.HashMap;
-import java.util.List;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import vn.paytech.payment.config.ObjectToUrlEncodedConverter;
-
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
-
-
-import org.json.JSONObject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -29,20 +10,16 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.web.client.RestTemplate;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 
-@SpringBootApplication(exclude= {UserDetailsServiceAutoConfiguration.class})
-//@EnableFeignClients
+import vn.paytech.payment.config.ObjectToUrlEncodedConverter;
+
+@SpringBootApplication(exclude = { UserDetailsServiceAutoConfiguration.class })
 @ComponentScan
 @EnableJpaRepositories
 @EnableAutoConfiguration
 public class Application {
-	
-//	@Value("${redis.host}")
-//    private String redisHost;
-//
-//    @Value("${redis.port}")
-//    private int redisPort;
-	
+
 	@Autowired
 	ObjectMapper mapper;
 
@@ -50,7 +27,6 @@ public class Application {
 		SpringApplication.run(Application.class, args);
 
 	}
-	
 
 	@Bean
 	public RestTemplate getRestTemplate() {
@@ -59,20 +35,4 @@ public class Application {
 		return template;
 	}
 
-	
-//	@Bean
-//	JedisConnectionFactory jedisConnectionFactory() {
-//	    RedisStandaloneConfiguration config = new RedisStandaloneConfiguration(redisHost, redisPort);
-//	    //config.setPassword(RedisPassword.of("yourRedisPasswordIfAny"));
-//	    return new JedisConnectionFactory(config);
-//	}
-//	
-//
-//	@Bean
-//	@Primary
-//	public RedisTemplate<String, Object> redisTemplate() {
-//		RedisTemplate<String, Object> template = new RedisTemplate<String, Object>();
-//		template.setConnectionFactory(jedisConnectionFactory());
-//		return template;
-//	}
 }

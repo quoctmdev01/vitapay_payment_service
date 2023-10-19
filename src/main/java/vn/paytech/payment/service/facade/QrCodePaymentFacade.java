@@ -19,10 +19,8 @@ import vn.paytech.payment.client.PaymentServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
-import vn.paytech.payment.common.JCode.TransactionCode;
 import vn.paytech.payment.common.JCode.WalletCode;
 import vn.paytech.payment.common.JConstants.FeeType;
-import vn.paytech.payment.common.JConstants.InvoiceStatus;
 import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
@@ -47,7 +45,7 @@ import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.PaymentService;
 import vn.paytech.payment.service.QRCodeResourceService;
 import vn.paytech.payment.service.TransactionService;
-import vn.paytech.payment.service.TransactionalExecutorService;
+import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.UserService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.InvoiceCommander;
@@ -69,7 +67,7 @@ public class QrCodePaymentFacade {
 	private final QRCodeResourceService qrCodeResourceService;
 	private final EMoneyServiceClient emoneyServiceClient;
 	private final PaymentServiceClient paymentServiceClient;
-	private final TransactionalExecutorService transactionalExecutorService;
+	private final CommandExecutorService commandExecutorService;
 	private final CoreChannelFactory coreChannelFactory;
 	private PaymentCommander paymentCommander;
 	private OrderCommander orderCommander;
@@ -93,7 +91,7 @@ public class QrCodePaymentFacade {
 				QRCodeResourceService qrCodeResourceService,
 				EMoneyServiceClient emoneyServiceClient,
 				PaymentServiceClient paymentServiceClient,
-				TransactionalExecutorService transactionalExecutorService,
+				CommandExecutorService transactionalExecutorService,
 				CoreChannelFactory coreChannelFactory,
 				PaymentCommander paymentCommander,
 				OrderCommander orderCommander,
@@ -105,7 +103,7 @@ public class QrCodePaymentFacade {
 		this.qrCodeResourceService = qrCodeResourceService;
 		this.emoneyServiceClient = emoneyServiceClient;
 		this.paymentServiceClient = paymentServiceClient;
-		this.transactionalExecutorService = transactionalExecutorService;
+		this.commandExecutorService = transactionalExecutorService;
 		this.coreChannelFactory = coreChannelFactory;
 		this.paymentCommander = paymentCommander;
 		this.orderCommander = orderCommander;
@@ -164,7 +162,7 @@ public class QrCodePaymentFacade {
 
 				logger.warn("Đang process invalid amount transaction.");
 				// @formatter:off
-				transactionalExecutorService.transactionalExecute(
+				commandExecutorService.transactionalExecute(
 						paymentCommander.doPersistTransaction(invalidTransaction),
 						new NamedCommand("Set invalid payment id với transaction id.", () -> {
 							invalidPayment.setId(invalidTransaction.getId());
@@ -212,7 +210,7 @@ public class QrCodePaymentFacade {
 					invalidTransaction.setUpdateDate(date);
 
 					// @formatter:off
-					transactionalExecutorService.transactionalExecute(
+					commandExecutorService.transactionalExecute(
 							paymentCommander.doPersistTransaction(invalidTransaction),
 							new NamedCommand("Set duplicate payment id với transaction id.", () -> {
 								invalidPayment.setId(invalidTransaction.getId());
@@ -284,7 +282,7 @@ public class QrCodePaymentFacade {
 
 				logger.warn("Đang process invalid account number.");
 				// @formatter:off
-				transactionalExecutorService.transactionalExecute(
+				commandExecutorService.transactionalExecute(
 						paymentCommander.doPersistTransaction(invalidTransaction),
 						new NamedCommand("Set invalid payment id với transaction id.", () -> {
 							invalidPayment.setId(invalidTransaction.getId());
@@ -317,12 +315,12 @@ public class QrCodePaymentFacade {
 				order.getStatus().equals(OrderStatus.CREATED.name()), 
 				OrderCode.ORDER_STATUS_APPROVED,
 				"Đơn hàng đã hoàn thành, không được phép thực hiện lại"
-				);
+		);
 		// @formatter:on
 
 		// Xử lý giao dịch
 		// @formatter:off
-		transactionalExecutorService.transactionalExecute(
+		commandExecutorService.transactionalExecute(
 				doPersistQRCodeResource(qrCodeResource),
 				paymentCommander.doPersistPayment(payment),
 				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.APPROVED),
@@ -333,34 +331,12 @@ public class QrCodePaymentFacade {
 				doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
 		);
 		// @formatter:on
-
-		// Gạch bill
-		for (Invoice invoice : invoices) {
-			Transaction transaction = transactionService.findById(invoice.getId());
-			switch (TransactionStatus.valueOf(transaction.getStatus())) {
-			case APPROVED:
-				continue;
-			case PROCESSING:
-				// @formatter:off
-				transactionalExecutorService.transactionalExecute(
-						paymentCommander.doUpdateTransactionStatus(transaction, TransactionStatus.PENDING),
-						invoiceCommander.doUpdateInvoiceStatus(invoice, InvoiceStatus.PENDING)
-				);
-				// @formatter:on
-			case PENDING:
-				// @formatter:off
-				transactionalExecutorService.transactionalExecute(
-						invoiceCommander.doApproveInvoice(invoice, payment)
-				);
-				// @formatter:on
-				break;
-			default:
-				throw new RestException(TransactionCode.TRANSACTION_STATUS_INVALID);
-			}
-		}
+		
+		// Gạch hóa đơn
+		invoiceCommander.doApproveInvoices(invoices, payment).execute();
 
 		// @formatter:off
-		transactionalExecutorService.transactionalExecute(
+		commandExecutorService.transactionalExecute(
 				orderCommander.doUpdateOrderStatus(order, OrderStatus.APPROVED)
 		);
 		// @formatter:on
@@ -446,7 +422,7 @@ public class QrCodePaymentFacade {
 		// Persist objects
 		try {
 			// @formatter:off
-			transactionalExecutorService.transactionalExecute(
+			commandExecutorService.transactionalExecute(
 					paymentCommander.doPersistTransaction(transaction),
 					new NamedCommand("Set id payment & merchant fee", () -> {
 						payment.setId(transaction.getId());
@@ -456,7 +432,7 @@ public class QrCodePaymentFacade {
 						}
 					}),
 					paymentCommander.doPersistPayment(payment),
-					merchantFeeTransaction != null ? paymentCommander.doPersistTransaction(merchantFeeTransaction) : Command.skip("Tạo merchant fee Transaction"),
+					merchantFeeTransaction != null ? paymentCommander.doPersistTransaction(merchantFeeTransaction) : Command.skip("Persist Merchant Fee Transaction"),
 					doPersistQRCodeResource(qrCodeResource)
 			);
 			// @formatter:on
@@ -474,8 +450,8 @@ public class QrCodePaymentFacade {
 		if (responseEMoney == null || !responseEMoney.getCode().equals("SUC")
 				|| responseEMoney.getResources().isEmpty()) {
 			logger.error("Lỗi khi tạo QR Code.");
-		// @formatter:off
-			transactionalExecutorService.transactionalExecute(
+			// @formatter:off
+			commandExecutorService.transactionalExecute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.VA_CREATE_FAILED),
 					paymentCommander.doUpdateTransactionStatus(transaction, TransactionStatus.FAILED),
 					doPersistQRCodeResource(qrCodeResource)
@@ -488,7 +464,7 @@ public class QrCodePaymentFacade {
 		logger.info("Khởi tạo VA_QRCode thành công! Cập nhật trạng thái payment > VA_QRCODE_CREATED_SUCCESS");
 		qrCodeResource.setAccountNumber(responseEMoney.getResources().get(0).getAccountNumber());
 		// @formatter:off
-		transactionalExecutorService.transactionalExecute(
+		commandExecutorService.transactionalExecute(
 				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.VA_QRCODE_CREATED_SUCCESS),
 				doPersistQRCodeResource(qrCodeResource)
 		);
@@ -498,7 +474,7 @@ public class QrCodePaymentFacade {
 		order.setDiscount(null);
 
 		// @formatter:off
-		transactionalExecutorService.transactionalExecute(
+		commandExecutorService.transactionalExecute(
 				orderCommander.doPersistOrder(order)
 		);
 		// @formatter:on

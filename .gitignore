@@ -39,4 +39,4 @@ build/
 /src/main/resources/application-dev.yml
 /src/main/resources/application-local.yml
 /bin
-/src/main/resources/QRCodeKey/private-key.pem
+/src/main/resources/credentials/**

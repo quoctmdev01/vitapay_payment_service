@@ -72,7 +72,7 @@ public class EMoneyServiceClient extends BaseServiceClient {
 			String requestTime = DateUtils.toNow();
 			headers.add("requestTime", requestTime);
 
-			CryptoSecurity cryptUtils = new CryptoSecurity("QRCodeKey/private-key.pem", null);
+			CryptoSecurity cryptUtils = new CryptoSecurity("credentials/emoney/private-key.pem", null);
 
 			String signature = cryptUtils.GetSignature256(emoneyPartnerId + emoneyAccountId + requestId + requestTime);
 			log.info("signature: {}", signature);
@@ -157,7 +157,7 @@ public class EMoneyServiceClient extends BaseServiceClient {
 			String requestTime = DateUtils.toNow();
 			headers.add("requestTime", requestTime);
 
-			CryptoSecurity cryptUtils = new CryptoSecurity("QRCodeKey/private-key.pem", null);
+			CryptoSecurity cryptUtils = new CryptoSecurity("credentials/emoney/private-key.pem", null);
 
 			String signature = cryptUtils.GetSignature256(emoneyPartnerId + emoneyAccountId + requestId + requestTime);
 			log.info("signature: {}", signature);
@@ -242,7 +242,7 @@ public class EMoneyServiceClient extends BaseServiceClient {
 			String requestTime = DateUtils.toNow();
 			headers.add("requestTime", requestTime);
 
-			CryptoSecurity cryptUtils = new CryptoSecurity("QRCodeKey/private-key.pem", null);
+			CryptoSecurity cryptUtils = new CryptoSecurity("credentials/emoney/private-key.pem", null);
 
 			String signature = cryptUtils.GetSignature256(emoneyPartnerId + emoneyAccountId + requestId + requestTime);
 			log.info("signature: {}", signature);
@@ -329,7 +329,7 @@ public class EMoneyServiceClient extends BaseServiceClient {
 			String requestTime = DateUtils.toNow();
 			headers.add("requestTime", requestTime);
 
-			CryptoSecurity cryptUtils = new CryptoSecurity("QRCodeKey/private-key.pem", null);
+			CryptoSecurity cryptUtils = new CryptoSecurity("credentials/emoney/private-key.pem", null);
 
 			String signature = cryptUtils
 					.GetSignature256(emoneyPartnerId + emoneyAccountId + resource.getRequestId() + requestTime);

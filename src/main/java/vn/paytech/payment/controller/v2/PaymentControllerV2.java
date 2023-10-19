@@ -5,6 +5,7 @@ import javax.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import vn.paytech.payment.client.EMoneyServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.URI;
+import vn.paytech.payment.common.ValidationConstants.QrCodeVaRefundRequestValidation;
 import vn.paytech.payment.controller.BaseController;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
@@ -29,7 +31,7 @@ import vn.paytech.payment.io.vitapay.ConfirmRefundTransactionRequest;
 import vn.paytech.payment.io.vitapay.CreateRefundTransactionRequest;
 import vn.paytech.payment.io.vitapay.ExecuteRefundTransactionRequest;
 import vn.paytech.payment.service.facade.QrCodePaymentFacade;
-import vn.paytech.payment.service.facade.TransactionRefundFacade;
+import vn.paytech.payment.service.facade.QrCodeRefundFacade;
 
 @RestController
 @RequestMapping(URI.PAYMENT_SERVICE + URI.API + URI.V2)
@@ -40,7 +42,7 @@ public class PaymentControllerV2 extends BaseController {
 	private QrCodePaymentFacade qrCodePaymentFacade;
 
 	@Autowired
-	private TransactionRefundFacade transactionRefundFacade;
+	private QrCodeRefundFacade transactionRefundFacade;
 
 	@Autowired
 	private EMoneyServiceClient emoneyServiceClient;
@@ -105,7 +107,7 @@ public class PaymentControllerV2 extends BaseController {
 	public ResponseEntity<?> requestRefundTransaction(
 			@RequestHeader(name = "traceId", required = true) String traceId,
 			@RequestHeader(name = "channel", required = true) String channel,
-			@RequestBody CreateRefundTransactionRequest createRequest) throws Exception {
+			@RequestBody @Validated(QrCodeVaRefundRequestValidation.class) CreateRefundTransactionRequest createRequest) throws Exception {
 		log.info("Refund transaction request : {}", mapper.writeValueAsString(createRequest));
 		return response(CommonCode.OK, transactionRefundFacade.requestRefundTransaction(createRequest));
 	}
@@ -117,7 +119,7 @@ public class PaymentControllerV2 extends BaseController {
 	public ResponseEntity<?> confirmRefundTransaction(
 			@RequestHeader(name = "traceId", required = true) String traceId,
 			@RequestHeader(name = "channel", required = true) String channel,
-			@RequestBody ConfirmRefundTransactionRequest executeRequest) throws Exception {
+			@RequestBody @Validated ConfirmRefundTransactionRequest executeRequest) throws Exception {
 		transactionRefundFacade.confirmRefundTransaction(executeRequest);
 		return response(CommonCode.OK);
 	}
@@ -129,7 +131,7 @@ public class PaymentControllerV2 extends BaseController {
 	public ResponseEntity<?> rejectRefundTransaction(
 			@RequestHeader(name = "traceId", required = true) String traceId,
 			@RequestHeader(name = "channel", required = true) String channel,
-			@RequestBody ConfirmRefundTransactionRequest confirmRequest) throws Exception {
+			@RequestBody @Validated ConfirmRefundTransactionRequest confirmRequest) throws Exception {
 		transactionRefundFacade.rejectRefundTransaction(confirmRequest);
 		return response(CommonCode.OK);
 	}
@@ -141,10 +143,11 @@ public class PaymentControllerV2 extends BaseController {
 	public ResponseEntity<?> executeRefundTransaction(
 			@RequestHeader(name = "traceId", required = true) String traceId,
 			@RequestHeader(name = "channel", required = true) String channel,
-			@RequestBody @Valid ExecuteRefundTransactionRequest executeRequest) throws Exception {
+			@RequestBody @Validated(QrCodeVaRefundRequestValidation.class) ExecuteRefundTransactionRequest executeRequest) throws Exception {
 		log.info("Execute refund transaction request : {}", mapper.writeValueAsString(executeRequest));
 		transactionRefundFacade.executeRefundTransaction(executeRequest);
 		return response(CommonCode.OK);
 	}
-	
+	// @formatter:on
+
 }

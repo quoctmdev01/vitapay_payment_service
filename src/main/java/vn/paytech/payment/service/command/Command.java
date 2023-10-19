@@ -3,7 +3,7 @@ package vn.paytech.payment.service.command;
 @FunctionalInterface
 public interface Command {
 
-	void execute();
+	void execute() throws Exception;
 
 	public static NamedCommand skip() {
 		return new NamedCommand("Skip command", () -> {

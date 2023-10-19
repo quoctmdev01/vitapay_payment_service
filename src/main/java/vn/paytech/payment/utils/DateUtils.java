@@ -14,8 +14,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.TimeZone;
 
-import org.joda.time.DateTime;
-import org.joda.time.Interval;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -745,21 +743,6 @@ public final class DateUtils {
 		return c.getTime();
 	}
 
-	public static int getCurrentMonth() {
-//		Date date= new Date();
-//		Calendar cal = Calendar.getInstance();
-//		cal.setTime(date);
-//		int month = cal.get(Calendar.MONTH);
-
-//		LocalDate today = LocalDate.now();
-//		int month = today.getMonthValue();
-
-		Date date = new Date();
-		DateTime datetime = new DateTime(date);
-		int month = Integer.parseInt(datetime.toString("MM"));
-		return month;
-	}
-
 	public static Date getDayOfMonth(int day, int month, int year) {
 		Calendar c = Calendar.getInstance();
 		c.set(Calendar.DAY_OF_MONTH, day);
@@ -791,11 +774,6 @@ public final class DateUtils {
 			}
 		}
 		return false;
-	}
-
-	public static boolean checkDate(Date startDate, Date endDate, Date checkDate) {
-		Interval interval = new Interval(new DateTime(startDate), new DateTime(endDate));
-		return interval.contains(new DateTime(checkDate));
 	}
 
 	public static Date atStartOfDay(Date date) {
