@@ -318,4 +318,24 @@ public class JCode {
 		}
 
 	}
+
+	public static enum PaymentResultCode implements ServiceResponseCode {
+		OK("000"), PENDING("001"), FAILED("002"), AMOUNT_INVALID("003");
+
+		private final String code;
+
+		private PaymentResultCode(String code) {
+			this.code = code;
+		}
+
+		@Override
+		public String getCode() {
+			return code;
+		}
+
+		@Override
+		public String getName() {
+			return this.name();
+		}
+	}
 }

@@ -16,9 +16,11 @@ import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.client.EMoneyServiceClient;
 import vn.paytech.payment.client.PaymentServiceClient;
+import vn.paytech.payment.client.SocketServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
+import vn.paytech.payment.common.JCode.PaymentResultCode;
 import vn.paytech.payment.common.JCode.WalletCode;
 import vn.paytech.payment.common.JConstants.FeeType;
 import vn.paytech.payment.common.JConstants.Method;
@@ -38,14 +40,16 @@ import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailedResultRestException;
 import vn.paytech.payment.io.TemplateSettingVO;
 import vn.paytech.payment.io.TransactionCreateRequest;
+import vn.paytech.payment.io.emoney.EmoneyIpnResponse;
+import vn.paytech.payment.io.emoney.EmoneyIpnResponseCode;
 import vn.paytech.payment.io.emoney.QRCodeEMoneyResponse;
 import vn.paytech.payment.io.emoney.QRCodeRequest;
 import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
+import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.PaymentService;
 import vn.paytech.payment.service.QRCodeResourceService;
 import vn.paytech.payment.service.TransactionService;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.UserService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.InvoiceCommander;
@@ -67,6 +71,7 @@ public class QrCodePaymentFacade {
 	private final QRCodeResourceService qrCodeResourceService;
 	private final EMoneyServiceClient emoneyServiceClient;
 	private final PaymentServiceClient paymentServiceClient;
+	private final SocketServiceClient socketServiceClient;
 	private final CommandExecutorService commandExecutorService;
 	private final CoreChannelFactory coreChannelFactory;
 	private PaymentCommander paymentCommander;
@@ -91,7 +96,8 @@ public class QrCodePaymentFacade {
 				QRCodeResourceService qrCodeResourceService,
 				EMoneyServiceClient emoneyServiceClient,
 				PaymentServiceClient paymentServiceClient,
-				CommandExecutorService transactionalExecutorService,
+				SocketServiceClient socketServiceClient,
+				CommandExecutorService commandExecutorService,
 				CoreChannelFactory coreChannelFactory,
 				PaymentCommander paymentCommander,
 				OrderCommander orderCommander,
@@ -103,7 +109,8 @@ public class QrCodePaymentFacade {
 		this.qrCodeResourceService = qrCodeResourceService;
 		this.emoneyServiceClient = emoneyServiceClient;
 		this.paymentServiceClient = paymentServiceClient;
-		this.commandExecutorService = transactionalExecutorService;
+		this.socketServiceClient = socketServiceClient;
+		this.commandExecutorService = commandExecutorService;
 		this.coreChannelFactory = coreChannelFactory;
 		this.paymentCommander = paymentCommander;
 		this.orderCommander = orderCommander;
@@ -112,19 +119,69 @@ public class QrCodePaymentFacade {
 	// @formatter:on
 
 	// -------------------------QR CODE VA IPN-------------------------
-	// @formatter:off
-	public Order qrCodeVaIPN(QRCodeVAIPNRequest request) throws RestException, Exception {
+	public EmoneyIpnResponse qrCodeVaIPN(QRCodeVAIPNRequest request) throws Exception {
+		Payment payment = null;
+		Transaction parentTransaction = null;
+		Order order = null;
+		CoreChannel channelOrder = null;
+		List<Invoice> invoices = null;
+
+		try {
+			logger.info("[START] => PAYMENT");
+			payment = paymentService.findById(request.getMappingId());
+			parentTransaction = transactionService.findById(request.getMappingId());
+			order = orderService.findById(payment.getOrderId());
+
+			channelOrder = coreChannelFactory.createCoreChannel(order.getChannel());
+			channelOrder.setOrder(order);
+			channelOrder.setTransaction(parentTransaction);
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+			return new EmoneyIpnResponse(EmoneyIpnResponseCode.NOF, "Thông tin giao dịch không hợp lệ.");
+		}
+
+		// @formatter:off
+		try {
+			// Thanh toán
+			logger.info("[START] => PAYMENT");
+			invoices = approvePayment(request, order, payment, parentTransaction, channelOrder);
+		} catch (RestException e) {
+			logger.error(e.getMessage(), e);
+			commandExecutorService.asyncExecute(
+					doPushRedirectNotifi(getSocketCodeByErrorCode(e.getStatus()), e.getMessage(), order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
+			);
+			return emoneyServiceClient.responseEmoney(e.getStatus(), e.getMessage());
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+			commandExecutorService.asyncExecute(
+					doPushRedirectNotifi(PaymentResultCode.FAILED, "Hệ thống đang bận, hãy thử lại sau.", order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
+			);
+			return new EmoneyIpnResponse(EmoneyIpnResponseCode.BUS, EmoneyIpnResponseCode.BUS.name());
+		}
 		// @formatter:on
-		Transaction parentTransaction = transactionService.findById(request.getMappingId());
-		Payment payment = paymentService.findById(request.getMappingId());
+
+		// @formatter:off
+		logger.info("[START] => PAY BILL");
+		commandExecutorService.asyncExecute(
+				invoiceCommander.doApproveInvoices(invoices, payment),
+				doApproveOrderChannel(channelOrder, order.getChannel())
+		);
+		// Điều hướng user
+		commandExecutorService.asyncExecute(
+				doPushRedirectNotifi(PaymentResultCode.OK, "Thanh toán thành công.", order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
+		);
+		// @formatter:on
+		return new EmoneyIpnResponse(EmoneyIpnResponseCode.SUC, EmoneyIpnResponseCode.SUC.name());
+
+	}
+
+	// @formatter:off
+	public List<Invoice> approvePayment(QRCodeVAIPNRequest request, Order order, Payment payment, Transaction parentTransaction, CoreChannel channelOrder) throws RestException, Exception {
+		// @formatter:on
 		QRCodeResource qrCodeResource = qrCodeResourceService
 				.findQRCodeResource(payment.getId(), request.getResourceId())
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND,
 						"Không tìm thấy payment với mapping id và resource id."));
-		Order order = orderService.findById(payment.getOrderId());
-		CoreChannel channelOrder = coreChannelFactory.createCoreChannel(order.getChannel());
-		channelOrder.setOrder(order);
-		channelOrder.setTransaction(parentTransaction);
 
 		logger.info("Đã lấy liệu, đang kiểm tra.");
 
@@ -249,10 +306,11 @@ public class QrCodePaymentFacade {
 //				"Số tài khoản không hợp lệ."
 //		);
 		// @formatter:on
-		
+
 		// check số tài khoản không khớp
-		if(!request.getAccountNumber().equals(qrCodeResource.getAccountNumber())) {
-			logger.warn("Request QR IPN AccountNumber ({}) != QRCodeResource AccountNumber ({}). Payment -> IPN_ACCOUNT_NUMBER_INVALID",
+		if (!request.getAccountNumber().equals(qrCodeResource.getAccountNumber())) {
+			logger.warn(
+					"Request QR IPN AccountNumber ({}) != QRCodeResource AccountNumber ({}). Payment -> IPN_ACCOUNT_NUMBER_INVALID",
 					request.getAccountNumber(), qrCodeResource.getAccountNumber());
 			ServiceResponseCode errorCode = PaymentCode.IPN_ACCOUNT_NUMBER_INVALID;
 			String errorMessage = "Số tài khoản không khớp, vui lòng kiểm tra lại!";
@@ -301,7 +359,6 @@ public class QrCodePaymentFacade {
 //			channelOrder.doPushNotify(errorCode.getCode(), errorMessage);
 			throw new RestException(errorCode, errorMessage);
 		}
-		
 
 		List<Invoice> invoices = new ArrayList<Invoice>();
 		// lôi giao dịch con lên nếu có để xử lý
@@ -331,18 +388,8 @@ public class QrCodePaymentFacade {
 				doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
 		);
 		// @formatter:on
-		
-		// Gạch hóa đơn
-		invoiceCommander.doApproveInvoices(invoices, payment).execute();
 
-		// @formatter:off
-		commandExecutorService.transactionalExecute(
-				orderCommander.doUpdateOrderStatus(order, OrderStatus.APPROVED)
-		);
-		// @formatter:on
-
-		channelOrder.doApprove();
-		return order;
+		return invoices;
 	}
 
 	// -------------------------QR CODE REQUEST-------------------------
@@ -515,4 +562,30 @@ public class QrCodePaymentFacade {
 		});
 	}
 	// @formatter:on
+
+	private NamedCommand doApproveOrderChannel(CoreChannel channelOrder, String channel) {
+		return new NamedCommand("Channel " + channel + " approve.", () -> {
+			channelOrder.doApprove();
+		});
+	}
+
+	// @formatter:off
+	private NamedCommand doPushRedirectNotifi(PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method) {
+		return new NamedCommand("Request socket service.", () -> {
+			socketServiceClient.redirectUser(resultCode, message, order, transactionId, amount, method);
+		});
+	}
+	// @formatter:on
+
+	private PaymentResultCode getSocketCodeByErrorCode(String errorCode) {
+		switch (errorCode) {
+		case "000":
+			return PaymentResultCode.OK;
+		case "2012":
+			return PaymentResultCode.AMOUNT_INVALID;
+		default:
+			break;
+		}
+		return PaymentResultCode.FAILED;
+	}
 }

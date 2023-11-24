@@ -1,0 +1,125 @@
+package vn.paytech.payment.client;
+
+import org.apache.commons.codec.digest.DigestUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import vn.paytech.payment.common.JCode.PaymentResultCode;
+import vn.paytech.payment.entity.Order;
+import vn.paytech.payment.io.Rest;
+import vn.paytech.payment.io.socket.RedirectRequest;
+import vn.paytech.payment.io.socket.RedirectRequestData;
+
+@Component
+public class SocketServiceClient extends BaseServiceClient {
+
+	private static final Logger logger = LoggerFactory.getLogger(SocketServiceClient.class);
+
+	@Value("${socket-service.api.baseUrl}")
+	private String baseUrl;
+
+	@Value("${socket-service.redirectUrl}")
+	private String redirectUrl;
+
+	@Value("${socket-service.checksum.key}")
+	private String key;
+
+	@Value("${socket-service.path.prefix:VITAPAY_WEBVIEW}")
+	private String pathPrefix;
+
+	public SocketServiceClient(RestTemplate restTemplate, Environment env, ObjectMapper mapper) {
+		super(restTemplate, env, mapper);
+	}
+
+	public Rest<?> redirectUser(PaymentResultCode resultCode, String message, Order order, String transactionId,
+			long amount, String method) {
+		Rest<?> response = null;
+		String responseStr = null;
+		String rdrUrl = UriComponentsBuilder.fromHttpUrl(redirectUrl).queryParam("code", resultCode.getCode())
+				.queryParam("message", message).queryParam("transaction_id", transactionId)
+				.queryParam("order_id", order.getId()).queryParam("transaction_amount", amount)
+				.queryParam("payment_method", method).queryParam("checksum", generateChecksum("order_id="
+						+ order.getId() + "&transaction_amount=" + amount + "&payment_method=" + method + key))
+				.toUriString();
+
+		HttpHeaders headers = new HttpHeaders();
+		headers.add("signature", "vitapay");
+		HttpEntity<RedirectRequest> requestEntity = new HttpEntity<>(
+				new RedirectRequest("REDIRECT", new RedirectRequestData(order, rdrUrl)), headers);
+
+		String url = String.format("%s/v1/socket/send-message/%s_%s_%s", baseUrl, pathPrefix, order.getChannel(),
+				order.getId());
+
+		try {
+			logger.info("{}: Redirect Request url : {}", "[Socket Service]", url);
+			logger.info("{}: Redirect Request Body : {}", "[Socket Service]",
+					mapper.writeValueAsString(requestEntity.getBody()));
+		} catch (JsonProcessingException e) {
+			logger.warn("Lỗi khi log json");
+			logger.error(e.getMessage(), e);
+		}
+
+		try {
+			response = restTemplate.postForObject(url, requestEntity, Rest.class);
+		} catch (HttpClientErrorException e) {
+			responseStr = e.getResponseBodyAsString();
+			// Handle HTTP client error
+			logger.error("HTTP client error: {}", e.getMessage());
+		} catch (HttpServerErrorException e) {
+			responseStr = e.getResponseBodyAsString();
+			// Handle HTTP server error
+			logger.error("HTTP server error: {}", e.getMessage());
+		} catch (ResourceAccessException e) {
+			// Handle resource access error
+			response = null;
+			logger.error("Resource access error: {}", e.getMessage());
+		} catch (HttpMessageNotReadableException e) {
+			// Handle message not readable error
+			response = null;
+			logger.error("Message not readable error: {}", e.getMessage());
+		} catch (Exception e) {
+			response = null;
+			// Handle error
+			logger.error(e.getMessage(), e);
+		}
+
+		if (StringUtils.hasText(responseStr)) {
+			try {
+				logger.info("[Socket Service]: Redirect Response Body : {}", responseStr);
+				response = mapper.readValue(responseStr, Rest.class);
+			} catch (JsonProcessingException e) {
+				response = null;
+				logger.error(e.getMessage(), e);
+			}
+		}
+
+		try {
+			logger.info("{}: Redirect Response Body : {}", "[Socket Service]", mapper.writeValueAsString(response));
+		} catch (JsonProcessingException e) {
+			logger.warn("Lỗi khi log json");
+			logger.error(e.getMessage(), e);
+		}
+
+		return response;
+	}
+
+	private String generateChecksum(String data) {
+		return DigestUtils.md5Hex(data);
+	}
+
+}

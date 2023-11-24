@@ -19,6 +19,7 @@ import vn.paytech.payment.common.JCode.WalletCode;
 import vn.paytech.payment.common.JConstants.FeeType;
 import vn.paytech.payment.common.JConstants.FormatType;
 import vn.paytech.payment.common.JConstants.InvoiceStatus;
+import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.common.JConstants.TransferType;
 import vn.paytech.payment.entity.Invoice;
@@ -135,8 +136,9 @@ public class InvoiceCommander {
 						"Lỗi khi thực hiện giao dịch xóa nợ!. NCC phản hồi NULL. Cần tra soát lại với NCC, Invoice id : "
 								+ invoice.getId());
 			}
-			if (!response.getStatus().equals(CommonCode.OK.getCode())) {
-				throw new RestException(response.getStatus(), response.getMessage());
+			if (!response.getStatus().equals(CommonCode.OK.getCode())
+					|| !response.getData().getStatus().equals(OrderStatus.APPROVED.name())) {
+				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Pay bill failed.");
 			}
 		});
 	}
@@ -183,7 +185,7 @@ public class InvoiceCommander {
 	 */
 	// @formatter:off
 	public NamedCommand doApproveInvoices(List<Invoice> invoices, Payment payment) throws Exception {
-		return new NamedCommand("Approve " + invoices.size() +" Invoices, with Payment[" + payment.getId() + "], Order[" + payment.getOrderId() + "]", () -> {
+		return new NamedCommand("PAY BILL : Approve " + invoices.size() +" Invoices, with Payment[" + payment.getId() + "], Order[" + payment.getOrderId() + "]", () -> {
 			Transaction transaction = null;
 			for (Invoice invoice : invoices) {
 				transaction = transactionService.findById(invoice.getId());
@@ -207,5 +209,5 @@ public class InvoiceCommander {
 		});
 	}
 	// @formatter:on
-	
+
 }

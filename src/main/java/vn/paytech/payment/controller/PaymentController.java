@@ -429,6 +429,9 @@ public class PaymentController extends BaseController {
 			if (!response.getStatus().equals(CommonCode.OK.getCode())) {
 				throw new RestException(response.getStatus(), response.getMessage());
 			}
+			if(response.getData() != null && !response.getData().getStatus().equals(OrderStatus.APPROVED.name())) {
+				throw new RestException(CommonCode.SYSTEM_ERROR.getCode(), "approve payment failed!");
+			}
 
 			// thành công gạch nợ với nhà cung cấp
 			invoice.setStatus(InvoiceStatus.APPROVED);

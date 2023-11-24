@@ -63,6 +63,8 @@ public class Order {
 	private String payerPhone;
 	private String payerAddress;
 	private String referer;
+	private String returnUrl;
+	private String backUrl;
 //	@NotBlank(message = "channel is empty")
 	private String channel;
 	private String data;

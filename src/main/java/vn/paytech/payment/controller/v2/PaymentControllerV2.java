@@ -16,15 +16,11 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import lombok.extern.slf4j.Slf4j;
-import vn.paytech.payment.client.EMoneyServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.URI;
 import vn.paytech.payment.common.ValidationConstants.QrCodeVaRefundRequestValidation;
 import vn.paytech.payment.controller.BaseController;
-import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
-import vn.paytech.payment.io.emoney.EmoneyIpnResponse;
-import vn.paytech.payment.io.emoney.EmoneyIpnResponseCode;
 import vn.paytech.payment.io.emoney.QRCodeRequest;
 import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
 import vn.paytech.payment.io.vitapay.ConfirmRefundTransactionRequest;
@@ -44,14 +40,10 @@ public class PaymentControllerV2 extends BaseController {
 	@Autowired
 	private QrCodeRefundFacade transactionRefundFacade;
 
-	@Autowired
-	private EMoneyServiceClient emoneyServiceClient;
-
 	@CrossOrigin(origins = "*")
 	@PostMapping(value = "/qrcode-va-ipn", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
 	@ResponseBody
-	public ResponseEntity<?> qrCodeVaIPN(
-			@RequestHeader(name = "channel", required = true) String channel,
+	public ResponseEntity<?> qrCodeVaIPN(@RequestHeader(name = "channel", required = true) String channel,
 			@RequestHeader(value = "requestId", required = true) String requestId,
 			@RequestHeader(value = "accountId", required = true) String accountId,
 			@RequestHeader(value = "partnerId", required = true) String partnerId,
@@ -76,17 +68,7 @@ public class PaymentControllerV2 extends BaseController {
 
 		log.info("request ipn: " + mapper.writeValueAsString(request));
 		requestBody = mapper.writeValueAsString(request);
-		try {
-			Order order = qrCodePaymentFacade.qrCodeVaIPN(request);
-		} catch (RestException e) {
-			log.error(e.getMessage(), e);
-			return ResponseEntity.ok(emoneyServiceClient.responseEmoney(e.getStatus(), e.getMessage()));
-		} catch (Exception e) {
-			log.error(e.getMessage(), e);
-			return ResponseEntity
-					.ok(new EmoneyIpnResponse(EmoneyIpnResponseCode.BUS, EmoneyIpnResponseCode.BUS.name()));
-		}
-		return ResponseEntity.ok(new EmoneyIpnResponse(EmoneyIpnResponseCode.SUC, EmoneyIpnResponseCode.SUC.name()));
+		return ResponseEntity.ok(qrCodePaymentFacade.qrCodeVaIPN(request));
 	}
 
 	// @formatter:off

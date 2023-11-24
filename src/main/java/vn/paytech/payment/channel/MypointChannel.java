@@ -178,7 +178,8 @@ public class MypointChannel extends CoreChannel {
 			
 			HttpHeaders headers = new HttpHeaders();
 			headers.setContentType(MediaType.APPLICATION_JSON);
-			if(order.getProviderCode().equalsIgnoreCase("evoucher")) {
+//			if(order.getProviderCode().equalsIgnoreCase("evoucher")) {
+			if(!order.getProviderCode().equalsIgnoreCase("topup") && !order.getProviderCode().equalsIgnoreCase("topupcard")) {
 				String url = xBaseUrl + "/8854/gup2start/partner/rest/order/api/v1.0/callback";
 				headers.add("X-Api-Key", xApiKey);
 				
