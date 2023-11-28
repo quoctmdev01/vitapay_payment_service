@@ -24,6 +24,7 @@ import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.io.Rest;
 import vn.paytech.payment.io.socket.RedirectRequest;
 import vn.paytech.payment.io.socket.RedirectRequestData;
+import vn.paytech.payment.utils.CommonUtils;
 
 @Component
 public class SocketServiceClient extends BaseServiceClient {
@@ -33,11 +34,17 @@ public class SocketServiceClient extends BaseServiceClient {
 	@Value("${socket-service.api.baseUrl}")
 	private String baseUrl;
 
+	@Value("${socket-service.channel}")
+	private String channel;
+
 	@Value("${socket-service.redirectUrl}")
 	private String redirectUrl;
 
 	@Value("${socket-service.checksum.key}")
 	private String key;
+
+	@Value("${socket-service.secret-key}")
+	private String secretKey;
 
 	@Value("${socket-service.path.prefix:VITAPAY_WEBVIEW}")
 	private String pathPrefix;
@@ -57,15 +64,21 @@ public class SocketServiceClient extends BaseServiceClient {
 						+ order.getId() + "&transaction_amount=" + amount + "&payment_method=" + method + key))
 				.toUriString();
 
+		String target = String.format("%s_%s_%s", "VITAPAY_WEBVIEW", order.getChannel(), order.getId());
+		String requestId = CommonUtils.getNumericUUID();
+		String signature =  generateChecksum(channel + target + requestId + secretKey);
+
 		HttpHeaders headers = new HttpHeaders();
-		headers.add("signature", "vitapay");
+		headers.add("requestId", requestId);
+		headers.add("channel", channel);
+		headers.add("signature", signature);
 		HttpEntity<RedirectRequest> requestEntity = new HttpEntity<>(
 				new RedirectRequest("REDIRECT", new RedirectRequestData(order, rdrUrl)), headers);
 
-		String url = String.format("%s/v1/socket/send-message/%s_%s_%s", baseUrl, pathPrefix, order.getChannel(),
-				order.getId());
+		String url = String.format("%s/v1/socket/send-message/%s", baseUrl, target);
 
 		try {
+			logger.info("{}: Redirect Request id : {}", "[Socket Service]", requestId);
 			logger.info("{}: Redirect Request url : {}", "[Socket Service]", url);
 			logger.info("{}: Redirect Request Body : {}", "[Socket Service]",
 					mapper.writeValueAsString(requestEntity.getBody()));
