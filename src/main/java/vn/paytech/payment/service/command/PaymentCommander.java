@@ -37,87 +37,92 @@ public class PaymentCommander {
 	/**
 	 * Process money transaction, status -> APPROVED
 	 */
-	public NamedCommand doProcessMoney(Transaction transaction) {
-		return new NamedCommand("Process Money Transaction[" + transaction.getId() + "]", () -> {
+	public NamedCommand<Void> doProcessMoney(Transaction transaction) {
+		return new NamedCommand<>("Process Money Transaction[" + transaction.getId() + "]", () -> {
 			walletService.processMoney(transaction);
 			updateTransactionStatus(transaction, TransactionStatus.APPROVED);
+			return null;
 		});
 	}
 
 	/**
 	 * Process money transactions, set status -> APPROVED và update date
 	 */
-	public NamedCommand doProcessMoney(List<Transaction> transactions) {
-		return new NamedCommand("Process Money " + transactions.size() + " Transactions", () -> {
+	public NamedCommand<Void> doProcessMoney(List<Transaction> transactions) {
+		return new NamedCommand<>("Process Money " + transactions.size() + " Transactions", () -> {
 			for (Transaction transaction : transactions) {
 				walletService.processMoney(transaction);
 				updateTransactionStatus(transaction, TransactionStatus.APPROVED);
 			}
+			return null;
 		});
 	}
-	
+
 	/**
 	 * Refund transaction
 	 */
 	@SuppressWarnings("deprecation")
 	@Deprecated
-	public NamedCommand doRefundTransaction(Transaction transaction) throws Exception {
-		return new NamedCommand("Process Refund Transaction[" + transaction.getId() + "]", () -> {
-			AssertUtil.isTrue(
-				TransactionStatus.valueOf(transaction.getStatus()) == TransactionStatus.APPROVED,
-				TransactionCode.TRANSACTION_STATUS_INVALID, 
-				"Trạng thái giao dịch không hợp lệ để hủy."
-			);
+	public NamedCommand<Void> doRefundTransaction(Transaction transaction) throws Exception {
+		return new NamedCommand<>("Process Refund Transaction[" + transaction.getId() + "]", () -> {
+			AssertUtil.isTrue(TransactionStatus.valueOf(transaction.getStatus()) == TransactionStatus.APPROVED,
+					TransactionCode.TRANSACTION_STATUS_INVALID, "Trạng thái giao dịch không hợp lệ để hủy.");
 			walletService.processRefundMoney(transaction);
 			updateTransactionStatus(transaction, TransactionStatus.REFUNDED);
+			return null;
 		});
 	}
 
 	/**
 	 * (Only) Persist payment vào database
 	 */
-	public NamedCommand doPersistPayment(Payment payment) {
-		return new NamedCommand("Persist payment", () -> {
+	public NamedCommand<Void> doPersistPayment(Payment payment) {
+		return new NamedCommand<>("Persist payment", () -> {
 			paymentService.save(payment);
+			return null;
 		});
 	}
 
 	/**
 	 * (Only) Persist transaction vào database
 	 */
-	public NamedCommand doPersistTransaction(Transaction transaction) {
-		return new NamedCommand("Persist transaction", () -> {
+	public NamedCommand<Void> doPersistTransaction(Transaction transaction) {
+		return new NamedCommand<>("Persist transaction", () -> {
 			transactionService.save(transaction);
+			return null;
 		});
 	}
 
 	/**
 	 * (Only) Persist transactions vào database
 	 */
-	public NamedCommand doPersistTransaction(List<Transaction> transactions) {
-		return new NamedCommand("Persist " + transactions.size() + " transaction", () -> {
+	public NamedCommand<Void> doPersistTransaction(List<Transaction> transactions) {
+		return new NamedCommand<>("Persist " + transactions.size() + " transaction", () -> {
 			for (Transaction transaction : transactions) {
 				transactionService.save(transaction);
 			}
+			return null;
 		});
 	}
 
 	// @formatter:off
-	public NamedCommand doUpdatePaymentStatus(Payment payment, PaymentStatus status) {
-		return new NamedCommand("Update Payment[" + payment.getId() + "] status -> " + status.name(), () -> {
+	public NamedCommand<Void> doUpdatePaymentStatus(Payment payment, PaymentStatus status) {
+		return new NamedCommand<>("Update Payment[" + payment.getId() + "] status -> " + status.name(), () -> {
 			payment.setUpdateDate(new Date());
 			if (paymentService.updatePaymentStatus(payment.getId(), status, PaymentStatus.valueOf(payment.getStatus()), payment.getUpdateDate()) != 1) {
 				logger.error("Update payment status failed. Id : {}, Current Status : {}, Incoming Status : {}", payment.getId(), payment.getStatus(), status.name());
 				throw new RestException(PaymentCode.PAYMENT_UPDATE_STATUS_FAILED);
 			}
 			payment.setStatus(status);
+			return null;
 		});
 	}
 	// @formatter:on
 
-	public NamedCommand doUpdateTransactionStatus(Transaction transaction, TransactionStatus status) {
-		return new NamedCommand("Update Transaction[" + transaction.getId() + "] status -> " + status.name(), () -> {
+	public NamedCommand<Void> doUpdateTransactionStatus(Transaction transaction, TransactionStatus status) {
+		return new NamedCommand<>("Update Transaction[" + transaction.getId() + "] status -> " + status.name(), () -> {
 			updateTransactionStatus(transaction, status);
+			return null;
 		});
 	}
 

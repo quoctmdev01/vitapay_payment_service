@@ -10,29 +10,29 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JConstants.TransactionRefundType;
+import vn.paytech.payment.common.ValidationConstants.QrCodeVaRefundRequestValidation;
 import vn.paytech.payment.exception.RestException;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class CreateRefundTransactionRequest {
+	public class CreateRefundTransactionRequest {
 
 	@NotBlank(message = "transactionId id không hợp lệ")
 	private String transactionId;
 
-	@NotNull(message = "requestUserId không hợp lệ")
+	@NotNull(groups = QrCodeVaRefundRequestValidation.class, message = "requestUserId không hợp lệ")
 	private Integer requestUserId;
 
-	@NotBlank(message = "requestUserName không hợp lệ")
+	@NotBlank(groups = QrCodeVaRefundRequestValidation.class, message = "requestUserName không hợp lệ")
 	private String requestUserName;
 
-//	@NotBlank(message = "accountId không hợp lệ")
 	private String accountId;
 
 	private Long amount;
 
 	private String type;
-	
+
 	private String refundType;
 
 	private String description;

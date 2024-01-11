@@ -26,6 +26,7 @@ import vn.paytech.payment.common.JConstants.FeeType;
 import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
+import vn.paytech.payment.common.JConstants.TransactionRefundType;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.common.JConstants.TransferType;
@@ -35,6 +36,7 @@ import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.QRCodeResource;
 import vn.paytech.payment.entity.Transaction;
+import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailedResultRestException;
@@ -45,6 +47,7 @@ import vn.paytech.payment.io.emoney.EmoneyIpnResponseCode;
 import vn.paytech.payment.io.emoney.QRCodeEMoneyResponse;
 import vn.paytech.payment.io.emoney.QRCodeRequest;
 import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
+import vn.paytech.payment.io.refund.RefundRequest;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.PaymentService;
@@ -69,6 +72,7 @@ public class QrCodePaymentFacade {
 	private final UserService userService;
 	private final OrderService orderService;
 	private final QRCodeResourceService qrCodeResourceService;
+	private final RefundFacade refundFacade;
 	private final EMoneyServiceClient emoneyServiceClient;
 	private final PaymentServiceClient paymentServiceClient;
 	private final SocketServiceClient socketServiceClient;
@@ -94,6 +98,7 @@ public class QrCodePaymentFacade {
 				UserService userService,
 				OrderService orderService, 
 				QRCodeResourceService qrCodeResourceService,
+				RefundFacade refundFacade,
 				EMoneyServiceClient emoneyServiceClient,
 				PaymentServiceClient paymentServiceClient,
 				SocketServiceClient socketServiceClient,
@@ -107,6 +112,7 @@ public class QrCodePaymentFacade {
 		this.userService = userService;
 		this.orderService = orderService;
 		this.qrCodeResourceService = qrCodeResourceService;
+		this.refundFacade = refundFacade;
 		this.emoneyServiceClient = emoneyServiceClient;
 		this.paymentServiceClient = paymentServiceClient;
 		this.socketServiceClient = socketServiceClient;
@@ -143,12 +149,12 @@ public class QrCodePaymentFacade {
 		// @formatter:off
 		try {
 			// Thanh toán
-			logger.info("[START] => PAYMENT");
+			logger.info("[EXECUTE] => PAYMENT");
 			invoices = approvePayment(request, order, payment, parentTransaction, channelOrder);
 		} catch (RestException e) {
 			logger.error(e.getMessage(), e);
 			commandExecutorService.asyncExecute(
-					doPushRedirectNotifi(getSocketCodeByErrorCode(e.getStatus()), e.getMessage(), order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
+					e.getStatus().equals(PaymentCode.OVERDUE_PAYMENT.getCode()) ? Command.skip("Request redirect socket") : doPushRedirectNotifi(getSocketCodeByErrorCode(e.getStatus()), e.getMessage(), order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
 			);
 			return emoneyServiceClient.responseEmoney(e.getStatus(), e.getMessage());
 		} catch (Exception e) {
@@ -175,9 +181,8 @@ public class QrCodePaymentFacade {
 
 	}
 
-	// @formatter:off
-	public List<Invoice> approvePayment(QRCodeVAIPNRequest request, Order order, Payment payment, Transaction parentTransaction, CoreChannel channelOrder) throws RestException, Exception {
-		// @formatter:on
+	public List<Invoice> approvePayment(QRCodeVAIPNRequest request, Order order, Payment payment,
+			Transaction parentTransaction, CoreChannel channelOrder) throws RestException, Exception {
 		QRCodeResource qrCodeResource = qrCodeResourceService
 				.findQRCodeResource(payment.getId(), request.getResourceId())
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND,
@@ -221,13 +226,71 @@ public class QrCodePaymentFacade {
 				// @formatter:off
 				commandExecutorService.transactionalExecute(
 						paymentCommander.doPersistTransaction(invalidTransaction),
-						new NamedCommand("Set invalid payment id với transaction id.", () -> {
+						Command.withName("Set invalid payment id với transaction id.").command(() -> {
 							invalidPayment.setId(invalidTransaction.getId());
+							return null;
 						}),
 						paymentCommander.doPersistPayment(invalidPayment),
 						invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), invalidTransaction, order),
 						paymentCommander.doProcessMoney(invalidTransaction),
 						doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
+				);
+				
+				
+				// @formatter:on
+			} catch (FailedResultRestException e) {
+				errorCode = WalletCode.DUPLICATE_REQUEST;
+				errorMessage = "Trùng mã giao dịch, vui lòng kiểm tra lại!";
+			}
+			// NOTE : tạm bỏ notify cho merchant
+			// channelOrder.doPushNotify(errorCode.getCode(), errorMessage);
+			throw new RestException(errorCode, errorMessage);
+		}
+
+		// Check payment quá hạn
+		if (OrderStatus.valueOf(order.getStatus()) == OrderStatus.TIMEOUT || OrderStatus.valueOf(order.getStatus()) == OrderStatus.QRCODE_TIMEOUT) {
+			logger.warn("Order Status TIMEOUT. Payment -> OVERDUE");
+			ServiceResponseCode errorCode = PaymentCode.OVERDUE_PAYMENT;
+			String errorMessage = "Quá hạn thanh toán!";
+
+			try {
+				Payment invalidPayment = new Payment();
+				Transaction invalidTransaction = new Transaction();
+
+				BeanUtils.copyProperties(payment, invalidPayment, "id", "amount", "authorizationId", "createDate",
+						"updateDate");
+				BeanUtils.copyProperties(parentTransaction, invalidTransaction, "id", "amount", "fee", "createDate",
+						"updateDate");
+
+				Date date = new Date();
+				invalidPayment.setRefId(request.getTransactionId());
+				invalidPayment.setAmount(request.getAmount());
+				invalidPayment.setStatus(PaymentStatus.OVERDUE);
+				invalidPayment.setCreateDate(date);
+				invalidPayment.setUpdateDate(date);
+
+				invalidTransaction.setAmount(request.getAmount());
+				invalidTransaction.setFee(0l);
+				invalidTransaction.setStatus(TransactionStatus.PENDING);
+				invalidTransaction.setNote("Giao dịch quá hạn thanh toán.");
+				invalidTransaction.setCreateDate(date);
+				invalidTransaction.setUpdateDate(date);
+
+				logger.warn("Đang process overdue payment.");
+				// @formatter:off
+				commandExecutorService.transactionalExecute(
+						paymentCommander.doPersistTransaction(invalidTransaction),
+						Command.withName("Set invalid payment id với transaction id.").command(() -> {
+							invalidPayment.setId(invalidTransaction.getId());
+							return null;
+						}),
+						paymentCommander.doPersistPayment(invalidPayment),
+						invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), invalidTransaction, order),
+						paymentCommander.doProcessMoney(invalidTransaction),
+						doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
+				);
+				commandExecutorService.asyncExecute(
+						doCreateRequestRefund(invalidPayment, order)
 				);
 				// @formatter:on
 			} catch (FailedResultRestException e) {
@@ -235,7 +298,7 @@ public class QrCodePaymentFacade {
 				errorMessage = "Trùng mã giao dịch, vui lòng kiểm tra lại!";
 			}
 			// NOTE : tạm bỏ notify cho merchant
-//			channelOrder.doPushNotify(errorCode.getCode(), errorMessage);
+			// channelOrder.doPushNotify(errorCode.getCode(), errorMessage);
 			throw new RestException(errorCode, errorMessage);
 		}
 
@@ -269,8 +332,9 @@ public class QrCodePaymentFacade {
 					// @formatter:off
 					commandExecutorService.transactionalExecute(
 							paymentCommander.doPersistTransaction(invalidTransaction),
-							new NamedCommand("Set duplicate payment id với transaction id.", () -> {
+							Command.withName("Set duplicate payment id với transaction id.").command(() -> {
 								invalidPayment.setId(invalidTransaction.getId());
+								return null;
 							}),
 							paymentCommander.doPersistPayment(invalidPayment),
 							invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), invalidTransaction, order),
@@ -342,8 +406,9 @@ public class QrCodePaymentFacade {
 				// @formatter:off
 				commandExecutorService.transactionalExecute(
 						paymentCommander.doPersistTransaction(invalidTransaction),
-						new NamedCommand("Set invalid payment id với transaction id.", () -> {
+						Command.withName("Set invalid payment id với transaction id.").command(() -> {
 							invalidPayment.setId(invalidTransaction.getId());
+							return null;
 						}),
 						paymentCommander.doPersistPayment(invalidPayment),
 						invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), invalidTransaction, order),
@@ -471,12 +536,13 @@ public class QrCodePaymentFacade {
 			// @formatter:off
 			commandExecutorService.transactionalExecute(
 					paymentCommander.doPersistTransaction(transaction),
-					new NamedCommand("Set id payment & merchant fee", () -> {
+					Command.withName("Set id payment & merchant fee").command(() -> {
 						payment.setId(transaction.getId());
 						qrCodeResource.setPaymentId(transaction.getId());
 						if(merchantFeeTransaction != null) {
 							merchantFeeTransaction.setParentId(transaction.getId());
 						}
+						return null;
 					}),
 					paymentCommander.doPersistPayment(payment),
 					merchantFeeTransaction != null ? paymentCommander.doPersistTransaction(merchantFeeTransaction) : Command.skip("Persist Merchant Fee Transaction"),
@@ -540,9 +606,10 @@ public class QrCodePaymentFacade {
 	/**
 	 * Persist qrCodeResource
 	 */
-	private NamedCommand doPersistQRCodeResource(QRCodeResource qrCodeResource) {
-		return new NamedCommand("Persist QrCodeResource", () -> {
+	private NamedCommand<Void> doPersistQRCodeResource(QRCodeResource qrCodeResource) {
+		return Command.withName("Persist QrCodeResource").command(() -> {
 			qrCodeResourceService.save(qrCodeResource);
+			return null;
 		});
 	}
 
@@ -552,30 +619,54 @@ public class QrCodePaymentFacade {
 	 * @params refId : Transaction Id IPN Emoney
 	 * @throws : FailedResultRestException Lỗi khi xuất hiện 2 mã trên cùng 1 order
 	 */
-	// @formatter:off
-	private NamedCommand doCheckPaymentDuplicate(String refId, String orderId) {
-		return new NamedCommand("Check payment duplicate ipn", () -> {
+	private NamedCommand<Void> doCheckPaymentDuplicate(String refId, String orderId) {
+		// @formatter:off
+		return Command.withName("Check payment duplicate ipn").command(() -> {
 			int rs = paymentService.countPaymentByRefIdAndOrderId(refId, orderId, null);
 			if (rs > 1) {
 				throw new FailedResultRestException(WalletCode.DUPLICATE_REQUEST, "Trùng mã giao dịch, vui lòng kiểm tra lại!");
 			}
+			return null;
 		});
-	}
-	// @formatter:on
-
-	private NamedCommand doApproveOrderChannel(CoreChannel channelOrder, String channel) {
-		return new NamedCommand("Channel " + channel + " approve.", () -> {
-			channelOrder.doApprove();
-		});
+		// @formatter:on
 	}
 
-	// @formatter:off
-	private NamedCommand doPushRedirectNotifi(PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method) {
-		return new NamedCommand("Request socket service.", () -> {
+	private NamedCommand<Void> doApproveOrderChannel(CoreChannel channelOrder, String channel) {
+		// @formatter:off
+		return Command.withName("Channel " + channel + " approve.").command(() -> {
+			try {
+				channelOrder.doApprove();
+			} catch (Exception e) {
+				throw new RestException(CommonCode.SYSTEM_ERROR);
+			}
+			return null;
+		});
+		// @formatter:on
+	}
+
+	private NamedCommand<Void> doPushRedirectNotifi(PaymentResultCode resultCode, String message, Order order,
+			String transactionId, long amount, String method) {
+		// @formatter:off
+		return Command.withName("Request socket service.").command(() -> {
 			socketServiceClient.redirectUser(resultCode, message, order, transactionId, amount, method);
+			return null;
 		});
+		// @formatter:on
 	}
-	// @formatter:on
+
+	private NamedCommand<Void> doCreateRequestRefund(Payment payment, Order order) {
+		// @formatter:off
+		return Command.withName("Request Refund.").command(() -> {
+			try {
+				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(null, payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), order.getChannel());
+				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getId()), order.getChannel());
+			} catch (Exception e) {
+				logger.info(e.getMessage(), e);
+			}
+			return null;
+		});
+		// @formatter:on
+	}
 
 	private PaymentResultCode getSocketCodeByErrorCode(String errorCode) {
 		switch (errorCode) {
@@ -583,6 +674,8 @@ public class QrCodePaymentFacade {
 			return PaymentResultCode.OK;
 		case "2012":
 			return PaymentResultCode.AMOUNT_INVALID;
+		case "2016":
+			return PaymentResultCode.OVERDUE_PAYMENT;
 		default:
 			break;
 		}

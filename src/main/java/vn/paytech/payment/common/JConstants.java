@@ -21,6 +21,8 @@ public class JConstants {
 	public static final String TELLER_V2 = "TELLER_V2";
 	public static final String TEST = "TEST";
 
+	public static final String NAPAS = "NAPAS";
+
 	public static int HOUR_LOCAL = 7;
 
 	public static final String UTC_FORMAT = "yyyy-MM-dd'T'HH:mm:ss'Z'";
@@ -95,7 +97,7 @@ public class JConstants {
 
 	public static enum OrderStatus {
 		CREATED("KHỞI TẠO"), PENDING("KHỞI TẠO"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"),
-		NOT_FOUND("Không tìm thấy order");
+		NOT_FOUND("Không tìm thấy order"), TIMEOUT("TIMEOUT"), QRCODE_TIMEOUT("QRCODE_TIMEOUT");
 
 		public final String value;
 
@@ -115,8 +117,9 @@ public class JConstants {
 		TXN_UPDATE_PENDING_START("Chuẩn bị update Transaction sang Pending"),
 		TXN_UPDATE_PENDING_SUCCESS("Update Transaction sang Pending thành công"),
 		TXN_UPDATE_PENDING_FAILED("Update Transaction sang Pending thất bại"), TXN_PENDING("Giao dịch đang chờ xử lý"),
-		ORDER_PENDING("Đơn hàng đang chờ xử lý"), AMOUNT_INVALID("Số tiền không khớp"), DUPLICATE_PAYMENT("Thanh toán trùng"),
-		IPN_ACCOUNT_NUMBER_INVALID("Số tài khoản không hợp lệ");
+		ORDER_PENDING("Đơn hàng đang chờ xử lý"), AMOUNT_INVALID("Số tiền không khớp"),
+		DUPLICATE_PAYMENT("Thanh toán trùng"), IPN_ACCOUNT_NUMBER_INVALID("Số tài khoản không hợp lệ"),
+		OVERDUE("Quá hạn thanh toán");
 
 		public final String value;
 
@@ -212,11 +215,57 @@ public class JConstants {
 	}
 
 	public static enum TransactionRefundStatus {
-		CREATED, CONFIRMED, PENDING, REJECTING, WAITING_APPROVE, APPROVED, FAILED, REJECTED, REFUSE;
+
+		/**
+		 * Khởi tạo
+		 */
+		CREATED,
+
+		/**
+		 * Đã xác nhận
+		 */
+		CONFIRMED,
+
+		/**
+		 * Đang hủy hóa đơn
+		 */
+		PENDING,
+
+		/**
+		 * Chờ reject
+		 */
+		REJECTING,
+
+		/**
+		 * Chờ nhận kq hủy gd qua bank
+		 */
+		WAITING_APPROVE,
+
+		/**
+		 * Hoàn thành
+		 */
+		APPROVED,
+
+		/**
+		 * Thất bại
+		 */
+		FAILED,
+
+		/**
+		 * Đã reject
+		 */
+		REJECTED,
+
+		/**
+		 * Kq hủy gd qua bank thất bại
+		 */
+		REFUSE;
+
 	}
 
 	public static enum Method {
-		FORM("Form input"), WEB("WebPay"), WALLET("Wallet"), CARD("CARD"), QRCODE_VA("QRCODE_VA");
+		FORM("Form input"), WEB("WebPay"), WALLET("Wallet"), CARD("CARD"), QRCODE_VA("QRCODE_VA"),
+		INTERNATIONAL_CARD("INTERNATIONAL_CARD");
 
 		public final String value;
 

@@ -165,6 +165,21 @@ public class BaseController {
 					constraintViolations.stream().map(c -> c.getMessage()).collect(Collectors.joining(", ")));
 		}
 	}
+	
+	public <T> T validateRequest(String data, Class<T> valueType) {
+		T request = null;
+		try {
+			request = mapper.readValue(data, valueType);
+		} catch (Exception e) {
+			throw new RestException(CommonCode.REQUEST_INVALID);
+		}
+		Set<ConstraintViolation<T>> violations = validator.validate(request);
+		if (!violations.isEmpty()) {
+			throw new RestException(CommonCode.REQUEST_INVALID,
+					violations.stream().map(ConstraintViolation::getMessage).collect(Collectors.joining(", ")));
+		}
+		return request;
+	}
 
 	protected String getRequestTraceId() {
 		return RequestContextHolder.getContext().getRequestTraceId();

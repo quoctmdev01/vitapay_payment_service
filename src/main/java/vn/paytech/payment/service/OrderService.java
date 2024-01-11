@@ -42,6 +42,11 @@ public class OrderService {
 		return optionalOrder.orElseThrow(() -> new RestException(OrderCode.ORDER_NOT_FOUND, "Không tìm thấy đơn hàng"));
 	}
 
+	public Order findOrder(String id, String refId, String channel, OrderStatus status) {
+		return orderRepository.findOrder(id, refId, channel, status != null ? status.name() : null)
+				.orElseThrow(() -> new RestException(OrderCode.ORDER_NOT_FOUND, "Không tìm thấy đơn hàng"));
+	}
+
 	public Order save(Order order) {
 		try {
 			return orderRepository.save(order);

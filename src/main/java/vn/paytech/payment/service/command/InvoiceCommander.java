@@ -71,15 +71,13 @@ public class InvoiceCommander {
 	 * @param order             : Order
 	 */
 	// @formatter:off
-	public NamedCommand doCreateInvoiceAndTransaction(final List<Invoice> invoices, final Transaction parentTransaction, final Order order) {
+	public NamedCommand<Void> doCreateInvoiceAndTransaction(final List<Invoice> invoices, final Transaction parentTransaction, final Order order) {
 	// @formatter:on
-		return new NamedCommand("Create và Persist Invoice & Child Transaction", () -> {
+		return new NamedCommand<>("Create và Persist " + invoices.size() + " Invoice & Child Transaction", () -> {
 			List<Map<String, Object>> listBills = orderService.getBills(order);
 			if (listBills.isEmpty()) {
 				throw new RestException(OrderCode.BILL_NOT_FOUND, "Không tìm thấy hóa đơn");
 			}
-
-			logger.info("Đang create {} Child Transaction và Invoice", listBills.size());
 
 			Transaction childTransaction = null;
 
@@ -112,24 +110,26 @@ public class InvoiceCommander {
 
 				invoices.add(invoice);
 			}
+			return null;
 		});
 	}
 
 	// @formatter:off
-	public NamedCommand doUpdateInvoiceStatus(Invoice invoice, InvoiceStatus status) {
-		return new NamedCommand("Update Invoice[" + invoice.getId() + "] status -> " + status.name(), () -> {
+	public NamedCommand<Void> doUpdateInvoiceStatus(Invoice invoice, InvoiceStatus status) {
+		return new NamedCommand<>("Update Invoice[" + invoice.getId() + "] status -> " + status.name(), () -> {
 			invoice.setUpdateDate(new Date());
 			if (invoiceService.updateInvoiceStatus(invoice.getId(), status, InvoiceStatus.valueOf(invoice.getStatus()), invoice.getUpdateDate()) != 1) {
 				logger.error("Update invoice status failed. Id : {}, Current Status : {}, Incoming Status : {}", invoice.getId(), invoice.getStatus(), status.name());
 				throw new RestException(CommonCode.SYSTEM_ERROR);
 			}
 			invoice.setStatus(status);
+			return null;
 		});
 	}
 	// @formatter:on
 
-	public NamedCommand doApproveInvoice(final Invoice invoice, final Payment payment) {
-		return new NamedCommand("Approve Invoice[" + invoice.getId() + "]", () -> {
+	public NamedCommand<Void> doApproveInvoice(final Invoice invoice, final Payment payment) {
+		return new NamedCommand<>("Approve Invoice[" + invoice.getId() + "]", () -> {
 			ApprovePaymentResponse response = vitapayServiceClient.approvePayment(payment);
 			if (response == null) {
 				throw new RestException(ProviderCode.PROVIDER_PENDING_RESULT,
@@ -140,11 +140,12 @@ public class InvoiceCommander {
 					|| !response.getData().getStatus().equals(OrderStatus.APPROVED.name())) {
 				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Pay bill failed.");
 			}
+			return null;
 		});
 	}
 
-	public NamedCommand doCancelInvoice(String invoiceId) throws Exception {
-		return new NamedCommand("Hủy sang nhà cung cấp Invoice[" + invoiceId + "]", () -> {
+	public NamedCommand<Void> doCancelInvoice(String invoiceId) throws Exception {
+		return new NamedCommand<>("Hủy sang nhà cung cấp Invoice[" + invoiceId + "]", () -> {
 			Rest<?> response = invoiceServiceClient.revertInvoice(invoiceId);
 
 			if (response == null) {
@@ -177,6 +178,7 @@ public class InvoiceCommander {
 				throw new PendingResultRestException(WalletCode.INVOICE_SERVICE_UNDEFINED_RESULT,
 						"Hệ thống trả về mã lỗi chưa xác định (" + response.getStatus() + ") khi hủy hóa đơn.");
 			}
+			return null;
 		});
 	}
 
@@ -184,8 +186,8 @@ public class InvoiceCommander {
 	 * Gạch hóa đơn sang nhà cung cấp. Nên execute thủ công KHÔNG sử dụng executor
 	 */
 	// @formatter:off
-	public NamedCommand doApproveInvoices(List<Invoice> invoices, Payment payment) throws Exception {
-		return new NamedCommand("PAY BILL : Approve " + invoices.size() +" Invoices, with Payment[" + payment.getId() + "], Order[" + payment.getOrderId() + "]", () -> {
+	public NamedCommand<Void> doApproveInvoices(List<Invoice> invoices, Payment payment) {
+		return new NamedCommand<>("PAY BILL : Approve " + invoices.size() +" Invoices, with Payment[" + payment.getId() + "], Order[" + payment.getOrderId() + "]", () -> {
 			Transaction transaction = null;
 			for (Invoice invoice : invoices) {
 				transaction = transactionService.findById(invoice.getId());
@@ -206,8 +208,8 @@ public class InvoiceCommander {
 					throw new RestException(TransactionCode.TRANSACTION_STATUS_INVALID);
 				}
 			}
+			return null;
 		});
 	}
 	// @formatter:on
-
 }

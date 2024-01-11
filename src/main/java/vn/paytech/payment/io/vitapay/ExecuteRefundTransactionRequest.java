@@ -5,6 +5,7 @@ import javax.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import vn.paytech.payment.common.ValidationConstants.QrCodeVaRefundRequestValidation;
 
 @Data
 @NoArgsConstructor
@@ -13,14 +14,14 @@ public class ExecuteRefundTransactionRequest {
 
 	@NotBlank(message = "requestId không hợp lệ")
 	private String requestId;
-	
+
 	private String transactionId;
-	
-	@NotBlank(message = "status không hợp lệ")
+
+	@NotBlank(groups = QrCodeVaRefundRequestValidation.class, message = "status không hợp lệ")
 	private String status;
-	
+
 	private String message;
-	
+
 	private String reason;
 
 }

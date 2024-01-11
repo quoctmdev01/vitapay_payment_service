@@ -16,8 +16,16 @@ import vn.paytech.payment.entity.TransactionRefundRequest;
 @Repository
 public interface TransactionRefundRequestRepository extends JpaRepository<TransactionRefundRequest, String> {
 
-	@Query(value = "SELECT t FROM TransactionRefundRequest t WHERE (:id IS NULL OR t.id = :id) AND (:refId IS NULL OR t.refId = :refId)")
-	Optional<TransactionRefundRequest> findTransactionRefundRequest(String id, String refId);
+	// @formatter:off
+	@Query(value = 
+			"SELECT t FROM TransactionRefundRequest t " + 
+			"WHERE (:id IS NULL OR t.id = :id) " + 
+			"AND (:refId IS NULL OR t.refId = :refId) " + 
+			"AND (:channel IS NULL OR t.channel = :channel) " + 
+			"AND (:method IS NULL OR t.method = :method) " + 
+			"AND (:status IS NULL OR t.status = :status)")
+	Optional<TransactionRefundRequest> findTransactionRefundRequest(String id, String refId, String channel, String method, TransactionRefundStatus status);
+	// @formatter:on
 
 	@Modifying
 	@Query(value = "UPDATE TransactionRefundRequest t SET t.status = :status, t.message = :message, t.reason = :reason, t.reload = :reload, t.updatedTime = :date WHERE t.id = :id AND t.status != :status")

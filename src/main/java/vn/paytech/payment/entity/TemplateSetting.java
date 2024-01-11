@@ -44,6 +44,9 @@ public class TemplateSetting {
     
     @Column(name = "user_fee_percent")
     private Double userFeePercent;
+    
+    @Column(name = "user_refund_fee_percent")
+    private Double userRefundFeePercent;
 
     @Column(name = "priority_level")
     private Integer priorityLevel;

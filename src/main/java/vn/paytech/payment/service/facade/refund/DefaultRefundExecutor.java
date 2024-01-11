@@ -1,4 +1,4 @@
-package vn.paytech.payment.service.facade;
+package vn.paytech.payment.service.facade.refund;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -12,7 +12,6 @@ import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import vn.paytech.payment.client.EMoneyServiceClient;
 import vn.paytech.payment.client.InvoiceServiceClient;
 import vn.paytech.payment.client.PaymentServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
@@ -20,14 +19,12 @@ import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
 import vn.paytech.payment.common.JCode.WalletCode;
 import vn.paytech.payment.common.JConstants.FeeType;
-import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.TransactionRefundStatus;
 import vn.paytech.payment.common.JConstants.TransactionRefundType;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.common.JConstants.TransferType;
 import vn.paytech.payment.entity.Order;
-import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
@@ -36,13 +33,9 @@ import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.Rest;
 import vn.paytech.payment.io.TemplateSettingVO;
 import vn.paytech.payment.io.TransactionCreateRequest;
-import vn.paytech.payment.io.emoney.RefundVAResponse;
-import vn.paytech.payment.io.vitapay.ConfirmRefundTransactionRequest;
-import vn.paytech.payment.io.vitapay.CreateRefundTransactionRequest;
-import vn.paytech.payment.io.vitapay.ExecuteRefundTransactionRequest;
+import vn.paytech.payment.io.refund.RefundRequest;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.OrderService;
-import vn.paytech.payment.service.PaymentService;
 import vn.paytech.payment.service.TransactionRefundRequestService;
 import vn.paytech.payment.service.TransactionService;
 import vn.paytech.payment.service.command.Command;
@@ -55,44 +48,40 @@ import vn.paytech.payment.utils.CommonUtils;
  * Facade phuc vu transaction
  */
 @Service
-public class QrCodeRefundFacade {
+public class DefaultRefundExecutor implements RefundExecutor {
 
-	private static final Logger logger = LoggerFactory.getLogger(QrCodeRefundFacade.class);
-
-	@Autowired
-	private TransactionService transactionService;
+	private static final Logger logger = LoggerFactory.getLogger(DefaultRefundExecutor.class);
 
 	@Autowired
-	private OrderService orderService;
+	protected TransactionService transactionService;
 
 	@Autowired
-	private TransactionRefundRequestService transactionRefundRequestService;
+	protected OrderService orderService;
 
 	@Autowired
-	private PaymentService paymentService;
+	protected TransactionRefundRequestService transactionRefundRequestService;
 
 	@Autowired
-	private CommandExecutorService commandExecutorService;
+	protected CommandExecutorService commandExecutorService;
 
 	@Autowired
-	private PaymentServiceClient paymentServiceClient;
+	protected PaymentServiceClient paymentServiceClient;
 
 	@Autowired
-	private InvoiceServiceClient invoiceServiceClient;
+	protected InvoiceServiceClient invoiceServiceClient;
 
 	@Autowired
-	private EMoneyServiceClient emoneyServiceClient;
-
-	@Autowired
-	private PaymentCommander paymentCommander;
+	protected PaymentCommander paymentCommander;
 
 	// --------------------------------------------------
-	/**
-	 * Khởi tạo TransactionRefundRequest
-	 */
-	public TransactionRefundRequest requestRefundTransaction(CreateRefundTransactionRequest createRequest)
-			throws Exception {
-		Transaction parentTransaction = transactionService.findById(createRequest.getTransactionId());
+
+	@Override
+	public TransactionRefundRequest requestRefundTransaction(RefundRequest refundRequest) throws Exception {
+		logger.info("[REFUND - REQUEST] Request Refund Transaction[{}]", refundRequest.getTransactionId());
+		Transaction parentTransaction = transactionService.findById(refundRequest.getTransactionId());
+
+		long amount = refundRequest.getAmount() == null ? parentTransaction.getAmount()
+				: refundRequest.getAmount().longValue();
 
 		// @formatter:off
 		AssertUtil.isTrue(
@@ -100,24 +89,11 @@ public class QrCodeRefundFacade {
 				TransactionCode.TRANSACTION_STATUS_INVALID,
 				"Trạng thái của giao dịch không hợp lệ."
 		);
-		
 		AssertUtil.isTrue(
 				!StringUtils.hasText(parentTransaction.getParentId()), 
 				CommonCode.REQUEST_INVALID,
 				"Giao dịch không phải là giao dịch cha."
 		);
-		
-		AssertUtil.isTrue(
-				parentTransaction.getMethod().equals(Method.QRCODE_VA.name()), 
-				CommonCode.REQUEST_INVALID,
-				"Giao dịch không phải là QRCODE_VA."
-		);
-		// @formatter:on
-
-		long amount = createRequest.getAmount() == null ? parentTransaction.getAmount()
-				: createRequest.getAmount().longValue();
-
-		// @formatter:off
 		AssertUtil.isTrue(
 				amount > 0 && amount <= parentTransaction.getAmount(), 
 				CommonCode.REQUEST_INVALID,
@@ -125,7 +101,8 @@ public class QrCodeRefundFacade {
 		);
 		// @formatter:on
 
-		if (createRequest.getTransactionRefundType() == TransactionRefundType.REVERT) {
+		if (!isEnableRefundMultiBill() && refundRequest.getTransactionRefundType() == TransactionRefundType.REVERT) {
+			logger.info("Đang kiểm tra bill có duy nhất 1 hóa đơn không.");
 			try {
 				transactionService.findTransaction(parentTransaction.getId(), TransactionType.PAYMENT, null)
 						.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND,
@@ -138,30 +115,31 @@ public class QrCodeRefundFacade {
 			}
 		}
 
-		logger.info("Checking order.");
 		Order order = orderService.findById(parentTransaction.getRefId());
 
 		// Tạo transaction refund request entity
 		Date date = new Date();
-		TransactionRefundRequest refundRequest = new TransactionRefundRequest();
+		TransactionRefundRequest transactionRefundRequest = new TransactionRefundRequest();
 
-		refundRequest.setId(CommonUtils.getNumericUUID());
-		refundRequest.setTransactionId(createRequest.getTransactionId());
-		refundRequest.setStatus(TransactionRefundStatus.CREATED);
-		refundRequest.setOrderId(parentTransaction.getRefId());
-		refundRequest.setMethod(parentTransaction.getMethod());
-		refundRequest.setAmount(amount);
-		refundRequest.setType(createRequest.getTransactionRefundType());
-		refundRequest.setRefundType(createRequest.getRefundType());
-		refundRequest.setAccountId(createRequest.getAccountId());
-		refundRequest.setNote(createRequest.getDescription());
-		refundRequest.setRequestUserId(createRequest.getRequestUserId());
-		refundRequest.setRequestUserName(createRequest.getRequestUserName());
-		refundRequest.setCreatedTime(date);
-		refundRequest.setUpdatedTime(date);
+		transactionRefundRequest.setId(CommonUtils.getNumericUUID());
+		transactionRefundRequest.setTransactionId(refundRequest.getTransactionId());
+		transactionRefundRequest.setStatus(TransactionRefundStatus.CREATED);
+		transactionRefundRequest.setOrderId(parentTransaction.getRefId());
+		transactionRefundRequest.setMethod(parentTransaction.getMethod());
+		transactionRefundRequest.setChannel(parentTransaction.getChannel());
+		transactionRefundRequest.setAmount(amount);
+		transactionRefundRequest.setType(refundRequest.getTransactionRefundType());
+		transactionRefundRequest.setRefundType(refundRequest.getRefundType());
+		transactionRefundRequest.setAccountId(refundRequest.getAccountNumber());
+		transactionRefundRequest.setNote(refundRequest.getNote());
+		transactionRefundRequest.setRequestUserId(refundRequest.getRequestUserId());
+		transactionRefundRequest.setRequestUserName(refundRequest.getRequestUserName());
+		transactionRefundRequest.setCreatedTime(date);
+		transactionRefundRequest.setUpdatedTime(date);
 
-		List<Transaction> refundFeeTransactions = getRefundTransaction(refundRequest, parentTransaction, order,
-				refundRequest.getAmount());
+		logger.info("Đang tính phí hoàn.");
+		List<Transaction> refundFeeTransactions = getRefundTransaction(transactionRefundRequest, parentTransaction,
+				order, transactionRefundRequest.getAmount());
 
 		// @formatter:off
 		AssertUtil.notEmpty(
@@ -171,65 +149,38 @@ public class QrCodeRefundFacade {
 		);
 		// @formatter:on
 
-		refundRequest.setRefundFeeTransactions(refundFeeTransactions);
-		logger.info("Đã tạo xong transaction thu phí hoàn.");
+		transactionRefundRequest.setRefundFeeTransactions(refundFeeTransactions);
 
-		logger.info("Đang tiến hành khởi tạo.");
 		// @formatter:off
 		commandExecutorService.transactionalExecute(
 				// Check không có yêu cầu nào active
-				doCheckActiveRefundRequest(refundRequest.getTransactionId()),
+				doCheckActiveRefundRequest(transactionRefundRequest.getTransactionId()),
 				// Check số tiền đã hoàn không vượt quá tổng tiền
-				doCheckAmountRefundedRequest(refundRequest, parentTransaction),
+				doCheckAmountRefundedRequest(transactionRefundRequest, parentTransaction),
 				// Tạo transaction thu phí
 				paymentCommander.doPersistTransaction(refundFeeTransactions), 
 				// Tạo entity RefundRequest
-				doPersistTransactionRefundRequest(refundRequest)
+				doPersistTransactionRefundRequest(transactionRefundRequest)
 		);
 		// @formatter:on
 
-		return refundRequest;
+		return transactionRefundRequest;
 	}
 
 	// --------------------------------------------------
 
-	public TransactionRefundRequest confirmRefundTransaction(ConfirmRefundTransactionRequest confirmRequest)
-			throws Exception {
-		TransactionRefundRequest refundRequest = transactionRefundRequestService.findById(confirmRequest.getRequestId())
-				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
-		// @formatter:off
-		AssertUtil.isTrue(
-				refundRequest.getMethod().equals(Method.QRCODE_VA.name()), 
-				CommonCode.REQUEST_INVALID,
-				"Refund Request không phải là QRCODE_VA."
-		);
-		// @formatter:on
-		try {
-			return confirmRefundTransaction(refundRequest);
-		} catch (RestException e) {
-			refundRequest.setReason(e.getMessage());
-			transactionRefundRequestService.updateTransactionRefundRequestStatus(refundRequest.getId(),
-					refundRequest.getMessage(), refundRequest.getReason(), new Date());
-			throw e;
-		}
-	}
-
+	@Override
 	public TransactionRefundRequest confirmRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
+		logger.info("[REFUND - CONFIRM] TransactionRefundRequest[{}]", refundRequest.getId());
 		Transaction childTransaction = null;
 
 		switch (refundRequest.getStatus()) {
 		case CREATED:
-//			if (refundRequest.getType() == TransactionRefundType.REVERT) {
-//				switch (TransactionStatus.valueOf(childTransaction.getStatus())) {
-//				case APPROVED:
-//				case REFUNDED:
-//					break;
-//				default:
-//					throw new RestException(TransactionCode.TRANSACTION_STATUS_INVALID,
-//							"Trạng thái hóa đơn không hợp lệ để hủy sang nhà cung cấp.");
-//				}
-//			}
-			doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.CONFIRMED).execute();
+			// @formatter:off
+			commandExecutorService.transactionalExecute(
+					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.CONFIRMED)
+			);
+			// @formatter:on
 		case CONFIRMED:
 			if (refundRequest.getType() == TransactionRefundType.REVERT) {
 				childTransaction = transactionService
@@ -237,36 +188,30 @@ public class QrCodeRefundFacade {
 						.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND,
 								"Không tìm thấy hóa đơn."));
 			}
+			// @formatter:off
 			try {
-				// @formatter:off
 				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
 						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(childTransaction) : Command.skip("Cancel with provider"),
 						refundRequest.getType() == TransactionRefundType.REVERT ? paymentCommander.doUpdateTransactionStatus(childTransaction, TransactionStatus.REFUNDED) : Command.skip("Update child transaction status -> REFUNDED")
 				);
-				// @formatter:on
 			} catch (FailedResultRestException e) {
-				// @formatter:off
 				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.FAILED)
 				);
-				// @formatter:on
 				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy sang nhà cung cấp thất bại.");
 			}
+			// @formatter:on
 		case PENDING:
-			Payment payment = paymentService.findById(refundRequest.getTransactionId());
 			// @formatter:off
 			try {
 				commandExecutorService.transactionalExecute(
-						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.WAITING_APPROVE),
-						doRequestEmoney(refundRequest, payment)
+						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.WAITING_APPROVE)
 				);
 			} catch (FailedResultRestException e) {
-				// @formatter:off
 				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.REJECTING)
 				);
-				// @formatter:on
 				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, e.getMessage());
 			}
 			// @formatter:on
@@ -278,67 +223,13 @@ public class QrCodeRefundFacade {
 	}
 
 	// --------------------------------------------------
-	public TransactionRefundRequest executeRefundTransaction(ExecuteRefundTransactionRequest executeRequest)
-			throws Exception {
-		TransactionRefundRequest refundRequest = transactionRefundRequestService.findById(executeRequest.getRequestId())
-				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
 
-		// @formatter:off
-		AssertUtil.isTrue(
-				refundRequest.getMethod().equals(Method.QRCODE_VA.name()), 
-				CommonCode.REQUEST_INVALID,
-				"Refund Request không phải là QRCODE_VA."
-		);
-		// @formatter:on
-		
-		try {
-			return executeRefundTransaction(refundRequest, executeRequest);
-		} catch (RestException e) {
-			refundRequest.setReason(e.getMessage());
-			transactionRefundRequestService.updateTransactionRefundRequestStatus(refundRequest.getId(),
-					refundRequest.getMessage(), refundRequest.getReason(), new Date());
-			throw e;
-		}
-	}
-
-	public TransactionRefundRequest executeRefundTransaction(TransactionRefundRequest refundRequest,
-			ExecuteRefundTransactionRequest executeRequest) throws Exception {
-		switch (executeRequest.getStatus()) {
-		case "SUC":
-			break;
-		case "FAI":
-		case "REJ":
-			switch (refundRequest.getStatus()) {
-			case PENDING:
-			case WAITING_APPROVE:
-				break;
-			case REFUSE:
-				return refundRequest;
-			default:
-				throw new RestException(CommonCode.REQUEST_INVALID,
-						"Trạng thái Refund Request không hợp lệ để refuse.");
-			}
-			logger.info("Đang thực hiện refuse refund request với status emoney : {}", executeRequest.getStatus());
-			refundRequest.setMessage(executeRequest.getMessage());
-			refundRequest.setReason("Emoney trả về kết quả : " + executeRequest.getStatus() + ", reason : "
-					+ executeRequest.getReason());
-
-			// @formatter:off
-			commandExecutorService.transactionalExecute(
-					doRefuseRefundTransaction(refundRequest)
-			);
-			// @formatter:on
-
-			return refundRequest;
-		default:
-			logger.info("ExecuteRefundTransactionRequest status invalid : {}", refundRequest.getStatus());
-			throw new RestException(CommonCode.REQUEST_INVALID);
-		}
-
+	@Override
+	public TransactionRefundRequest approveRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
+		logger.info("[REFUND - APPROVE] TransactionRefundRequest[{}]", refundRequest.getId());
 		switch (refundRequest.getStatus()) {
 		case APPROVED:
 			return refundRequest;
-		case PENDING:
 		case WAITING_APPROVE:
 			// Lấy giao dịch hoàn tiền và gd thu phí trong db
 			// @formatter:off
@@ -362,23 +253,19 @@ public class QrCodeRefundFacade {
 		}
 		return refundRequest;
 	}
+
 	// --------------------------------------------------
 
-	public TransactionRefundRequest rejectRefundTransaction(ConfirmRefundTransactionRequest executeRequest)
-			throws Exception {
-		TransactionRefundRequest refundRequest = transactionRefundRequestService.findById(executeRequest.getRequestId())
-				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
-		// @formatter:off
-		AssertUtil.isTrue(
-				refundRequest.getMethod().equals(Method.QRCODE_VA.name()), 
-				CommonCode.REQUEST_INVALID,
-				"Refund Request không phải là QRCODE_VA."
-		);
-		// @formatter:on
-		return rejectRefundTransaction(refundRequest);
+	@Override
+	public TransactionRefundRequest executeRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
+		return null;
 	}
 
+	// --------------------------------------------------
+
+	@Override
 	public TransactionRefundRequest rejectRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
+		logger.info("[REFUND - REJECT] TransactionRefundRequest[{}]", refundRequest.getId());
 		switch (refundRequest.getStatus()) {
 		case CREATED:
 		case REJECTING:
@@ -391,6 +278,16 @@ public class QrCodeRefundFacade {
 	}
 
 	// --------------------------------------------------
+
+	/**
+	 * Cho phép hủy Payment với nhiều hóa đơn không.
+	 */
+	protected boolean isEnableRefundMultiBill() {
+		return false;
+	}
+
+	// --------------------------------------------------
+
 	/**
 	 * Tính và tạo transaction refund (transient)
 	 * 
@@ -398,7 +295,7 @@ public class QrCodeRefundFacade {
 	 * Gồm giao dịch refund và refund_fee
 	 * </p>
 	 */
-	private List<Transaction> getRefundTransaction(TransactionRefundRequest refundRequest,
+	protected List<Transaction> getRefundTransaction(TransactionRefundRequest refundRequest,
 			Transaction parentTransaction, Order order, long amount) {
 		List<Transaction> result = new ArrayList<Transaction>();
 
@@ -449,7 +346,7 @@ public class QrCodeRefundFacade {
 	 * Gồm giao dịch refund và refund_fee
 	 * </p>
 	 */
-	private List<Transaction> getRefundTransaction(TransactionRefundRequest refundRequest) {
+	protected List<Transaction> getRefundTransaction(TransactionRefundRequest refundRequest) {
 		List<Transaction> refundFeeTransactions = transactionRefundRequestService
 				.findRefundFeeTransactions(refundRequest.getId());
 		if (refundFeeTransactions.isEmpty()) {
@@ -461,13 +358,13 @@ public class QrCodeRefundFacade {
 	/**
 	 * Tính phí hoàn cho user
 	 */
-	private Long getRefundFeeFromTemplateSettingForUser(TemplateSettingVO templateSettingVO, Long amount) {
+	protected Long getRefundFeeFromTemplateSettingForUser(TemplateSettingVO templateSettingVO, Long amount) {
 		Long fee = 0L;
 		if (templateSettingVO != null) {
 			// tính phí theo công thức
 			// @formatter:off
 			double feeDouble = (templateSettingVO.getRefundFee() * amount / 100.0 - templateSettingVO.getRefundProcessingFee())
-											* (templateSettingVO.getUserFeePercent() / 100.0);
+											* (templateSettingVO.getUserRefundFeePercent() / 100.0);
 			// @formatter:on
 			// làm tròn lên
 			fee = feeDouble >= 0 ? (long) Math.ceil(feeDouble) : (long) Math.floor(feeDouble);
@@ -478,14 +375,14 @@ public class QrCodeRefundFacade {
 	/**
 	 * Tính phí hoàn cho merchant
 	 */
-	private Long getRefundFeeFromTemplateSettingForMerchant(TemplateSettingVO templateSettingVO, Long amount) {
+	protected Long getRefundFeeFromTemplateSettingForMerchant(TemplateSettingVO templateSettingVO, Long amount) {
 		Long fee = 0L;
 
 		if (templateSettingVO != null) {
 			// tính phí theo công thức
 			// @formatter:off
 			double feeDouble = (templateSettingVO.getRefundFee() * amount / 100.0 - templateSettingVO.getRefundProcessingFee())
-											* (1 - (templateSettingVO.getUserFeePercent() / 100.0));
+											* (1 - (templateSettingVO.getUserRefundFeePercent() / 100.0));
 			// @formatter:on
 			// làm tròn lên
 			fee = feeDouble >= 0 ? (long) Math.ceil(feeDouble) : (long) Math.floor(feeDouble);
@@ -493,15 +390,17 @@ public class QrCodeRefundFacade {
 
 		return fee;
 	}
+
 	// --------------------------------------------------
 
 	/**
 	 * Lưu TransactionRefundRequest
 	 */
-	private NamedCommand doPersistTransactionRefundRequest(TransactionRefundRequest refundRequest) {
-		return new NamedCommand("Persist TransactionRefundRequest", () -> {
+	protected NamedCommand<Void> doPersistTransactionRefundRequest(TransactionRefundRequest refundRequest) {
+		return Command.withName("Persist TransactionRefundRequest[" + refundRequest.getId() + "]").command(() -> {
 			try {
 				transactionRefundRequestService.save(refundRequest);
+				return null;
 			} catch (DataIntegrityViolationException e) {
 				logger.error(e.getMessage(), e);
 				throw new RestException(CommonCode.REQUEST_INVALID, "Duplicate request.");
@@ -512,40 +411,42 @@ public class QrCodeRefundFacade {
 		});
 	}
 
-	// @formatter:off
 	/**
 	 * Cập nhật trạng thái TransactionRefundRequest
 	 */
-	private NamedCommand doUpdateTransactionRefundRequest(TransactionRefundRequest refundRequest, TransactionRefundStatus status) {
-		return new NamedCommand("Update TransactionRefundRequest[" + refundRequest.getId() + "] status -> " + status.name(), () -> {
+	protected NamedCommand<Void> doUpdateTransactionRefundRequest(TransactionRefundRequest refundRequest,
+			TransactionRefundStatus status) {
+		// @formatter:off
+		return Command.withName("Update TransactionRefundRequest[" + refundRequest.getId() + "] status -> " + status.name()).command(() -> {
 			refundRequest.setUpdatedTime(new Date());
 			if(transactionRefundRequestService.updateTransactionRefundRequestStatus(refundRequest.getId(), status, refundRequest.getMessage(), refundRequest.getReason(), refundRequest.getReload(), refundRequest.getUpdatedTime()) != 1) {
 				logger.error("Update TransactionRefundRequest status failed. Id : {}, Current Status : {}, Incoming Status : {}", refundRequest.getId(), refundRequest.getStatus().name(), status.name());
 				throw new RestException(CommonCode.SYSTEM_ERROR, "Lỗi khi cập nhật trạng thái TransactionRefundRequest");
 			}
 			refundRequest.setStatus(status);
+			return null;
 		});
+		// @formatter:on
 	}
-	// @formatter:on
 
 	/**
 	 * Check có RefundRequest nào đang active không
 	 * 
 	 * @throws RestException : khi phát hiện có refund request available
 	 */
-	private NamedCommand doCheckActiveRefundRequest(String transactionId) {
-		return new NamedCommand("Check số active refund request với transaction id : " + transactionId, () -> {
+	protected NamedCommand<Void> doCheckActiveRefundRequest(String transactionId) {
+		return Command.withName("Check số active refund request với transaction id : " + transactionId).command(() -> {
 			// @formatter:off
 			AssertUtil.isTrue(
 					transactionRefundRequestService.getActiveRefundRequestCount(transactionId) == 0, 
 					CommonCode.REQUEST_INVALID,
 					"Không thể tạo thêm Refund Request khi chưa hoàn thành yêu cầu trước đó."
 			);
+			return null;
 			// @formatter:on
 		});
 	}
 
-	// @formatter:off
 	/**
 	 * Check có tổng số tiền đã hoàn của gd có vượt giá trị gốc không
 	 * 
@@ -553,29 +454,32 @@ public class QrCodeRefundFacade {
 	 * 
 	 * @throws RestException : khi phát hiện số tiền hoàn vượt quá
 	 */
-	private NamedCommand doCheckAmountRefundedRequest(TransactionRefundRequest refundRequest, Transaction parentTransaction) {
-		return new NamedCommand("Check amount refunded request với transaction id : " + parentTransaction.getId(), () -> {
+	protected NamedCommand<Void> doCheckAmountRefundedRequest(TransactionRefundRequest refundRequest,
+			Transaction parentTransaction) {
+		// @formatter:off
+		return Command.withName("Check amount refunded request với transaction id : " + parentTransaction.getId()).command(() -> {
 			long refundedAmount = transactionRefundRequestService.getRefundAmountByTransactionAndStatus(parentTransaction.getId(), TransactionRefundStatus.APPROVED);
 			AssertUtil.isTrue(
 					refundedAmount + refundRequest.getAmount() <= parentTransaction.getAmount(), 
 					CommonCode.REQUEST_INVALID,
 					"Không thể tạo thêm Refund Request với số tiền hoàn vượt quá " + (parentTransaction.getAmount() - refundedAmount)
 			);
+			return null;
 		});
+		// @formatter:on
 	}
-	// @formatter:on
 
 	/**
 	 * Hủy hóa đơn với nhà cung cấp
 	 */
-	private NamedCommand doCancelWithProvider(Transaction childTransaction) throws Exception {
-		return new NamedCommand("Hủy sang nhà cung cấp Transaction[" + childTransaction.getId() + "]", () -> {
+	protected NamedCommand<Void> doCancelWithProvider(Transaction childTransaction) throws Exception {
+		return Command.withName("Hủy sang nhà cung cấp Transaction[" + childTransaction.getId() + "]").command(() -> {
 			switch (TransactionStatus.valueOf(childTransaction.getStatus())) {
 			case APPROVED:
 				break;
 			case FAILED:
 				logger.info("Skip cancel with provider for transaction status : {}", childTransaction.getStatus());
-				return;
+				return null;
 			default:
 				throw new RestException(TransactionCode.TRANSACTION_STATUS_INVALID,
 						"Trạng thái hóa đơn không hợp lệ để hủy sang nhà cung cấp.");
@@ -591,7 +495,7 @@ public class QrCodeRefundFacade {
 			switch (response.getStatus()) {
 			case "000":
 			case "804": // INVOICE_REFUNDED
-				break;
+				return null;
 			case "003": // NOT_FOUND
 			case "009": // FEATURE_NOT_AVAILABLE
 			case "802": // INVOICE_NOT_FOUND
@@ -617,58 +521,10 @@ public class QrCodeRefundFacade {
 	}
 
 	/**
-	 * Request sang emoney
-	 */
-	private NamedCommand doRequestEmoney(TransactionRefundRequest refundRequest, Payment payment) {
-		return new NamedCommand("Request Emoney", () -> {
-			RefundVAResponse response = emoneyServiceClient.requestReverseDeposit(payment.getRefId(),
-					refundRequest.getId(), refundRequest.getAmount() + refundRequest.getUserFee(),
-					refundRequest.getAccountId(), refundRequest.getNote());
-
-			if (response == null) {
-				throw new PendingResultRestException(ProviderCode.PROVIDER_CONNECT_TIMEOUT,
-						"Emoney connection timeout");
-			}
-
-			refundRequest.setRefId(response.getRequestId());
-
-			switch (response.getCode()) {
-			case "SUC":
-				switch (response.getReverseDeposit().getStatus()) {
-				case "NEW":
-					break;
-				case "REJ":
-					throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT,
-							"Emoney trả về kết quả RevertDeposit status : " + response.getReverseDeposit().getStatus());
-				default:
-					throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT,
-							"Emoney trả về kết quả RevertDeposit status : " + response.getReverseDeposit().getStatus());
-				}
-				return;
-			case "FAI":
-			case "INV":
-				throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT,
-						"Emoney trả về kết quả thất bại : " + response.getCode() + ", message : "
-								+ response.getMessage() + ", reason : " + response.getReason());
-			case "BUS":
-			case "PEN":
-				throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT,
-						"Emoney trả về kết quả pending : " + response.getCode() + ", message : " + response.getMessage()
-								+ ", reason : " + response.getReason());
-			default:
-				throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT,
-						"Emoney trả về kết quả chưa xác định : " + response.getCode() + ", message : "
-								+ response.getMessage() + ", reason : " + response.getReason());
-			}
-
-		});
-	}
-
-	/**
 	 * Xóa giao dịch hoàn tiền thu phí và cập nhật refundRequest status thành reject
 	 */
-	private NamedCommand doRejectRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
-		return new NamedCommand("Reject TransactionRefundRequest[" + refundRequest.getId() + "]", () -> {
+	protected NamedCommand<Void> doRejectRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
+		return Command.withName("Reject TransactionRefundRequest[" + refundRequest.getId() + "]").command(() -> {
 			List<Transaction> refundFeeTransactions = getRefundTransaction(refundRequest);
 
 			// @formatter:off
@@ -687,6 +543,7 @@ public class QrCodeRefundFacade {
 			transactionRefundRequestService.save(refundRequest);
 			logger.info("Đang delete {} transactions", refundFeeTransactions.size());
 			transactionService.deleteTransactions(refundFeeTransactions);
+			return null;
 		});
 	}
 
@@ -694,8 +551,8 @@ public class QrCodeRefundFacade {
 	 * Chuyển status giao dịch hoàn tiền thu phí sang cancel và cập nhật
 	 * refundRequest status thành refuse
 	 */
-	private NamedCommand doRefuseRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
-		return new NamedCommand("Refuse TransactionRefundRequest[" + refundRequest.getId() + "]", () -> {
+	protected NamedCommand<Void> doRefuseRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
+		return Command.withName("Refuse TransactionRefundRequest[" + refundRequest.getId() + "]").command(() -> {
 			List<Transaction> refundFeeTransactions = getRefundTransaction(refundRequest);
 			// @formatter:off
 			AssertUtil.notEmpty(
@@ -704,14 +561,15 @@ public class QrCodeRefundFacade {
 					"Không tìm thấy Refund Fee Transactions"
 			);
 			// @formatter:on
-			doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.REFUSE).execute();
+			doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.REFUSE).get();
 			for (Transaction transaction : refundFeeTransactions) {
-				paymentCommander.doUpdateTransactionStatus(transaction, TransactionStatus.CANCELED).execute();
+				paymentCommander.doUpdateTransactionStatus(transaction, TransactionStatus.CANCELED).get();
 			}
+			return null;
 		});
 	}
 
-	private boolean isHasChildApprove(Transaction parentTransaction) {
+	protected boolean isHasChildApprove(Transaction parentTransaction) {
 		return transactionService.countTransactions(parentTransaction.getId(), TransactionType.PAYMENT,
 				TransactionStatus.APPROVED) != 0;
 	}

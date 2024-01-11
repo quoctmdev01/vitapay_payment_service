@@ -27,6 +27,10 @@ public class TransactionRefundRequestService {
 	public Optional<TransactionRefundRequest> findById(String id) {
 		return transactionRefundRequestRepository.findById(id);
 	}
+	
+	public Optional<TransactionRefundRequest> findTransactionRefundRequest(String id, String refId, String channel, String method, TransactionRefundStatus status) {
+		return transactionRefundRequestRepository.findTransactionRefundRequest(id, refId, channel, method, status);
+	}
 
 	/**
 	 * Fetch Transactions

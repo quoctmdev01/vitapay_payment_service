@@ -1,0 +1,55 @@
+package vn.paytech.payment.io.refund;
+
+import org.springframework.util.StringUtils;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.common.JConstants.TransactionRefundType;
+import vn.paytech.payment.exception.RestException;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class RefundRequest {
+
+	private String requestId;
+
+	private String transactionId;
+
+	private Long amount;
+
+	private String type;
+
+	private String refundType;
+
+	private Integer requestUserId;
+
+	private String requestUserName;
+
+	private String accountNumber;
+
+	private String note;
+	
+	public RefundRequest(String requestId) {
+		this.requestId = requestId;
+	}
+	
+	/**
+	 * Default value : REVERT
+	 * 
+	 * @return TransactionRefundType : loại refund
+	 */
+	@JsonIgnore
+	public TransactionRefundType getTransactionRefundType() {
+		try {
+			return StringUtils.hasText(type) ? TransactionRefundType.valueOf(type) : TransactionRefundType.REVERT;
+		} catch (Exception e) {
+			throw new RestException(CommonCode.REQUEST_INVALID, "TransactionRefundType không hợp lệ.");
+		}
+	}
+
+}

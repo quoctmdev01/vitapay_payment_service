@@ -24,21 +24,23 @@ public class OrderCommander {
 	/**
 	 * (Only) Persist order vào database
 	 */
-	public NamedCommand doPersistOrder(Order order) {
-		return new NamedCommand("Persist order", () -> {
+	public NamedCommand<Void> doPersistOrder(Order order) {
+		return new NamedCommand<>("Persist order", () -> {
 			orderService.save(order);
+			return null;
 		});
 	}
 
 	// @formatter:off
-	public NamedCommand doUpdateOrderStatus(Order order, OrderStatus status) {
-		return new NamedCommand("Update Order[" + order.getId()+"] status -> " + status.name(), () -> {
+	public NamedCommand<Void> doUpdateOrderStatus(Order order, OrderStatus status) {
+		return new NamedCommand<>("Update Order[" + order.getId()+"] status -> " + status.name(), () -> {
 			order.setUpdateDate(new Date());
 			if (orderService.updateOrderStatus(order.getId(), status, OrderStatus.valueOf(order.getStatus()), order.getUpdateDate()) != 1) {
 				logger.error("Update order status failed. Id : {}, Current Status : {}, Incoming Status : {}", order.getId(), order.getStatus(), status.name());
-				throw new RestException(PaymentCode.PAYMENT_UPDATE_STATUS_FAILED);
+				throw new RestException(PaymentCode.PAYMENT_UPDATE_STATUS_FAILED, "Cập nhật Order status thất bại.");
 			}
 			order.setStatus(status);
+			return null;
 		});
 	}
 	// @formatter:on

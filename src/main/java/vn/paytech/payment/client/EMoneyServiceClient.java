@@ -484,6 +484,8 @@ public class EMoneyServiceClient extends BaseServiceClient {
 		// IPN_ACCOUNT_NUMBER_INVALID
 		case "2015":
 			return new EmoneyIpnResponse(EmoneyIpnResponseCode.NOF, "Tài khoản định danh không hợp lệ.");
+		case "2016":
+			return new EmoneyIpnResponse(EmoneyIpnResponseCode.EOP, "Hết hạn thanh toán.");
 		// DUPLICATE_REQUEST
 		case "253":
 			// DUPLICATE_PAYMENT

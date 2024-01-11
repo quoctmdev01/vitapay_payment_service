@@ -57,16 +57,11 @@ public class SocketServiceClient extends BaseServiceClient {
 			long amount, String method) {
 		Rest<?> response = null;
 		String responseStr = null;
-		String rdrUrl = UriComponentsBuilder.fromHttpUrl(redirectUrl).queryParam("code", resultCode.getCode())
-				.queryParam("message", message).queryParam("transaction_id", transactionId)
-				.queryParam("order_id", order.getId()).queryParam("transaction_amount", amount)
-				.queryParam("payment_method", method).queryParam("checksum", generateChecksum("order_id="
-						+ order.getId() + "&transaction_amount=" + amount + "&payment_method=" + method + key))
-				.toUriString();
+		String rdrUrl = generateRedirectUrl(resultCode, message, order, transactionId, amount, method);
 
 		String target = String.format("%s_%s_%s", "VITAPAY_WEBVIEW", order.getChannel(), order.getId());
 		String requestId = CommonUtils.getNumericUUID();
-		String signature =  generateChecksum(channel + target + requestId + secretKey);
+		String signature = generateChecksum(channel + target + requestId + secretKey);
 
 		HttpHeaders headers = new HttpHeaders();
 		headers.add("requestId", requestId);
@@ -134,5 +129,18 @@ public class SocketServiceClient extends BaseServiceClient {
 	private String generateChecksum(String data) {
 		return DigestUtils.md5Hex(data);
 	}
+
+	// @formatter:off
+	public String generateRedirectUrl(PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method) {
+		return UriComponentsBuilder.fromHttpUrl(redirectUrl).queryParam("code", resultCode.getCode())
+				.queryParam("message", message).queryParam("transaction_id", transactionId)
+				.queryParam("order_id", order.getId()).queryParam("transaction_amount", amount)
+				.queryParam("payment_method", method)
+				.queryParam("returnUrl", order.getReturnUrl())
+				.queryParam("backUrl", order.getBackUrl())
+				.queryParam("checksum", generateChecksum("order_id=" + order.getId() + "&transaction_amount=" + amount + "&payment_method=" + method + key))
+				.toUriString();
+	}
+	// @formatter:on
 
 }

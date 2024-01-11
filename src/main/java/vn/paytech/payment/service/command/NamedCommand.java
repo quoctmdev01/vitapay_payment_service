@@ -3,27 +3,27 @@ package vn.paytech.payment.service.command;
 /**
  * Command decorator class (for logging)
  */
-public class NamedCommand implements Command {
+public class NamedCommand<T> implements Command<T> {
 
 	private final String name;
 
-	private final Command command;
+	private final Command<T> command;
 
-	public NamedCommand(String name, Command command) {
+	public NamedCommand(String name, Command<T> command) {
 		this.name = name;
 		this.command = command;
 	}
 
 	@Override
-	public void execute() throws Exception {
-		command.execute();
+	public T get() {
+		return command.get();
 	}
 
 	public String getName() {
 		return name;
 	}
 
-	public Command getCommand() {
+	public Command<T> getCommand() {
 		return command;
 	}
 

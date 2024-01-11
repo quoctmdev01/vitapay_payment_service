@@ -29,6 +29,8 @@ public class TemplateSettingVO {
     private Double refundFee;
     
     private Double userFeePercent;
+    
+    private Double userRefundFeePercent;
 
     private Integer priorityLevel;
 

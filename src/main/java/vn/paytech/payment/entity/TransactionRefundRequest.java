@@ -7,12 +7,13 @@ import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
-import javax.persistence.FetchType;
 import javax.persistence.Id;
 import javax.persistence.JoinColumn;
 import javax.persistence.JoinTable;
 import javax.persistence.OneToMany;
 import javax.persistence.Table;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -92,7 +93,8 @@ public class TransactionRefundRequest {
 	@Column(name = "reload")
 	private int reload;
 
-	@OneToMany(fetch = FetchType.LAZY)
+	@JsonIgnore
+	@OneToMany
 	@JoinTable(name = "refund_fee_transaction", schema = "wallet_schema", joinColumns = @JoinColumn(name = "transaction_refund_request_id"), inverseJoinColumns = @JoinColumn(name = "transaction_id"))
 	private List<Transaction> refundFeeTransactions;
 
