@@ -151,6 +151,9 @@ public class NapasPaymentFacade {
 	@Value("${napas.authorize.htmlForm.redirectUrl}")
 	protected String htmlFormRedirectUrl;
 
+	@Value("${napas.selfVerify:true}")
+	protected boolean enableSelfVerify;
+
 	@Value("${payment.module.approvePromotions:false}")
 	protected boolean approvePromotions;
 
@@ -503,7 +506,7 @@ public class NapasPaymentFacade {
 					.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND,
 							"Không tìm thấy thông tin giao dịch Napas."));
 
-			// @formatter:off
+			// @formatter:off - VERIFY
 			commandExecutorService.transactionalExecute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING),
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.PENDING)
@@ -526,7 +529,7 @@ public class NapasPaymentFacade {
 			corePromotion.getBean().setPromotions(promotionVOs);
 			
 			AssertUtil.isTrue(
-					authenticatorService.isVerify(getSignatureRawData(ipnRequest.getPaymentId(), authenticatedChannel, napasAuthenticationScheme), ipnRequest.getSignature(), authenticatedChannel),
+					!enableSelfVerify || authenticatorService.isVerify(getSignatureRawData(ipnRequest.getPaymentId(), authenticatedChannel, napasAuthenticationScheme), ipnRequest.getSignature(), authenticatedChannel),
 					CommonCode.SIGN_INVALID,
 					"Chữ ký không hợp lệ"
 			);
@@ -541,56 +544,21 @@ public class NapasPaymentFacade {
 
 		CompletableFuture<CardToken> encryptTokenFuture = CompletableFuture.completedFuture(null);
 
-		// PAYMENT
 		try {
-			try {
-				String responseCode = ipnData.getPaymentResult().getResponse() != null
-						? ipnData.getPaymentResult().getResponse().getGatewayCode()
-						: ipnData.getPaymentResult().getError().getCause();
-				String responseMessage = ipnData.getPaymentResult().getResponse() != null
-						? ipnData.getPaymentResult().getResponse().getMessage()
-						: ipnData.getPaymentResult().getError().getExplanation();
-				payment.setResponseCode(responseCode);
-				payment.setResponseMessage(responseMessage);
-				napasPayment.setIpnRespCode(responseCode);
-				payment.setRefId(ipnData.getPaymentResult().getTransaction().getId());
-				napasPayment.setIpnRespTxn(ipnData.getPaymentResult().getTransaction().getId());
-				payment.setCardNumber(
-						ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getNumber());
-				payment.setTransTime(ipnData.getPaymentResult().getTransaction().getAcquirer().getDate() != null
-						? formatter.parse(ipnData.getPaymentResult().getTransaction().getAcquirer().getDate())
-						: null);
-			} catch (Exception e) {
-				logger.error("Không thể lấy thông tin từ napas.");
+			// @formatter:off - PAYMENT
+			List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
+			retrieveNapasIpnData(ipnData, parentTransaction, payment, napasPayment);
+			for (Transaction transaction : childTransactions) {
+				transaction.setBankCode(parentTransaction.getBankCode());
 			}
-
-			switch (Optional.ofNullable(ipnData.getPaymentResult().getResult()).orElseGet(() -> "")) {
-			case "SUCCESS":
-				break;
-			case "FAILURE":
-			case "ERROR":
-				throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, ipnData.getMessage());
-			default:
-				throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT);
-			}
-			// @formatter:off
-			AssertUtil.isTrue(
-					ipnData.getPaymentResult().getTransaction().getAmount().compareTo(payment.getAmount()) == 0,
-					ProviderCode.PROVIDER_RESPONSE_ERROR, 
-					"Lệch số tiền thanh toán."
-			);
-			// @formatter:on
-
-			// @formatter:off
 			if (napasAuthenticationScheme == NapasAuthenticationScheme.PURCHASE_WITH_RETURNED_TOKEN) {
 				encryptTokenFuture = commandExecutorService.supplyAsync(doEncryptToken(cardTokenService.findById(payment.getAuthorizationId()).orElse(null), ipnData, authenticatedChannel));
 			}
-			// @formatter:on
-			List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
 			invoices = executePayment(order, payment, napasPayment, parentTransaction, childTransactions);
+			// @formatter:on
 		} catch (FailedResultRestException e) {
 			logger.error(e.getMessage(), e);
-			// @formatter:off
+			// @formatter:off - FAILED
 			commandExecutorService.transactionalAsyncExecute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
 					paymentCommander.doPersistPayment(payment),
@@ -647,7 +615,9 @@ public class NapasPaymentFacade {
 				paymentCommander.doPersistPayment(payment), 
 				doPersistNapasPayment(napasPayment),
 				paymentCommander.doProcessMoney(parentTransaction),
+				paymentCommander.doPersistTransaction(parentTransaction),
 				paymentCommander.doProcessMoney(childTransactions),
+				paymentCommander.doPersistTransaction(childTransactions),
 				invoiceCommander.doCreateInvoiceAndTransaction(invoices, parentTransaction, order)
 		);
 		// @formatter:on
@@ -665,6 +635,65 @@ public class NapasPaymentFacade {
 				approvePromotions && !corePromotion.getPromotions().isEmpty() ? doApproveVoucher(corePromotion) : Command.skip("Approve voucher."),
 				invoiceCommander.doApproveInvoices(invoices, payment),
 				doApproveOrderChannel(channelOrder)
+		);
+		// @formatter:on
+	}
+
+	/**
+	 * Kiểm tra và lấy dữ liệu từ NapasIpnData
+	 */
+	protected void retrieveNapasIpnData(NapasIpnData ipnData, Transaction parentTransaction, Payment payment,
+			NapasPayment napasPayment) {
+		try {
+			String responseCode = ipnData.getPaymentResult().getResponse() != null
+					? ipnData.getPaymentResult().getResponse().getGatewayCode()
+					: ipnData.getPaymentResult().getError().getCause();
+			String responseMessage = ipnData.getPaymentResult().getResponse() != null
+					? ipnData.getPaymentResult().getResponse().getMessage()
+					: ipnData.getPaymentResult().getError().getExplanation();
+			payment.setResponseCode(responseCode);
+			payment.setResponseMessage(responseMessage);
+			napasPayment.setIpnRespCode(responseCode);
+		} catch (Exception e) {
+			logger.warn("Không thể lấy thông tin responseCode, responseMessage từ napas.");
+			logger.error(e.getMessage(), e);
+		}
+
+		try {
+			payment.setRefId(ipnData.getPaymentResult().getTransaction().getId());
+			napasPayment.setIpnRespTxn(ipnData.getPaymentResult().getTransaction().getId());
+		} catch (Exception e) {
+			logger.warn("Không thể lấy ref id từ napas.");
+			logger.error(e.getMessage(), e);
+		}
+
+		try {
+			payment.setBankCode(ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getBrand());
+			napasPayment.setBankCode(payment.getBankCode());
+			parentTransaction.setBankCode(payment.getBankCode());
+			payment.setCardNumber(ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getNumber());
+			payment.setTransTime(ipnData.getPaymentResult().getTransaction().getAcquirer().getDate() != null
+					? formatter.parse(ipnData.getPaymentResult().getTransaction().getAcquirer().getDate())
+					: null);
+		} catch (Exception e) {
+			logger.warn("Không thể lấy thông tin từ napas.");
+			logger.error(e.getMessage(), e);
+		}
+
+		switch (Optional.ofNullable(ipnData.getPaymentResult().getResult()).orElseGet(() -> "")) {
+		case "SUCCESS":
+			break;
+		case "FAILURE":
+		case "ERROR":
+			throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, ipnData.getMessage());
+		default:
+			throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT);
+		}
+		// @formatter:off
+		AssertUtil.isTrue(
+				ipnData.getPaymentResult().getTransaction().getAmount().compareTo(payment.getAmount()) == 0,
+				ProviderCode.PROVIDER_RESPONSE_ERROR, 
+				"Lệch số tiền thanh toán."
 		);
 		// @formatter:on
 	}
@@ -690,59 +719,32 @@ public class NapasPaymentFacade {
 
 		switch (PaymentStatus.valueOf(payment.getStatus())) {
 		case PENDING:
+			List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
 			List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream()
 					.map(Promotion::getVO).collect(Collectors.toList());
 			corePromotion.getBean().setPromotions(promotionVOs);
 			corePromotion.setPromotions(promotionVOs);
 
+			// @formatter:off - Retrieve Result
 			NapasRetrieveResponse response = napasConnect.retrieve(napasPayment);
-			AssertUtil.isTrue(response != null, ProviderCode.PROVIDER_CONNECT_TIMEOUT);
-
 			try {
-				String responseCode = response.getResponse() != null ? response.getResponse().getGatewayCode()
-						: response.getError().getCause();
-				String responseMessage = response.getResponse() != null ? response.getResponse().getMessage()
-						: response.getError().getExplanation();
-				payment.setResponseCode(responseCode);
-				payment.setResponseMessage(responseMessage);
-				napasPayment.setIpnRespCode(responseCode);
-				payment.setRefId(response.getTransaction().getId());
-				napasPayment.setIpnRespTxn(response.getTransaction().getId());
-				payment.setCardNumber(response.getSourceOfFunds().getProvided().getCard().getNumber());
-				payment.setTransTime(response.getTransaction().getAcquirer().getDate() != null
-						? formatter.parse(response.getTransaction().getAcquirer().getDate())
-						: null);
-			} catch (Exception e) {
-				logger.error("Không thể lấy thông tin từ napas.");
-			}
-
-			// PAYMENT
-			switch (response.getResult()) {
-			case "SUCCESS":
-				break;
-			case "FAILURE":
-			case "ERROR":
-				// @formatter:off
+				retrieveNapasRetrieveResponse(response, parentTransaction, payment, napasPayment);
+			} catch (FailedResultRestException e) {
 				commandExecutorService.transactionalExecute(
 						promotionVOs.isEmpty() ? Command.skip("Unlock voucher.") : doUnlockVoucher(corePromotion),
 						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
 						paymentCommander.doPersistPayment(payment),
 						paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
 				);
-				// @formatter:on
+				logger.error(e.getMessage(), e);
 				return;
-			default:
-				throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT);
 			}
-			// @formatter:off
-			AssertUtil.isTrue(
-					response.getTransaction().getAmount().compareTo(payment.getAmount()) == 0,
-					ProviderCode.PROVIDER_RESPONSE_ERROR, 
-					"Lệch số tiền thanh toán."
-			);
+			for (Transaction transaction : childTransactions) {
+				transaction.setBankCode(parentTransaction.getBankCode());
+			}
 			// @formatter:on
+
 			// EXECUTE PAYMENT
-			List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
 			List<Invoice> invoices = executePayment(order, payment, napasPayment, parentTransaction, childTransactions);
 			// PAY BILL
 			payBill(payment, invoices, corePromotion, channelOrder);
@@ -751,6 +753,62 @@ public class NapasPaymentFacade {
 		default:
 			logger.info("Payment[{}] status [{}] -> Done.", payment.getId(), payment.getStatus());
 		}
+	}
+
+	protected void retrieveNapasRetrieveResponse(NapasRetrieveResponse response, Transaction parentTransaction,
+			Payment payment, NapasPayment napasPayment) {
+		AssertUtil.isTrue(response != null, ProviderCode.PROVIDER_CONNECT_TIMEOUT);
+
+		try {
+			String responseCode = response.getResponse() != null ? response.getResponse().getGatewayCode()
+					: response.getError().getCause();
+			String responseMessage = response.getResponse() != null ? response.getResponse().getMessage()
+					: response.getError().getExplanation();
+			payment.setResponseCode(responseCode);
+			payment.setResponseMessage(responseMessage);
+			napasPayment.setIpnRespCode(responseCode);
+		} catch (Exception e) {
+			logger.warn("Không thể lấy thông tin responseCode, responseMessage từ napas.");
+			logger.error(e.getMessage(), e);
+		}
+
+		try {
+			payment.setRefId(response.getTransaction().getId());
+			napasPayment.setIpnRespTxn(response.getTransaction().getId());
+		} catch (Exception e) {
+			logger.warn("Không thể lấy thông tin refId từ napas.");
+			logger.error(e.getMessage(), e);
+		}
+
+		try {
+			payment.setBankCode(response.getSourceOfFunds().getProvided().getCard().getBrand());
+			napasPayment.setBankCode(payment.getBankCode());
+			parentTransaction.setBankCode(payment.getBankCode());
+			payment.setCardNumber(response.getSourceOfFunds().getProvided().getCard().getNumber());
+			payment.setTransTime(response.getTransaction().getAcquirer().getDate() != null
+					? formatter.parse(response.getTransaction().getAcquirer().getDate())
+					: null);
+		} catch (Exception e) {
+			logger.warn("Không thể lấy thông tin từ napas.");
+			logger.error(e.getMessage(), e);
+		}
+
+		// @formatter:off
+		switch (response.getResult()) {
+		case "SUCCESS":
+			AssertUtil.isTrue(
+					response.getTransaction().getAmount().compareTo(payment.getAmount()) == 0,
+					ProviderCode.PROVIDER_RESPONSE_ERROR, 
+					"Lệch số tiền thanh toán."
+			);
+			break;
+		case "FAILURE":
+			throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT);
+		default:
+			throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT);
+		}
+		
+		// @formatter:on
 	}
 
 	// -------------------- UTILS --------------------
@@ -848,6 +906,7 @@ public class NapasPaymentFacade {
 				cardToken.setBankAccountName(ipnData.getTokenResult().getCard().getNameOnCard());
 				cardToken.setCardScheme(ipnData.getTokenResult().getCard().getScheme());
 				cardToken.setCardBrand(ipnData.getTokenResult().getCard().getBrand());
+				cardToken.setBankCode(cardToken.getCardBrand());
 				cardTokenService.save(cardToken);
 				return cardToken;
 			} catch (Exception e) {
