@@ -157,17 +157,10 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		case CONFIRMED:
 			logger.info("[CONFIRMED] TransactionRefundRequest[{}]", refundRequest.getId());
 			// @formatter:off - Hủy hóa đơn sang nhà cung cấp
-			Transaction childTransaction = null;
-			if (refundRequest.getType() == TransactionRefundType.REVERT) {
-				childTransaction = transactionService
-						.findTransaction(null, refundRequest.getTransactionId(), null, null, TransactionType.PAYMENT, null)
-						.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy hóa đơn."));
-			}
 			try {
 				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
-						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(childTransaction) : Command.skip("Cancel with provider"),
-						refundRequest.getType() == TransactionRefundType.REVERT ? paymentCommander.doUpdateTransactionStatus(childTransaction, TransactionStatus.REFUNDED) : Command.skip("Update child transaction status -> REFUNDED")
+						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(refundRequest) : Command.skip("Cancel with provider")
 				);
 			} catch (FailedResultRestException e) {
 				logger.error(e.getMessage(), e);
@@ -504,6 +497,13 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		// @formatter:on
 	}
 
+	protected NamedCommand<Void> doCancelWithProvider(TransactionRefundRequest refundRequest) throws Exception {
+		Transaction childTransaction = transactionService
+				.findTransaction(null, refundRequest.getTransactionId(), null, null, TransactionType.PAYMENT, null)
+				.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy hóa đơn."));
+		return doCancelWithProvider(childTransaction);
+	}
+
 	/**
 	 * Hủy hóa đơn với nhà cung cấp
 	 */
@@ -530,6 +530,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			switch (response.getStatus()) {
 			case "000":
 			case "804": // INVOICE_REFUNDED
+				paymentCommander.doUpdateTransactionStatus(childTransaction, TransactionStatus.REFUNDED).get();
 				return null;
 			case "003": // NOT_FOUND
 			case "009": // FEATURE_NOT_AVAILABLE
