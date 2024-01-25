@@ -77,7 +77,7 @@ public class PaymentCommander {
 	 * (Only) Persist payment vào database
 	 */
 	public NamedCommand<Void> doPersistPayment(Payment payment) {
-		return new NamedCommand<>("Persist payment", () -> {
+		return new NamedCommand<>("Persist Payment", () -> {
 			paymentService.save(payment);
 			return null;
 		});

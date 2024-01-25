@@ -1,4 +1,4 @@
-package vn.paytech.payment.service.facade;
+package vn.paytech.payment.service.facade.payment;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -12,6 +12,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.client.EMoneyServiceClient;
@@ -31,6 +32,7 @@ import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.common.JConstants.TransferType;
 import vn.paytech.payment.common.ServiceResponseCode;
+import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
 import vn.paytech.payment.entity.Invoice;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
@@ -59,10 +61,12 @@ import vn.paytech.payment.service.command.InvoiceCommander;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.command.OrderCommander;
 import vn.paytech.payment.service.command.PaymentCommander;
+import vn.paytech.payment.service.facade.refund.RefundFacade;
 import vn.paytech.payment.utils.AssertUtil;
 import vn.paytech.payment.utils.Utils;
 
 @Service
+@RequiredArgsConstructor
 public class QrCodePaymentFacade {
 
 	private static final Logger logger = LoggerFactory.getLogger(QrCodePaymentFacade.class);
@@ -78,9 +82,9 @@ public class QrCodePaymentFacade {
 	private final SocketServiceClient socketServiceClient;
 	private final CommandExecutorService commandExecutorService;
 	private final CoreChannelFactory coreChannelFactory;
-	private PaymentCommander paymentCommander;
-	private OrderCommander orderCommander;
-	private InvoiceCommander invoiceCommander;
+	private final PaymentCommander paymentCommander;
+	private final OrderCommander orderCommander;
+	private final InvoiceCommander invoiceCommander;
 
 	@Value("${emoney.api.prefixQrCode}")
 	protected String emoneyPrefixQrcode;
@@ -91,39 +95,6 @@ public class QrCodePaymentFacade {
 	@Value("${vitapay-wallet-service.vitapay-user}")
 	protected Long vitapayUserId;
 
-	// @formatter:off
-	public QrCodePaymentFacade(
-				PaymentService paymentService, 
-				TransactionService transactionService,
-				UserService userService,
-				OrderService orderService, 
-				QRCodeResourceService qrCodeResourceService,
-				RefundFacade refundFacade,
-				EMoneyServiceClient emoneyServiceClient,
-				PaymentServiceClient paymentServiceClient,
-				SocketServiceClient socketServiceClient,
-				CommandExecutorService commandExecutorService,
-				CoreChannelFactory coreChannelFactory,
-				PaymentCommander paymentCommander,
-				OrderCommander orderCommander,
-				InvoiceCommander invoiceCommander) {
-		this.paymentService = paymentService;
-		this.transactionService = transactionService;
-		this.userService = userService;
-		this.orderService = orderService;
-		this.qrCodeResourceService = qrCodeResourceService;
-		this.refundFacade = refundFacade;
-		this.emoneyServiceClient = emoneyServiceClient;
-		this.paymentServiceClient = paymentServiceClient;
-		this.socketServiceClient = socketServiceClient;
-		this.commandExecutorService = commandExecutorService;
-		this.coreChannelFactory = coreChannelFactory;
-		this.paymentCommander = paymentCommander;
-		this.orderCommander = orderCommander;
-		this.invoiceCommander = invoiceCommander;
-	}
-	// @formatter:on
-
 	// -------------------------QR CODE VA IPN-------------------------
 	public EmoneyIpnResponse qrCodeVaIPN(QRCodeVAIPNRequest request) throws Exception {
 		Payment payment = null;
@@ -133,7 +104,7 @@ public class QrCodePaymentFacade {
 		List<Invoice> invoices = null;
 
 		try {
-			logger.info("[START] => PAYMENT");
+			logger.info("[START] => VALIDATE");
 			payment = paymentService.findById(request.getMappingId());
 			parentTransaction = transactionService.findById(request.getMappingId());
 			order = orderService.findById(payment.getOrderId());
@@ -248,7 +219,8 @@ public class QrCodePaymentFacade {
 		}
 
 		// Check payment quá hạn
-		if (OrderStatus.valueOf(order.getStatus()) == OrderStatus.TIMEOUT || OrderStatus.valueOf(order.getStatus()) == OrderStatus.QRCODE_TIMEOUT) {
+		if (OrderStatus.valueOf(order.getStatus()) == OrderStatus.TIMEOUT
+				|| OrderStatus.valueOf(order.getStatus()) == OrderStatus.QRCODE_TIMEOUT) {
 			logger.warn("Order Status TIMEOUT. Payment -> OVERDUE");
 			ServiceResponseCode errorCode = PaymentCode.OVERDUE_PAYMENT;
 			String errorMessage = "Quá hạn thanh toán!";
@@ -619,8 +591,8 @@ public class QrCodePaymentFacade {
 	 * @params refId : Transaction Id IPN Emoney
 	 * @throws : FailedResultRestException Lỗi khi xuất hiện 2 mã trên cùng 1 order
 	 */
+	// @formatter:off
 	private NamedCommand<Void> doCheckPaymentDuplicate(String refId, String orderId) {
-		// @formatter:off
 		return Command.withName("Check payment duplicate ipn").command(() -> {
 			int rs = paymentService.countPaymentByRefIdAndOrderId(refId, orderId, null);
 			if (rs > 1) {
@@ -628,11 +600,10 @@ public class QrCodePaymentFacade {
 			}
 			return null;
 		});
-		// @formatter:on
 	}
+	// @formatter:on
 
 	private NamedCommand<Void> doApproveOrderChannel(CoreChannel channelOrder, String channel) {
-		// @formatter:off
 		return Command.withName("Channel " + channel + " approve.").command(() -> {
 			try {
 				channelOrder.doApprove();
@@ -641,12 +612,10 @@ public class QrCodePaymentFacade {
 			}
 			return null;
 		});
-		// @formatter:on
 	}
 
-	private NamedCommand<Void> doPushRedirectNotifi(PaymentResultCode resultCode, String message, Order order,
-			String transactionId, long amount, String method) {
-		// @formatter:off
+	// @formatter:off
+	private NamedCommand<Void> doPushRedirectNotifi(PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method) {
 		return Command.withName("Request socket service.").command(() -> {
 			socketServiceClient.redirectUser(resultCode, message, order, transactionId, amount, method);
 			return null;
@@ -658,8 +627,8 @@ public class QrCodePaymentFacade {
 		// @formatter:off
 		return Command.withName("Request Refund.").command(() -> {
 			try {
-				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(null, payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), order.getChannel());
-				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getId()), order.getChannel());
+				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(null, payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), AuthenticatedChannel.getByName(order.getChannel()));
+				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getId()), AuthenticatedChannel.getByName(order.getChannel()));
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
 			}

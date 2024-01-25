@@ -180,6 +180,21 @@ public class BaseController {
 		}
 		return request;
 	}
+	
+	public <T> T validateRequest(String data, Class<T> valueType, Class<?>... validateGroups) {
+		T request = null;
+		try {
+			request = mapper.readValue(data, valueType);
+		} catch (Exception e) {
+			throw new RestException(CommonCode.REQUEST_INVALID);
+		}
+		Set<ConstraintViolation<T>> violations = validator.validate(request, validateGroups);
+		if (!violations.isEmpty()) {
+			throw new RestException(CommonCode.REQUEST_INVALID,
+					violations.stream().map(ConstraintViolation::getMessage).collect(Collectors.joining(", ")));
+		}
+		return request;
+	}
 
 	protected String getRequestTraceId() {
 		return RequestContextHolder.getContext().getRequestTraceId();

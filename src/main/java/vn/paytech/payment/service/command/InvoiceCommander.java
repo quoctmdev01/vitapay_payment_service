@@ -73,7 +73,7 @@ public class InvoiceCommander {
 	// @formatter:off
 	public NamedCommand<Void> doCreateInvoiceAndTransaction(final List<Invoice> invoices, final Transaction parentTransaction, final Order order) {
 	// @formatter:on
-		return new NamedCommand<>("Create và Persist " + invoices.size() + " Invoice & Child Transaction", () -> {
+		return new NamedCommand<>("Create và Persist Invoice & Child Transaction", () -> {
 			List<Map<String, Object>> listBills = orderService.getBills(order);
 			if (listBills.isEmpty()) {
 				throw new RestException(OrderCode.BILL_NOT_FOUND, "Không tìm thấy hóa đơn");

@@ -30,4 +30,9 @@ public interface RefundExecutor {
 	 */
 	public TransactionRefundRequest rejectRefundTransaction(TransactionRefundRequest refundRequest) throws Exception;
 	
+	/**
+	 * Retrieve TransactionRefundRequest
+	 */
+	public TransactionRefundRequest retrieveRefundTransaction(TransactionRefundRequest refundRequest) throws Exception;
+	
 }

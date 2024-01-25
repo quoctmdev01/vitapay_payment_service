@@ -65,10 +65,18 @@ public class MypointChannel extends CoreChannel {
 	@Autowired
 	PaymentService paymentService;
 
+	@Value("${mypoint.enableRedirect:false}")
+	private boolean enableRedirect;
+
 	@Override
 	public void approve() throws JsonProcessingException, NoSuchAlgorithmException {
 		log.info("channel mypoint approve.");
 		callbackMypoint();
+	}
+	
+	@Override
+	public void ipn() throws Exception {
+		log.info("[MYPOINT CHANNEL] Skip ipn.");		
 	}
 	
 	@Override
@@ -152,30 +160,7 @@ public class MypointChannel extends CoreChannel {
 		try {
 			// build request
 			MyPointProductPaymentRequest request = new MyPointProductPaymentRequest(order, token, transaction);
-			try {
-				if (request.getPayment_method().equalsIgnoreCase(JConstants.Method.CARD.name())) {
-					// get payment
-					Payment payment = paymentService.findById(transaction.getParentId());
-					
-					if (payment != null) {
-						String bankCode = payment.getBankCode();
-						if (bankCode.contains("_")) {
-							bankCode = bankCode.split("\\_")[1];
-						}
-						if(Utils.isNotEmpty(payment.getCardNumber())) {
-							request.setBank_code(bankCode.toUpperCase());
-							request.setCard_number_encrypted(DigestUtils.md5Hex(payment.getCardNumber()).toUpperCase());
-						}
-					}
-				} else {
-					request.setBank_code("VITAPAY");
-					request.setCard_number_encrypted(DigestUtils.md5Hex(transaction.getFromUserId() + ""));
-				}
-			} catch (Exception e) {
-				log.error(e.getMessage());
-			}
-			
-			
+			request.setToken(super.token);
 			HttpHeaders headers = new HttpHeaders();
 			headers.setContentType(MediaType.APPLICATION_JSON);
 //			if(order.getProviderCode().equalsIgnoreCase("evoucher")) {
@@ -205,4 +190,10 @@ public class MypointChannel extends CoreChannel {
 			log.error(e.getMessage(), e);
 		}
 	}
+	
+	@Override
+	public boolean isEnableRedirect() {
+		return enableRedirect;
+	}
+	
 }

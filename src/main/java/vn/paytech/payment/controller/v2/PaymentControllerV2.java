@@ -26,8 +26,8 @@ import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
 import vn.paytech.payment.io.refund.RefundRequest;
 import vn.paytech.payment.io.vitapay.ConfirmRefundTransactionRequest;
 import vn.paytech.payment.io.vitapay.ExecuteRefundTransactionRequest;
-import vn.paytech.payment.service.facade.QrCodePaymentFacade;
-import vn.paytech.payment.service.facade.refund.QrCodeRefundExecutor;
+import vn.paytech.payment.service.facade.payment.QrCodePaymentFacade;
+import vn.paytech.payment.service.facade.refund.executor.QrCodeRefundExecutor;
 
 @RestController
 @RequestMapping(URI.PAYMENT_SERVICE + URI.API + URI.V2)
@@ -90,7 +90,7 @@ public class PaymentControllerV2 extends BaseController {
 			@RequestHeader(name = "traceId", required = true) String traceId,
 			@RequestHeader(name = "channel", required = true) String channel,
 			@RequestBody RefundRequest createRequest) throws Exception {
-		log.info("[REFUND TRANSACTION] Create Request : {}", mapper.writeValueAsString(createRequest));
+		log.info("Refund transaction request : {}", mapper.writeValueAsString(createRequest));
 		return response(CommonCode.OK, transactionRefundFacade.requestRefundTransaction(createRequest));
 	}
 	// @formatter:on
@@ -128,7 +128,7 @@ public class PaymentControllerV2 extends BaseController {
 			@RequestHeader(name = "traceId", required = true) String traceId,
 			@RequestHeader(name = "channel", required = true) String channel,
 			@RequestBody @Validated(QrCodeVaRefundRequestValidation.class) ExecuteRefundTransactionRequest executeRequest) throws Exception {
-		log.info("[REFUND TRANSACTION] Execute Request : {}", mapper.writeValueAsString(executeRequest));
+		log.info("Execute refund transaction request : {}", mapper.writeValueAsString(executeRequest));
 		transactionRefundFacade.approveRefundTransaction(executeRequest);
 		return response(CommonCode.OK);
 	}

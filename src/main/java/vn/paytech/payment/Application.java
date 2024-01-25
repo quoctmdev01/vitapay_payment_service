@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.client.RestTemplate;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,6 +20,7 @@ import vn.paytech.payment.config.ObjectToUrlEncodedConverter;
 //@EnableFeignClients
 @EnableAsync
 @ComponentScan
+@EnableScheduling
 @EnableJpaRepositories
 @EnableAutoConfiguration
 public class Application {

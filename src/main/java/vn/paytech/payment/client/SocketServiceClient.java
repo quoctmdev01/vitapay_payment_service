@@ -55,9 +55,14 @@ public class SocketServiceClient extends BaseServiceClient {
 
 	public Rest<?> redirectUser(PaymentResultCode resultCode, String message, Order order, String transactionId,
 			long amount, String method) {
+		return redirectUser(resultCode, message, order, transactionId, amount, method, false);
+	}
+
+	public Rest<?> redirectUser(PaymentResultCode resultCode, String message, Order order, String transactionId,
+			long amount, String method, boolean forceMessage) {
 		Rest<?> response = null;
 		String responseStr = null;
-		String rdrUrl = generateRedirectUrl(resultCode, message, order, transactionId, amount, method);
+		String rdrUrl = generateRedirectUrl(resultCode, message, order, transactionId, amount, method, forceMessage);
 
 		String target = String.format("%s_%s_%s", "VITAPAY_WEBVIEW", order.getChannel(), order.getId());
 		String requestId = CommonUtils.getNumericUUID();
@@ -132,12 +137,17 @@ public class SocketServiceClient extends BaseServiceClient {
 
 	// @formatter:off
 	public String generateRedirectUrl(PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method) {
+		return generateRedirectUrl(resultCode, message, order, transactionId, amount, method, false);
+	}
+	
+	public String generateRedirectUrl(PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method, boolean forceMessage) {
 		return UriComponentsBuilder.fromHttpUrl(redirectUrl).queryParam("code", resultCode.getCode())
 				.queryParam("message", message).queryParam("transaction_id", transactionId)
 				.queryParam("order_id", order.getId()).queryParam("transaction_amount", amount)
 				.queryParam("payment_method", method)
 				.queryParam("returnUrl", order.getReturnUrl())
 				.queryParam("backUrl", order.getBackUrl())
+				.queryParam("force_message", forceMessage)
 				.queryParam("checksum", generateChecksum("order_id=" + order.getId() + "&transaction_amount=" + amount + "&payment_method=" + method + key))
 				.toUriString();
 	}

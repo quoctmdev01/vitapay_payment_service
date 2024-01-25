@@ -1,0 +1,204 @@
+package vn.paytech.payment.service.facade.refund;
+
+import java.util.Date;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import lombok.RequiredArgsConstructor;
+import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
+import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.common.JCode.TransactionCode;
+import vn.paytech.payment.common.JConstants.Method;
+import vn.paytech.payment.common.JConstants.TransactionType;
+import vn.paytech.payment.entity.Transaction;
+import vn.paytech.payment.entity.TransactionRefundRequest;
+import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.io.refund.RefundRequest;
+import vn.paytech.payment.service.CommandExecutorService;
+import vn.paytech.payment.service.TransactionRefundRequestService;
+import vn.paytech.payment.service.TransactionService;
+import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.facade.refund.executor.NapasRefundExecutor;
+import vn.paytech.payment.service.facade.refund.executor.QrCodeRefundExecutor;
+
+@Service
+@RequiredArgsConstructor
+public class RefundFacade {
+
+	private static final Logger logger = LoggerFactory.getLogger(RefundFacade.class);
+
+	private final TransactionService transactionService;
+	private final TransactionRefundRequestService transactionRefundRequestService;
+	private final QrCodeRefundExecutor qrCodeRefundExecutor;
+	private final NapasRefundExecutor napasRefundExecutor;
+	private final CommandExecutorService commandExecutorService;
+
+	public TransactionRefundRequest requestRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+			throws Exception {
+		Transaction parentTransaction = transactionService
+				.findTransaction(refundRequest.getTransactionId(), null, channel.getValue(), null,
+						TransactionType.PAYMENT, null)
+				.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND));
+		return getRefundExecutor(parentTransaction.getMethod()).requestRefundTransaction(refundRequest);
+	}
+
+	public TransactionRefundRequest confirmRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+			throws Exception {
+		// @formatter:off
+		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
+				.findTransactionRefundRequest(refundRequest.getRequestId(), null, channel.getValue(), null, null)
+				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
+
+		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod());
+
+		try {
+			return executor.confirmRefundTransaction(transactionRefundRequest);
+		} catch (RestException e) {
+			logger.warn("Có lỗi xảy ra khi confirmRefundTransaction.");
+			transactionRefundRequest.setReason(e.getMessage());
+			commandExecutorService.transactionalAsyncExecute(
+					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
+							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
+						}
+						return null;
+					})
+			);
+			throw e;
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+			throw e;
+		}
+		// @formatter:on
+	}
+
+	public TransactionRefundRequest approveRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+			throws Exception {
+		// @formatter:off
+		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
+				.findTransactionRefundRequest(refundRequest.getRequestId(), null, channel.getValue(), null, null)
+				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
+		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod());
+
+		try {
+			return executor.approveRefundTransaction(transactionRefundRequest);
+		} catch (RestException e) {
+			logger.warn("Có lỗi xảy ra khi approveRefundTransaction.");
+			transactionRefundRequest.setReason(e.getMessage());
+			commandExecutorService.transactionalAsyncExecute(
+					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
+							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
+						}
+						return null;
+					})
+			);
+			throw e;
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+			throw e;
+		}
+		// @formatter:on
+	}
+
+	public TransactionRefundRequest rejectRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+			throws Exception {
+		// @formatter:off
+		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
+				.findTransactionRefundRequest(refundRequest.getRequestId(), null, channel.getValue(), null, null)
+				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
+
+		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod());
+
+		try {
+			return executor.rejectRefundTransaction(transactionRefundRequest);
+		} catch (RestException e) {
+			logger.warn("Có lỗi xảy ra khi rejectRefundTransaction.");
+			transactionRefundRequest.setReason(e.getMessage());
+			commandExecutorService.transactionalAsyncExecute(
+					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
+							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
+						}
+						return null;
+					})
+			);
+			throw e;
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+			throw e;
+		}
+		// @formatter:on
+	}
+
+	public TransactionRefundRequest executeRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+			throws Exception {
+		// @formatter:off
+		Transaction parentTransaction = transactionService.findById(refundRequest.getTransactionId());
+		RefundExecutor executor = getRefundExecutor(parentTransaction.getMethod());
+		TransactionRefundRequest transactionRefundRequest = executor.requestRefundTransaction(refundRequest);
+
+		try {
+			return executor.executeRefundTransaction(transactionRefundRequest);
+		} catch (RestException e) {
+			logger.warn("Có lỗi xảy ra khi executeRefundTransaction.");
+			transactionRefundRequest.setReason(e.getMessage());
+			commandExecutorService.transactionalAsyncExecute(
+					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
+							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
+						}
+						return null;
+					})
+			);
+			throw e;
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+			throw e;
+		}
+		// @formatter:on
+	}
+
+	public TransactionRefundRequest retrieveRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+			throws Exception {
+		// @formatter:off
+		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
+				.findTransactionRefundRequest(null, refundRequest.getRequestId(), channel.getValue(), null, null)
+				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND));
+		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod());
+		try {
+			return executor.retrieveRefundTransaction(transactionRefundRequest);
+		} catch (RestException e) {
+			logger.warn("Có lỗi xảy ra khi retrieveRefundTransaction.");
+			transactionRefundRequest.setReason(e.getMessage());
+			commandExecutorService.transactionalAsyncExecute(
+					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
+							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
+						}
+						return null;
+					})
+			);
+			throw e;
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+			throw e;
+		}
+		// @formatter:on
+	}
+
+	protected RefundExecutor getRefundExecutor(String method) {
+		switch (Method.valueOf(method)) {
+		case QRCODE_VA:
+			return qrCodeRefundExecutor;
+		case CARD:
+			return napasRefundExecutor;
+		default:
+			break;
+		}
+		throw new RestException(CommonCode.FEATURE_NOT_AVAILABLE, "Phương thức thanh toán không hỗ trợ hoàn hủy.");
+	}
+
+}

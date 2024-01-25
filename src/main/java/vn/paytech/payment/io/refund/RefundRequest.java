@@ -1,5 +1,7 @@
 package vn.paytech.payment.io.refund;
 
+import javax.validation.constraints.NotBlank;
+
 import org.springframework.util.StringUtils;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -10,14 +12,19 @@ import lombok.NoArgsConstructor;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JConstants.TransactionRefundType;
 import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.io.refund.RefundRequestValidationDefiner.ExecuteRefundRequestValidationDefiner;
+import vn.paytech.payment.io.refund.RefundRequestValidationDefiner.RetrieveRefundRequestValidationDefiner;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class RefundRequest {
 
+	@NotBlank(message = "requestId is required.", groups = ExecuteRefundRequestValidationDefiner.class)
+	@NotBlank(message = "requestId is required.", groups = RetrieveRefundRequestValidationDefiner.class)
 	private String requestId;
 
+	@NotBlank(message = "transactionId is required.", groups = ExecuteRefundRequestValidationDefiner.class)
 	private String transactionId;
 
 	private Long amount;
@@ -33,11 +40,11 @@ public class RefundRequest {
 	private String accountNumber;
 
 	private String note;
-	
+
 	public RefundRequest(String requestId) {
 		this.requestId = requestId;
 	}
-	
+
 	/**
 	 * Default value : REVERT
 	 * 

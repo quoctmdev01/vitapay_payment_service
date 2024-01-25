@@ -2,12 +2,16 @@ package vn.paytech.payment.io.vitapay;
 
 import java.util.Date;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonInclude.Include;
+
 import lombok.Getter;
 import lombok.Setter;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.entity.Invoice;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Transaction;
+import vn.paytech.payment.io.token.SavedTokenVO;
 import vn.paytech.payment.utils.DateUtils;
 
 @Getter
@@ -28,6 +32,9 @@ public class MyPointProductPaymentRequest {
 	private String bank_code;
 	private String card_number_encrypted;
 	private String telco;
+	
+	@JsonInclude(Include.NON_NULL)
+	private SavedTokenVO token;
 	
 	public MyPointProductPaymentRequest() {
 		

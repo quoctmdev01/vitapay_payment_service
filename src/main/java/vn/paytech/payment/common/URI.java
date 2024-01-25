@@ -16,6 +16,8 @@ public class URI {
 	public static final String TOPUP 				= "/topup";
 	public static final String TOPUP_DATA 			= "/topup-data";
 	
+	public static final String REFUND 				= "/refund";
+	
 	public static final String CARD 				= "/card";
 	
 	public static final String WATER 				= "/water";

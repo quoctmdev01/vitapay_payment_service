@@ -66,6 +66,9 @@ public class EpointChannel extends CoreChannel {
 
 	@Autowired
 	PaymentService paymentService;
+	
+	@Value("${epoint.enableRedirect:false}")
+	private boolean enableRedirect;
 
 	@Override
 	public void approve() throws JsonProcessingException, NoSuchAlgorithmException {
@@ -74,6 +77,11 @@ public class EpointChannel extends CoreChannel {
 		callbackMainApi();
 
 		callbackEpoint();
+	}
+	
+	@Override
+	public void ipn() throws Exception {
+		log.info("[EPOINT CHANNEL] Skip ipn.");
 	}
 	
 	@Override
@@ -160,6 +168,11 @@ public class EpointChannel extends CoreChannel {
 		params.put("merchant_transaction_id", order.getRefId());
 		params.put("telco", order.getMoreInfo());
 		params.put("transaction_datetime", new SimpleDateFormat("yyyyMMddhhmmss").format(transaction.getUpdateDate()));
+		
+		if(super.token != null) {
+			params.put("token", mapper.writeValueAsString(super.token));
+		}
+		
 		if (transaction.getStatus().equals(TransactionStatus.APPROVED.name())) {
 			params.put("error_code", "000");
 			params.put("error_message", i18n.msg("000"));
@@ -181,7 +194,7 @@ public class EpointChannel extends CoreChannel {
 
 		if (transaction.getMethod().equalsIgnoreCase(Method.CARD.name())) {
 			// get payment
-			Payment payment = paymentService.findByOrderId(order.getId());
+			Payment payment = paymentService.findById(transaction.getId());
 			String bankCode = transaction.getBankCode();
 			if (bankCode.contains("_")) {
 				bankCode = bankCode.split("\\_")[1];
@@ -205,5 +218,10 @@ public class EpointChannel extends CoreChannel {
 		
 //		log.info("response: " + result);
 
+	}
+	
+	@Override
+	public boolean isEnableRedirect() {
+		return enableRedirect;
 	}
 }

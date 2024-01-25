@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import lombok.extern.slf4j.Slf4j;
 import vn.paytech.payment.common.JCode.TransactionCode;
+import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.entity.Transaction;
@@ -47,8 +48,8 @@ public class TransactionService {
 				() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy giao dịch"));
 	}
 
-	public int countTransactions(String parentId, TransactionType type, TransactionStatus status) {
-		return transactionRepository.countTransactions(parentId, type.name(), status.name());
+	public int countTransactions(String parentId, TransactionType type, Method method, TransactionStatus status) {
+		return transactionRepository.countTransactions(parentId, type.name(), method.name(), status.name());
 	}
 
 	public List<Transaction> findByParentId(String parentId) {
@@ -56,8 +57,10 @@ public class TransactionService {
 		return transactions;
 	}
 
-	public Optional<Transaction> findTransaction(String parentId, TransactionType type, TransactionStatus status) {
-		return transactionRepository.findTransaction(parentId, type.name(), status == null ? null : status.name());
+	public Optional<Transaction> findTransaction(String id, String parentId, String channel, Method method,
+			TransactionType type, TransactionStatus status) {
+		return transactionRepository.findTransaction(id, parentId, channel, method == null ? null : method.name(),
+				type == null ? null : type.name(), status == null ? null : status.name());
 	}
 
 	@Transactional

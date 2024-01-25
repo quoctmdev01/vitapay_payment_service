@@ -1,6 +1,8 @@
 package vn.paytech.payment.common;
 
 import lombok.Getter;
+import vn.paytech.payment.service.tokenization.NapasTokenFacade;
+import vn.paytech.payment.service.tokenization.TokenFacade;
 
 public class JConstants {
 	public static final String WATER = "WATER";
@@ -215,19 +217,19 @@ public class JConstants {
 	}
 
 	public static enum TransactionRefundStatus {
-
+		
 		/**
 		 * Khởi tạo
 		 */
 		CREATED,
 
 		/**
-		 * Đã xác nhận
+		 * Đang hủy hóa đơn
 		 */
 		CONFIRMED,
 
 		/**
-		 * Đang hủy hóa đơn
+		 * Đang hủy với bank
 		 */
 		PENDING,
 
@@ -260,7 +262,7 @@ public class JConstants {
 		 * Kq hủy gd qua bank thất bại
 		 */
 		REFUSE;
-
+		
 	}
 
 	public static enum Method {
@@ -307,4 +309,63 @@ public class JConstants {
 			this.value = value;
 		}
 	}
+
+	public enum TransactionFeeConfigStatus {
+		ACTIVE, INACTIVE
+	}
+
+	public enum BankIssue {
+		NAPAS, MPGS
+	}
+
+	public enum TokenType {
+
+		DOMESTIC_CARD_TOKEN(NapasTokenFacade.class), INTERNATIONAL_CARD_TOKEN(null);
+
+		private final Class<? extends TokenFacade> facadeClass;
+
+		private TokenType(Class<? extends TokenFacade> facadeClass) {
+			this.facadeClass = facadeClass;
+		}
+
+		public Class<? extends TokenFacade> getFacadeClass() {
+			return facadeClass;
+		}
+	}
+
+	public enum CardTokenStatus {
+		CREATED, LINKED, INACTIVE
+	}
+
+	public enum OutboxEventStatus {
+		CREATED, PENDING, COMPLETED, APPROVED, CANCELLED
+	}
+
+	public enum ProviderPromotionStatus {
+		not_exist("not_exist"), generated("generated"), issued("issued"), processing("processing"),
+		consumed("consumed"), evicted("evicted"), expired("expired");
+
+		public final String value;
+
+		private ProviderPromotionStatus(String value) {
+			this.value = value;
+		}
+	}
+
+	public enum PromotionStatus {
+		NOT_APPLICABLE("NOT_APPLICABLE"), NOT_FOUND("NOT_FOUND"), CREATED("CREATED"), AUTHORIZED("AUTHORIZED"),
+		RELOCKED_OK("RELOCKED_OK"), LOCKED("LOCKED"), APPROVED("APPROVED"), REVERTED("REVERTED"), EXPIRED("EXPIRED"),
+		UNLOCKED("UNLOCKED");
+
+		public final String value;
+
+		private PromotionStatus(String value) {
+			this.value = value;
+		}
+	}
+
+	public enum Algorithm {
+		MD5withRSA, SHA1withRSA,
+	}
+
 }

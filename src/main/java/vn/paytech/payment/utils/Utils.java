@@ -23,40 +23,44 @@ import vn.paytech.payment.common.JConstants;
 
 public class Utils {
 	protected static Logger log = LoggerFactory.getLogger(Utils.class.getName());
-	
-	public static boolean checkByRegex(String regex, String str) {
-        Pattern pattern = Pattern.compile(regex);
-        Matcher matcher = pattern.matcher(str);
 
-        return matcher.matches();
-    }
-	
+	public static boolean checkByRegex(String regex, String str) {
+		Pattern pattern = Pattern.compile(regex);
+		Matcher matcher = pattern.matcher(str);
+
+		return matcher.matches();
+	}
+
 	public static boolean isFullname(String fullName) {
 		boolean rs = false;
-		String reg	=	"[^(\\'\\\"@#%^&*=)+{<?>}]{1,}";
-		try{
+		String reg = "[^(\\'\\\"@#%^&*=)+{<?>}]{1,}";
+		try {
 			Pattern part = Pattern.compile(reg);
 			Matcher match = part.matcher(fullName);
-			rs	=	match.matches();
-			if(fullName.length() < 2 || fullName.length() > 100)
+			rs = match.matches();
+			if (fullName.length() < 2 || fullName.length() > 100)
 				rs = false;
-		}catch (Exception e) {
+		} catch (Exception e) {
 			rs = false;
 		}
 		return rs;
 	}
-	
+
 	public static boolean isPhone(String inputString) {
 		boolean rs = false;
-		String reg	=	"^[0-9]{10}$";
-		try{
+		String reg = "^[0-9]{10}$";
+		try {
 			Pattern part = Pattern.compile(reg);
 			Matcher match = part.matcher(inputString);
-			rs	=	match.matches();
-		}catch (Exception e) {
+			rs = match.matches();
+		} catch (Exception e) {
 			rs = false;
 		}
 		return rs;
+	}
+
+	public static boolean isEmpty(Object str) {
+		return !isNotEmpty(str);
 	}
 
 	public static boolean isNotEmpty(Object str) {
@@ -66,13 +70,13 @@ public class Utils {
 			return true;
 		}
 	}
-	
+
 	final static String Action = "Action";
-	
+
 	public static String getBeanAction(String name) {
-        name = name.toLowerCase();
-        return Character.toLowerCase(name.charAt(0)) + name.substring(1) + Action;
-    }
+		name = name.toLowerCase();
+		return Character.toLowerCase(name.charAt(0)) + name.substring(1) + Action;
+	}
 
 	public static String getBeanName(Class clazz) {
 		String className = clazz.getSimpleName();
@@ -86,10 +90,10 @@ public class Utils {
 		String temp = Character.toLowerCase(name.charAt(0)) + name.substring(1) + Provider;
 		return temp;
 	}
-	
+
 	public static String getTransactionType(Class className) {
-        return className.getSimpleName().replace(Action, "").toUpperCase();
-    }
+		return className.getSimpleName().replace(Action, "").toUpperCase();
+	}
 
 	public static boolean isLocal(String env) {
 		return env.contains(JConstants.Env.local.name());
@@ -130,90 +134,93 @@ public class Utils {
 
 		return listWithoutDuplicates;
 	}
-	
+
 	public static String uniqueNumeric(int pow) {
-        int limit = (int) Math.pow(10, pow - 1);
-        SecureRandom secureRandom;
-        try {
-            secureRandom = SecureRandom.getInstance("SHA1PRNG");
-            int secureNumber = secureRandom.nextInt(9 * limit) + limit;
-            return String.valueOf(secureNumber);
-        } catch (NoSuchAlgorithmException e) {
-            e.printStackTrace();
-            return null;
-        }
-    }
-	
+		int limit = (int) Math.pow(10, pow - 1);
+		SecureRandom secureRandom;
+		try {
+			secureRandom = SecureRandom.getInstance("SHA1PRNG");
+			int secureNumber = secureRandom.nextInt(9 * limit) + limit;
+			return String.valueOf(secureNumber);
+		} catch (NoSuchAlgorithmException e) {
+			e.printStackTrace();
+			return null;
+		}
+	}
+
 	private static final Object lock = new Object();
-    private static boolean generating = false;
+	private static boolean generating = false;
+
 	public static String generateTransactionCode() throws NoSuchAlgorithmException {
-        synchronized (lock) {
-            while (generating) {
-                try {
-                    lock.wait();
-                } catch (InterruptedException e) {
-                    // Xử lý ngoại lệ
-                    // ...
-                }
-            }
+		synchronized (lock) {
+			while (generating) {
+				try {
+					lock.wait();
+				} catch (InterruptedException e) {
+					// Xử lý ngoại lệ
+					// ...
+				}
+			}
 
-            generating = true;
+			generating = true;
 
-            // Tạo chuỗi salt ngẫu nhiên
-            String salt = Long.toString(Instant.now().toEpochMilli());
+			// Tạo chuỗi salt ngẫu nhiên
+			String salt = Long.toString(Instant.now().toEpochMilli());
 
-            // Tạo đối tượng MessageDigest với thuật toán SHA-256
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+			// Tạo đối tượng MessageDigest với thuật toán SHA-256
+			MessageDigest digest = MessageDigest.getInstance("SHA-256");
 
-            // Tính toán mã băm từ thời gian hiện tại và salt
-            byte[] hash = digest.digest((Instant.now().toString() + salt).getBytes());
+			// Tính toán mã băm từ thời gian hiện tại và salt
+			byte[] hash = digest.digest((Instant.now().toString() + salt).getBytes());
 
-            // Chuyển đổi mã băm thành chuỗi transCode có 10 ký tự bằng cách sử dụng Base64 encoding
-            String transCode = Base64.getEncoder().encodeToString(hash);
-            transCode = transCode.replaceAll("[^A-Za-z0-9]", ""); // Loại bỏ các ký tự đặc biệt
-            transCode = transCode.substring(0, 10); // Lấy 10 ký tự đầu tiên
+			// Chuyển đổi mã băm thành chuỗi transCode có 10 ký tự bằng cách sử dụng Base64
+			// encoding
+			String transCode = Base64.getEncoder().encodeToString(hash);
+			transCode = transCode.replaceAll("[^A-Za-z0-9]", ""); // Loại bỏ các ký tự đặc biệt
+			transCode = transCode.substring(0, 10); // Lấy 10 ký tự đầu tiên
 
-            generating = false;
-            lock.notifyAll();
+			generating = false;
+			lock.notifyAll();
 
-            return transCode;
-        }
-    }
-	
+			return transCode;
+		}
+	}
+
 	public static String generateTransactionCode(int charNum) throws NoSuchAlgorithmException {
-        synchronized (lock) {
-            while (generating) {
-                try {
-                    lock.wait();
-                } catch (InterruptedException e) {
-                    // Xử lý ngoại lệ
-                    // ...
-                }
-            }
+		synchronized (lock) {
+			while (generating) {
+				try {
+					lock.wait();
+				} catch (InterruptedException e) {
+					// Xử lý ngoại lệ
+					// ...
+				}
+			}
 
-            generating = true;
+			generating = true;
 
-            // Tạo chuỗi salt ngẫu nhiên
-            String salt = Long.toString(Instant.now().toEpochMilli());
+			// Tạo chuỗi salt ngẫu nhiên
+			String salt = Long.toString(Instant.now().toEpochMilli());
 
-            // Tạo đối tượng MessageDigest với thuật toán SHA-256
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+			// Tạo đối tượng MessageDigest với thuật toán SHA-256
+			MessageDigest digest = MessageDigest.getInstance("SHA-256");
 
-            // Tính toán mã băm từ thời gian hiện tại và salt
-            byte[] hash = digest.digest((Instant.now().toString() + salt).getBytes());
+			// Tính toán mã băm từ thời gian hiện tại và salt
+			byte[] hash = digest.digest((Instant.now().toString() + salt).getBytes());
 
-            // Chuyển đổi mã băm thành chuỗi transCode có 10 ký tự bằng cách sử dụng Base64 encoding
-            String transCode = Base64.getEncoder().encodeToString(hash);
-            transCode = transCode.replaceAll("[^A-Za-z0-9]", ""); // Loại bỏ các ký tự đặc biệt
-            
+			// Chuyển đổi mã băm thành chuỗi transCode có 10 ký tự bằng cách sử dụng Base64
+			// encoding
+			String transCode = Base64.getEncoder().encodeToString(hash);
+			transCode = transCode.replaceAll("[^A-Za-z0-9]", ""); // Loại bỏ các ký tự đặc biệt
+
 //            transCode = transCode.substring(0, 10); // Lấy 10 ký tự đầu tiên
 
-            generating = false;
-            lock.notifyAll();
+			generating = false;
+			lock.notifyAll();
 
-            return transCode;
-        }
-    }
+			return transCode;
+		}
+	}
 
 	public static String generateTID() {
 		Long random = Long.valueOf(Utils.uniqueNumeric(5));
@@ -221,56 +228,58 @@ public class Utils {
 	}
 
 	public static boolean isEmpty(CharSequence cs) {
-        return cs == null || cs.length() == 0;
-    }
-	
-	final static String Refund = "RF";
-    public static String getRefundId(String id) {
-        return Refund + id;
-    }
-    
-    /**
-     * Return VND: 15,000,000 đ
-     *
-     * @param number
-     * @return
-     */
-    public static String VND(Long number) {
-        return vnd(number) + " đ";
-    }
-    public static String vnd(Long number) {
-        DecimalFormat df = new DecimalFormat("###,###,###");
-        return df.format(number);
-    }
-    
-    final static String Channel = "Channel";
-    
-    public static String getBeanChannel(String name) {
-        name = name.toLowerCase();
-        String channel = Character.toLowerCase(name.charAt(0)) + name.substring(1) + Channel;
-        return channel;
-    }
+		return cs == null || cs.length() == 0;
+	}
 
-    public static String genUuid() {
+	final static String Refund = "RF";
+
+	public static String getRefundId(String id) {
+		return Refund + id;
+	}
+
+	/**
+	 * Return VND: 15,000,000 đ
+	 *
+	 * @param number
+	 * @return
+	 */
+	public static String VND(Long number) {
+		return vnd(number) + " đ";
+	}
+
+	public static String vnd(Long number) {
+		DecimalFormat df = new DecimalFormat("###,###,###");
+		return df.format(number);
+	}
+
+	final static String Channel = "Channel";
+
+	public static String getBeanChannel(String name) {
+		name = name.toLowerCase();
+		String channel = Character.toLowerCase(name.charAt(0)) + name.substring(1) + Channel;
+		return channel;
+	}
+
+	public static String genUuid() {
 		UUID uuid = UUID.randomUUID();
 		return uuid.toString();
-		
+
 	}
 
 	public static String sortByKeyData(Map<String, Object> map) {
 
-        LinkedHashMap<String, Object> sortedMap = new LinkedHashMap<>();
-        map.entrySet().stream().sorted(Map.Entry.comparingByKey())
-                .forEachOrdered(x -> sortedMap.put(x.getKey(), x.getValue()));
-        String data = "";
+		LinkedHashMap<String, Object> sortedMap = new LinkedHashMap<>();
+		map.entrySet().stream().sorted(Map.Entry.comparingByKey())
+				.forEachOrdered(x -> sortedMap.put(x.getKey(), x.getValue()));
+		String data = "";
 
-        for (Map.Entry<String, Object> entry : sortedMap.entrySet()) {
-            Object value = entry.getValue();
-            if (isNotEmpty(value)) {
-                data = data + value;
-            }
-        }
+		for (Map.Entry<String, Object> entry : sortedMap.entrySet()) {
+			Object value = entry.getValue();
+			if (isNotEmpty(value)) {
+				data = data + value;
+			}
+		}
 
-        return data;
-    }
+		return data;
+	}
 }

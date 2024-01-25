@@ -12,7 +12,6 @@ import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.NamedQuery;
 import javax.persistence.Table;
-import javax.validation.constraints.NotBlank;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -72,6 +71,11 @@ public class Order {
 	private String status;
 	private String type;
 	private String moreInfo;
+	
+	private boolean saveToken;
+	private String token;
+	private String tokenType;
+	
 	private Date createDate;
 	private Date updateDate;
 	

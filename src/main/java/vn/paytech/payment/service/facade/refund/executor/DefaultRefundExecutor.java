@@ -1,8 +1,9 @@
-package vn.paytech.payment.service.facade.refund;
+package vn.paytech.payment.service.facade.refund.executor;
 
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import vn.paytech.payment.client.InvoiceServiceClient;
-import vn.paytech.payment.client.PaymentServiceClient;
+import vn.paytech.payment.client.VcmsServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
@@ -31,8 +32,6 @@ import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailedResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.Rest;
-import vn.paytech.payment.io.TemplateSettingVO;
-import vn.paytech.payment.io.TransactionCreateRequest;
 import vn.paytech.payment.io.refund.RefundRequest;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.OrderService;
@@ -41,6 +40,9 @@ import vn.paytech.payment.service.TransactionService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.command.PaymentCommander;
+import vn.paytech.payment.service.facade.fee.impl.CommonRefundFeeCalculator;
+import vn.paytech.payment.service.facade.fee.io.CalculatePaymentFee;
+import vn.paytech.payment.service.facade.refund.RefundExecutor;
 import vn.paytech.payment.utils.AssertUtil;
 import vn.paytech.payment.utils.CommonUtils;
 
@@ -65,7 +67,10 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	protected CommandExecutorService commandExecutorService;
 
 	@Autowired
-	protected PaymentServiceClient paymentServiceClient;
+	protected CommonRefundFeeCalculator refundFeeCalculator;
+
+	@Autowired
+	protected VcmsServiceClient vcmsServiceClient;
 
 	@Autowired
 	protected InvoiceServiceClient invoiceServiceClient;
@@ -73,55 +78,19 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	@Autowired
 	protected PaymentCommander paymentCommander;
 
-	// --------------------------------------------------
+	// --------------------- CORE ---------------------
 
 	@Override
 	public TransactionRefundRequest requestRefundTransaction(RefundRequest refundRequest) throws Exception {
-		logger.info("[REFUND - REQUEST] Request Refund Transaction[{}]", refundRequest.getTransactionId());
+		logger.info("[REFUND => REQUEST] Request Refund Transaction[{}]", refundRequest.getTransactionId());
 		Transaction parentTransaction = transactionService.findById(refundRequest.getTransactionId());
-
-		long amount = refundRequest.getAmount() == null ? parentTransaction.getAmount()
-				: refundRequest.getAmount().longValue();
-
-		// @formatter:off
-		AssertUtil.isTrue(
-				TransactionStatus.valueOf(parentTransaction.getStatus()) == TransactionStatus.APPROVED, 
-				TransactionCode.TRANSACTION_STATUS_INVALID,
-				"Trạng thái của giao dịch không hợp lệ."
-		);
-		AssertUtil.isTrue(
-				!StringUtils.hasText(parentTransaction.getParentId()), 
-				CommonCode.REQUEST_INVALID,
-				"Giao dịch không phải là giao dịch cha."
-		);
-		AssertUtil.isTrue(
-				amount > 0 && amount <= parentTransaction.getAmount(), 
-				CommonCode.REQUEST_INVALID,
-				"Transaction amount không hợp lệ."
-		);
-		// @formatter:on
-
-		if (!isEnableRefundMultiBill() && refundRequest.getTransactionRefundType() == TransactionRefundType.REVERT) {
-			logger.info("Đang kiểm tra bill có duy nhất 1 hóa đơn không.");
-			try {
-				transactionService.findTransaction(parentTransaction.getId(), TransactionType.PAYMENT, null)
-						.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND,
-								"Không tìm thấy child transaction"));
-			} catch (IncorrectResultSizeDataAccessException e) {
-				logger.info(e.getMessage(), e);
-				throw new RestException(CommonCode.REQUEST_INVALID, "Không hỗ trợ hủy hóa đơn nhiều kỳ.");
-			} catch (Exception e) {
-				throw e;
-			}
-		}
-
 		Order order = orderService.findById(parentTransaction.getRefId());
+		long amount = calculateRefundAmount(refundRequest, parentTransaction, order);
 
-		// Tạo transaction refund request entity
 		Date date = new Date();
 		TransactionRefundRequest transactionRefundRequest = new TransactionRefundRequest();
-
 		transactionRefundRequest.setId(CommonUtils.getNumericUUID());
+		transactionRefundRequest.setRefId(refundRequest.getRequestId());
 		transactionRefundRequest.setTransactionId(refundRequest.getTransactionId());
 		transactionRefundRequest.setStatus(TransactionRefundStatus.CREATED);
 		transactionRefundRequest.setOrderId(parentTransaction.getRefId());
@@ -137,29 +106,20 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		transactionRefundRequest.setCreatedTime(date);
 		transactionRefundRequest.setUpdatedTime(date);
 
-		logger.info("Đang tính phí hoàn.");
-		List<Transaction> refundFeeTransactions = getRefundTransaction(transactionRefundRequest, parentTransaction,
-				order, transactionRefundRequest.getAmount());
+		CalculatePaymentFee calculateRefundFee = calculateRefundFee(transactionRefundRequest, parentTransaction, order);
+		transactionRefundRequest.setUserFee(calculateRefundFee.getUserFee());
+		transactionRefundRequest.setMerchantFee(calculateRefundFee.getMerchantFee());
 
-		// @formatter:off
-		AssertUtil.notEmpty(
-				refundFeeTransactions, 
-				CommonCode.SYSTEM_ERROR,
-				"Không thể lấy giao dịch thu và hoàn phí."
-		);
-		// @formatter:on
+		List<Transaction> refundFeeTransactions = getRefundTransaction(transactionRefundRequest, calculateRefundFee,
+				parentTransaction, order, transactionRefundRequest.getAmount());
 
 		transactionRefundRequest.setRefundFeeTransactions(refundFeeTransactions);
 
 		// @formatter:off
 		commandExecutorService.transactionalExecute(
-				// Check không có yêu cầu nào active
 				doCheckActiveRefundRequest(transactionRefundRequest.getTransactionId()),
-				// Check số tiền đã hoàn không vượt quá tổng tiền
-				doCheckAmountRefundedRequest(transactionRefundRequest, parentTransaction),
-				// Tạo transaction thu phí
+				doCheckAmountRefundedRequest(transactionRefundRequest, parentTransaction, amount),
 				paymentCommander.doPersistTransaction(refundFeeTransactions), 
-				// Tạo entity RefundRequest
 				doPersistTransactionRefundRequest(transactionRefundRequest)
 		);
 		// @formatter:on
@@ -167,46 +127,17 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		return transactionRefundRequest;
 	}
 
-	// --------------------------------------------------
-
 	@Override
 	public TransactionRefundRequest confirmRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
-		logger.info("[REFUND - CONFIRM] TransactionRefundRequest[{}]", refundRequest.getId());
-		Transaction childTransaction = null;
-
+		logger.info("[REFUND => CONFIRM] Confirm TransactionRefundRequest[{}]", refundRequest.getId());
 		switch (refundRequest.getStatus()) {
-		case CREATED:
-			// @formatter:off
-			commandExecutorService.transactionalExecute(
-					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.CONFIRMED)
-			);
-			// @formatter:on
-		case CONFIRMED:
-			if (refundRequest.getType() == TransactionRefundType.REVERT) {
-				childTransaction = transactionService
-						.findTransaction(refundRequest.getTransactionId(), TransactionType.PAYMENT, null)
-						.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND,
-								"Không tìm thấy hóa đơn."));
-			}
-			// @formatter:off
-			try {
-				commandExecutorService.transactionalExecute(
-						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
-						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(childTransaction) : Command.skip("Cancel with provider"),
-						refundRequest.getType() == TransactionRefundType.REVERT ? paymentCommander.doUpdateTransactionStatus(childTransaction, TransactionStatus.REFUNDED) : Command.skip("Update child transaction status -> REFUNDED")
-				);
-			} catch (FailedResultRestException e) {
-				commandExecutorService.transactionalExecute(
-						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.FAILED)
-				);
-				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy sang nhà cung cấp thất bại.");
-			}
-			// @formatter:on
 		case PENDING:
-			// @formatter:off
+			logger.info("[PENDING] TransactionRefundRequest[{}]", refundRequest.getId());
+			// @formatter:off - Hoàn với bank
 			try {
 				commandExecutorService.transactionalExecute(
-						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.WAITING_APPROVE)
+						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.WAITING_APPROVE),
+						doRetrieveCancelResultWithBank(refundRequest)
 				);
 			} catch (FailedResultRestException e) {
 				commandExecutorService.transactionalExecute(
@@ -214,37 +145,82 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				);
 				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, e.getMessage());
 			}
-			// @formatter:on
 			break;
+			// @formatter:on
+		case CREATED:
+			logger.info("[CREATED] TransactionRefundRequest[{}]", refundRequest.getId());
+			// @formatter:off - Khởi tạo TransactionRefundRequest
+			commandExecutorService.transactionalExecute(
+					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.CONFIRMED)
+			);
+			// @formatter:on
+		case CONFIRMED:
+			logger.info("[CONFIRMED] TransactionRefundRequest[{}]", refundRequest.getId());
+			// @formatter:off - Hủy hóa đơn sang nhà cung cấp
+			Transaction childTransaction = null;
+			if (refundRequest.getType() == TransactionRefundType.REVERT) {
+				childTransaction = transactionService
+						.findTransaction(null, refundRequest.getTransactionId(), null, null, TransactionType.PAYMENT, null)
+						.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy hóa đơn."));
+			}
+			try {
+				commandExecutorService.transactionalExecute(
+						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
+						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(childTransaction) : Command.skip("Cancel with provider"),
+						refundRequest.getType() == TransactionRefundType.REVERT ? paymentCommander.doUpdateTransactionStatus(childTransaction, TransactionStatus.REFUNDED) : Command.skip("Update child transaction status -> REFUNDED")
+				);
+			} catch (FailedResultRestException e) {
+				logger.error(e.getMessage(), e);
+				commandExecutorService.transactionalExecute(
+						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.FAILED)
+				);
+				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy sang nhà cung cấp thất bại, " + e.getMessage());
+			}
+			
+			try {
+				commandExecutorService.execute(
+						doCancelWithBank(refundRequest)
+				);
+			} catch (FailedResultRestException e) {
+				commandExecutorService.transactionalExecute(
+						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.REJECTING)
+				);
+				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy với napas thất bại, " + e.getMessage());
+			}
+			
+			commandExecutorService.transactionalExecute(
+					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.WAITING_APPROVE)
+			);
+			break;
+			// @formatter:on
 		default:
-			throw new RestException(CommonCode.REQUEST_INVALID, "Refund request status không hợp lệ.");
+			throw new RestException(CommonCode.REQUEST_INVALID,
+					"RefundRequest status không hợp lệ : " + refundRequest.getStatus());
 		}
 		return refundRequest;
 	}
 
-	// --------------------------------------------------
-
 	@Override
 	public TransactionRefundRequest approveRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
-		logger.info("[REFUND - APPROVE] TransactionRefundRequest[{}]", refundRequest.getId());
+		logger.info("[REFUND => APPROVE] TransactionRefundRequest[{}]", refundRequest.getId());
 		switch (refundRequest.getStatus()) {
 		case APPROVED:
 			return refundRequest;
 		case WAITING_APPROVE:
-			// Lấy giao dịch hoàn tiền và gd thu phí trong db
-			// @formatter:off
+			logger.info("[WAITING_APPROVE] TransactionRefundRequest[{}]", refundRequest.getId());
+			// @formatter:off - Xử lý giao dịch hoàn
 			List<Transaction> refundFeeTransactions = getRefundTransaction(refundRequest);
-			
 			AssertUtil.notEmpty(
 					refundFeeTransactions, 
 					CommonCode.SYSTEM_ERROR,
 					"Không thể lấy giao dịch thu và hoàn phí."
 			);
-			
 			commandExecutorService.transactionalExecute(
 					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.APPROVED),
 					paymentCommander.doProcessMoney(refundFeeTransactions)
 			);
+			// Post Approve
+			postApproveTransactionRefundRequest(refundRequest);
 			// @formatter:on
 			break;
 		default:
@@ -254,18 +230,25 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		return refundRequest;
 	}
 
-	// --------------------------------------------------
-
 	@Override
 	public TransactionRefundRequest executeRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
-		return null;
+		logger.info("[REFUND => EXECUTE] TransactionRefundRequest[{}]", refundRequest.getId());
+		switch (refundRequest.getStatus()) {
+		case CREATED:
+		case CONFIRMED:
+		case PENDING:
+			confirmRefundTransaction(refundRequest);
+		case WAITING_APPROVE:
+		case APPROVED:
+			return approveRefundTransaction(refundRequest);
+		default:
+			return refundRequest;
+		}
 	}
-
-	// --------------------------------------------------
 
 	@Override
 	public TransactionRefundRequest rejectRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
-		logger.info("[REFUND - REJECT] TransactionRefundRequest[{}]", refundRequest.getId());
+		logger.info("[REFUND => REJECT] TransactionRefundRequest[{}]", refundRequest.getId());
 		switch (refundRequest.getStatus()) {
 		case CREATED:
 		case REJECTING:
@@ -277,7 +260,18 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		}
 	}
 
-	// --------------------------------------------------
+	@Override
+	public TransactionRefundRequest retrieveRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
+		logger.info("[REFUND => RETRIEVE] TransactionRefundRequest[{}]", refundRequest.getId());
+		try {
+			executeRefundTransaction(refundRequest);
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+		}
+		return refundRequest;
+	}
+
+	// --------------------- CONFIG ---------------------
 
 	/**
 	 * Cho phép hủy Payment với nhiều hóa đơn không.
@@ -286,56 +280,122 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		return false;
 	}
 
-	// --------------------------------------------------
+	/**
+	 * Cho phép merchant free refund fee
+	 */
+	protected boolean isEnableFreeMerchantRefundFee(Transaction parentTransaction) {
+		return false;
+	}
+
+	// --------------------- FUNCTION ---------------------
+
+	protected void validateRequestRefundTransaction(RefundRequest refundRequest, Transaction parentTransaction) {
+		// @formatter:off
+		AssertUtil.isTrue(
+				TransactionStatus.valueOf(parentTransaction.getStatus()) == TransactionStatus.APPROVED, 
+				CommonCode.REQUEST_INVALID,
+				"Trạng thái của giao dịch không hợp lệ."
+		);
+		AssertUtil.isTrue(
+				!StringUtils.hasText(parentTransaction.getParentId()), 
+				CommonCode.REQUEST_INVALID,
+				"Giao dịch không phải là giao dịch thu tiền."
+		);
+		if (!isEnableRefundMultiBill() && refundRequest.getTransactionRefundType() == TransactionRefundType.REVERT) {
+			logger.info("Đang kiểm tra bill có duy nhất 1 hóa đơn không.");
+			try {
+				transactionService.findTransaction(null, parentTransaction.getId(), null, null, TransactionType.PAYMENT, null)
+						.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy child transaction"));
+			} catch (IncorrectResultSizeDataAccessException e) {
+				logger.info(e.getMessage(), e);
+				throw new RestException(CommonCode.REQUEST_INVALID, "Không hỗ trợ hủy hóa đơn nhiều kỳ.");
+			} catch (Exception e) {
+				throw e;
+			}
+		}
+		// @formatter:on
+	}
+
+	protected long calculateRefundAmount(RefundRequest refundRequest, Transaction parentTransaction, Order order) {
+		long refundableAmount = Math.max(
+				parentTransaction.getAmount() - Optional.ofNullable(parentTransaction.getDiscount()).orElse(0l), 0);
+		long amount = Optional.ofNullable(refundRequest.getAmount()).orElse(refundableAmount).longValue();
+		AssertUtil.isTrue(refundableAmount > 0, CommonCode.REQUEST_INVALID,
+				"Số tiền không hợp lệ, giao dịch không đủ điều kiện refund.");
+		AssertUtil.isTrue(amount > 0 && amount <= refundableAmount, CommonCode.REQUEST_INVALID,
+				"Số tiền không hợp lệ.");
+		return amount;
+	}
+
+	protected CalculatePaymentFee calculateRefundFee(TransactionRefundRequest refundRequest,
+			Transaction parentTransaction, Order order) {
+		logger.info("Đang tính phí hoàn.");
+		CalculatePaymentFee calculateRefundFee = refundFeeCalculator.calculatePaymentFee(refundRequest.getAmount(), 0l,
+				refundRequest.getMethod(), refundRequest.getChannel());
+		if (isEnableFreeMerchantRefundFee(parentTransaction)) {
+			calculateRefundFee.setMerchantFee(0l);
+		}
+		return calculateRefundFee;
+	}
 
 	/**
-	 * Tính và tạo transaction refund (transient)
+	 * Tính và khởi tạo transaction refund (transient)
 	 * 
 	 * <p>
 	 * Gồm giao dịch refund và refund_fee
 	 * </p>
 	 */
 	protected List<Transaction> getRefundTransaction(TransactionRefundRequest refundRequest,
-			Transaction parentTransaction, Order order, long amount) {
+			CalculatePaymentFee calculateRefundFee, Transaction parentTransaction, Order order, long amount) {
+		logger.info("Đang tạo gd hoàn & phí hoàn.");
 		List<Transaction> result = new ArrayList<Transaction>();
-
-		long userFee = 0;
-		long merchantFee = 0;
-
-		if (isHasChildApprove(parentTransaction)) {
-			// Tính phí và tạo transaction
-			TemplateSettingVO templateSettingVO = paymentServiceClient
-					.getTemplateSettingByChannelAndMethod(parentTransaction.getMethod(), amount, order.getChannel());
-			if (templateSettingVO == null) {
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Không thể lấy cấu hình phí.");
-			}
-
-			userFee = getRefundFeeFromTemplateSettingForUser(templateSettingVO, amount);
-			merchantFee = getRefundFeeFromTemplateSettingForMerchant(templateSettingVO, amount);
-
+		Date date = new Date();
+		if (calculateRefundFee.getMerchantFee() > 0) {
 			Long merchantId = transactionRefundRequestService.findMerchantIdByUsername(order.getChannel())
 					.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR,
 							"Không tìm thấy merchant id khi khởi tạo giao dịch thu phí hoàn tiền."));
-
-			Transaction merchantFeeTransaction = new Transaction(new TransactionCreateRequest(order.getId(),
-					parentTransaction.getBankCode(), parentTransaction.getChannel(), parentTransaction.getToUserId(),
-					merchantId, merchantFee, 0l, FeeType.FREE.name(), TransferType.INSTANT.name(),
-					TransactionStatus.PENDING, parentTransaction.getMethod(), TransactionType.REFUND_FEE.name(),
-					parentTransaction.getId()));
+			Transaction merchantFeeTransaction = new Transaction();
+			merchantFeeTransaction.setStatus(TransactionStatus.PENDING);
+			merchantFeeTransaction.setParentId(parentTransaction.getId());
+			merchantFeeTransaction.setFromUserId(parentTransaction.getToUserId());
+			merchantFeeTransaction.setToUserId(merchantId);
+			merchantFeeTransaction.setAmount(calculateRefundFee.getMerchantFee());
+			merchantFeeTransaction.setFee(0l);
+			merchantFeeTransaction.setDiscount(0l);
+			merchantFeeTransaction.setType(TransactionType.REFUND_FEE.name());
+			merchantFeeTransaction.setMethod(parentTransaction.getMethod());
+			merchantFeeTransaction.setBankCode(parentTransaction.getBankCode());
+			merchantFeeTransaction.setTransferType(TransferType.INSTANT.name());
+			merchantFeeTransaction.setChannel(parentTransaction.getChannel());
+			merchantFeeTransaction.setRefId(order.getId());
+			merchantFeeTransaction.setCreateDate(date);
+			merchantFeeTransaction.setUpdateDate(date);
+			merchantFeeTransaction.setVerifyCount(0);
+			merchantFeeTransaction.setFee(0l);
+			merchantFeeTransaction.setFeeType(FeeType.FREE.name());
 			result.add(merchantFeeTransaction);
 		}
 
-		Transaction refundTransaction = new Transaction(new TransactionCreateRequest(order.getId(),
-				parentTransaction.getBankCode(), parentTransaction.getChannel(), parentTransaction.getToUserId(),
-				parentTransaction.getFromUserId(), amount, userFee, FeeType.RECEIVER.name(),
-				TransferType.INSTANT.name(), TransactionStatus.PENDING, parentTransaction.getMethod(),
-				TransactionType.REFUND.name(), parentTransaction.getId()));
-
+		Transaction refundTransaction = new Transaction();
+		refundTransaction.setStatus(TransactionStatus.PENDING);
+		refundTransaction.setParentId(parentTransaction.getId());
+		refundTransaction.setFromUserId(parentTransaction.getToUserId());
+		refundTransaction.setToUserId(parentTransaction.getFromUserId());
+		refundTransaction.setAmount(amount + calculateRefundFee.getUserFee());
+		refundTransaction.setFee(0l);
+		refundTransaction.setDiscount(0l);
+		refundTransaction.setType(TransactionType.REFUND.name());
+		refundTransaction.setMethod(parentTransaction.getMethod());
+		refundTransaction.setBankCode(parentTransaction.getBankCode());
+		refundTransaction.setTransferType(TransferType.INSTANT.name());
+		refundTransaction.setChannel(parentTransaction.getChannel());
+		refundTransaction.setRefId(order.getId());
+		refundTransaction.setCreateDate(date);
+		refundTransaction.setUpdateDate(date);
+		refundTransaction.setVerifyCount(0);
+		refundTransaction.setFee(0l);
+		refundTransaction.setFeeType(FeeType.FREE.name());
 		result.add(refundTransaction);
-
-		refundRequest.setUserFee(userFee);
-		refundRequest.setMerchantFee(merchantFee);
-
 		return result;
 	}
 
@@ -356,42 +416,17 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	}
 
 	/**
-	 * Tính phí hoàn cho user
+	 * Xử lý sau khi approve TransactionRefundRequest
 	 */
-	protected Long getRefundFeeFromTemplateSettingForUser(TemplateSettingVO templateSettingVO, Long amount) {
-		Long fee = 0L;
-		if (templateSettingVO != null) {
-			// tính phí theo công thức
-			// @formatter:off
-			double feeDouble = (templateSettingVO.getRefundFee() * amount / 100.0 - templateSettingVO.getRefundProcessingFee())
-											* (templateSettingVO.getUserRefundFeePercent() / 100.0);
-			// @formatter:on
-			// làm tròn lên
-			fee = feeDouble >= 0 ? (long) Math.ceil(feeDouble) : (long) Math.floor(feeDouble);
-		}
-		return fee;
+	protected void postApproveTransactionRefundRequest(TransactionRefundRequest refundRequest) {
+		// @formatter:off
+		commandExecutorService.asyncExecute(
+				doNotifyPostApproveTransactionRefundRequest(refundRequest)
+		);
+		// @formatter:on
 	}
 
-	/**
-	 * Tính phí hoàn cho merchant
-	 */
-	protected Long getRefundFeeFromTemplateSettingForMerchant(TemplateSettingVO templateSettingVO, Long amount) {
-		Long fee = 0L;
-
-		if (templateSettingVO != null) {
-			// tính phí theo công thức
-			// @formatter:off
-			double feeDouble = (templateSettingVO.getRefundFee() * amount / 100.0 - templateSettingVO.getRefundProcessingFee())
-											* (1 - (templateSettingVO.getUserRefundFeePercent() / 100.0));
-			// @formatter:on
-			// làm tròn lên
-			fee = feeDouble >= 0 ? (long) Math.ceil(feeDouble) : (long) Math.floor(feeDouble);
-		}
-
-		return fee;
-	}
-
-	// --------------------------------------------------
+	// --------------------- COMMAND ---------------------
 
 	/**
 	 * Lưu TransactionRefundRequest
@@ -455,12 +490,12 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 * @throws RestException : khi phát hiện số tiền hoàn vượt quá
 	 */
 	protected NamedCommand<Void> doCheckAmountRefundedRequest(TransactionRefundRequest refundRequest,
-			Transaction parentTransaction) {
+			Transaction parentTransaction, long refundableAmount) {
 		// @formatter:off
 		return Command.withName("Check amount refunded request với transaction id : " + parentTransaction.getId()).command(() -> {
 			long refundedAmount = transactionRefundRequestService.getRefundAmountByTransactionAndStatus(parentTransaction.getId(), TransactionRefundStatus.APPROVED);
 			AssertUtil.isTrue(
-					refundedAmount + refundRequest.getAmount() <= parentTransaction.getAmount(), 
+					refundedAmount + refundRequest.getAmount() <= refundableAmount, 
 					CommonCode.REQUEST_INVALID,
 					"Không thể tạo thêm Refund Request với số tiền hoàn vượt quá " + (parentTransaction.getAmount() - refundedAmount)
 			);
@@ -521,6 +556,20 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	}
 
 	/**
+	 * Hoàn hủy giao dịch với bank
+	 */
+	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
+		return Command.skip("Cancel With Bank.");
+	}
+
+	/**
+	 * Hoàn hủy giao dịch với bank
+	 */
+	protected NamedCommand<Void> doRetrieveCancelResultWithBank(TransactionRefundRequest refundRequest) {
+		return Command.skip("Retrieve Refund Transaction With Bank.");
+	}
+
+	/**
 	 * Xóa giao dịch hoàn tiền thu phí và cập nhật refundRequest status thành reject
 	 */
 	protected NamedCommand<Void> doRejectRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
@@ -569,10 +618,15 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		});
 	}
 
-	protected boolean isHasChildApprove(Transaction parentTransaction) {
-		return transactionService.countTransactions(parentTransaction.getId(), TransactionType.PAYMENT,
-				TransactionStatus.APPROVED) != 0;
+	/**
+	 * Refund Record Request sang vcms
+	 */
+	protected NamedCommand<Void> doNotifyPostApproveTransactionRefundRequest(TransactionRefundRequest refundRequest) {
+		// @formatter:off
+		return Command.withName("Notify Vcms Post Approve TransactionRefundRequest.").command(() -> {
+			vcmsServiceClient.refundRecord(refundRequest.getId(), refundRequest.getTransactionId(), refundRequest.getAmount() + refundRequest.getUserFee());
+			return null;
+		});
+		// @formatter:on
 	}
-	// --------------------------------------------------
-
 }

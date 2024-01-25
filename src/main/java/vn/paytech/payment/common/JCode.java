@@ -102,8 +102,10 @@ public class JCode {
 		MERCHANT_NAME_INVALID("401"), MERCHANT_CODE_INVALID("402"), INVOICE_PAID("403"), MERCHANT_ERROR("404"),
 		PHONE_INVALID("405"), TRANSACTION_STATUS_INVALID("406"), GIFTCODE_LOCKED("407"), GIFTCODE_NOTFOUND("408"),
 		EVN_HN_OVER_PAYMENT_LIMIT("409"), IMEDIA_TOPUP_ERROR("410"), SYSTEM_MAINTAIN("411"), TELCO_MAINTAIN("412"),
-		MERCHANT_CUSTOMER_INVALID("413"), MERCHANT_CUSTOMER_NOT_FOUND("414"), MERCHANT_PENDING("421"),
-		INVOICE_NOTFOUND("422"),
+		INVOICE_EXPIRED("413"), TRANSACTION_NOT_PROCESS("414"), TRANSACTION_DUPLICATE("415"), MERCHANT_TIMEOUT("416"),
+		BALANCE_NOT_ENOUGH("417"), SERVICE_NOT_SUPPORT("418"), TRANSACTION_FAILED("419"),
+		MERCHANT_CUSTOMER_NOT_FOUND("420"), MERCHANT_PENDING("421"), INVOICE_NOTFOUND("422"),
+		MERCHANT_CUSTOMER_INVALID("423"), GIFTCODE_NOT_VALID("424"),
 
 		BACK_TO_CREATE_TRANSACTION("499");
 
@@ -115,14 +117,13 @@ public class JCode {
 
 		@Override
 		public String getCode() {
-			return this.code;
+			return code;
 		}
 
 		@Override
 		public String getName() {
 			return this.name();
 		}
-
 	}
 
 	public static enum EvnSpcProviderCode implements ServiceResponseCode {
@@ -338,4 +339,31 @@ public class JCode {
 			return this.name();
 		}
 	}
+
+	public static enum PromotionCode implements ServiceResponseCode {
+		CANNOT_LOCK_VOUCHER("2000"), VOUCHER_NOT_LOCKED("2001"), VOUCHER_ALREADY_CONSUMED("2002"),
+		TRANS_ID_NOT_CORRECT("2003"), TRANS_IS_PROCESSING("2004"), VOUCHER_NOT_ISSUED("2005"),
+		VOUCHER_IS_EVICTED("2006"), UUID_EXISTS("2007"), UUID_NOT_FOUND("2008"), VOUCHER_IN_USED("2009"),
+		TRANSACTION_HAS_NO_VOUCHER("2010"), VOUCHER_IS_NOT_GENERATED("2011"), PARTNER_IS_NOT_CORRECT("2012"),
+		VOUCHER_EXPIRED("2013"), EXPIRED_TIME_NOT_VALID("2014"), UUID_ALREADY_DONE("2015"), PAYER_ID_NOT_MATCH("2016"),
+		VOUCHER_CODE_NOT_MATCH("2699"), DATA_NULL("2799"), DATA_INVALID("2899"), STATUS_UNKNOWN("2999"),;
+
+		public final String code;
+
+		PromotionCode(String code) {
+			this.code = code;
+		}
+
+		@Override
+		public String getCode() {
+			return null;
+		}
+
+		@Override
+		public String getName() {
+			// TODO Auto-generated method stub
+			return null;
+		}
+	}
+
 }
