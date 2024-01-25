@@ -150,7 +150,7 @@ public class NapasPaymentFacade {
 
 	@Value("${napas.authorize.htmlForm.redirectUrl}")
 	protected String htmlFormRedirectUrl;
-	
+
 	@Value("${payment.module.approvePromotions:false}")
 	protected boolean approvePromotions;
 
@@ -441,6 +441,8 @@ public class NapasPaymentFacade {
 		authorizeVO.setId(payment.getId());
 		authorizeVO.setBankCode(payment.getBankCode());
 		authorizeVO.setAmount(parentTransaction.getAmount());
+		authorizeVO.setFee(parentTransaction.getFee());
+		authorizeVO.setFee(parentTransaction.getDiscount());
 		authorizeVO.setMethod(payment.getMethod());
 		authorizeVO.setStatus(payment.getStatus());
 		authorizeVO.setRedirectHtml(redirectHtml);
