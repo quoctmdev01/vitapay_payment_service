@@ -343,7 +343,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		logger.info("Đang tạo gd hoàn & phí hoàn.");
 		List<Transaction> result = new ArrayList<Transaction>();
 		Date date = new Date();
-		if (calculateRefundFee.getMerchantFee() > 0) {
+		if (calculateRefundFee.getMerchantFee() != 0) {
 			Long merchantId = transactionRefundRequestService.findMerchantIdByUsername(order.getChannel())
 					.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR,
 							"Không tìm thấy merchant id khi khởi tạo giao dịch thu phí hoàn tiền."));
