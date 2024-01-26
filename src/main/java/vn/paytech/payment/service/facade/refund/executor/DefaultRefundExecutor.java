@@ -9,9 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import vn.paytech.payment.client.InvoiceServiceClient;
 import vn.paytech.payment.client.VcmsServiceClient;
@@ -32,7 +30,6 @@ import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailedResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.Rest;
-import vn.paytech.payment.io.refund.RefundRequest;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.TransactionRefundRequestService;
@@ -43,6 +40,8 @@ import vn.paytech.payment.service.command.PaymentCommander;
 import vn.paytech.payment.service.facade.fee.impl.CommonRefundFeeCalculator;
 import vn.paytech.payment.service.facade.fee.io.CalculatePaymentFee;
 import vn.paytech.payment.service.facade.refund.RefundExecutor;
+import vn.paytech.payment.service.facade.refund.config.ProductRefundConfigFactory;
+import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
 import vn.paytech.payment.utils.AssertUtil;
 import vn.paytech.payment.utils.CommonUtils;
 
@@ -64,9 +63,6 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	protected TransactionRefundRequestService transactionRefundRequestService;
 
 	@Autowired
-	protected CommandExecutorService commandExecutorService;
-
-	@Autowired
 	protected CommonRefundFeeCalculator refundFeeCalculator;
 
 	@Autowired
@@ -78,6 +74,12 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	@Autowired
 	protected PaymentCommander paymentCommander;
 
+	@Autowired
+	protected CommandExecutorService commandExecutorService;
+
+	@Autowired
+	protected ProductRefundConfigFactory productRefundConfigFactory;
+
 	// --------------------- CORE ---------------------
 
 	@Override
@@ -87,6 +89,8 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		Order order = orderService.findById(parentTransaction.getRefId());
 		long amount = calculateRefundAmount(refundRequest, parentTransaction, order);
 
+		productRefundConfigFactory.getRefundValidatorConfig(order.getProviderCode()).validate(refundRequest, order, parentTransaction);
+		
 		Date date = new Date();
 		TransactionRefundRequest transactionRefundRequest = new TransactionRefundRequest();
 		transactionRefundRequest.setId(CommonUtils.getNumericUUID());
@@ -267,13 +271,6 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	// --------------------- CONFIG ---------------------
 
 	/**
-	 * Cho phép hủy Payment với nhiều hóa đơn không.
-	 */
-	protected boolean isEnableRefundMultiBill() {
-		return false;
-	}
-
-	/**
 	 * Cho phép merchant free refund fee
 	 */
 	protected boolean isEnableFreeMerchantRefundFee(Transaction parentTransaction) {
@@ -281,33 +278,6 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	}
 
 	// --------------------- FUNCTION ---------------------
-
-	protected void validateRequestRefundTransaction(RefundRequest refundRequest, Transaction parentTransaction) {
-		// @formatter:off
-		AssertUtil.isTrue(
-				TransactionStatus.valueOf(parentTransaction.getStatus()) == TransactionStatus.APPROVED, 
-				CommonCode.REQUEST_INVALID,
-				"Trạng thái của giao dịch không hợp lệ."
-		);
-		AssertUtil.isTrue(
-				!StringUtils.hasText(parentTransaction.getParentId()), 
-				CommonCode.REQUEST_INVALID,
-				"Giao dịch không phải là giao dịch thu tiền."
-		);
-		if (!isEnableRefundMultiBill() && refundRequest.getTransactionRefundType() == TransactionRefundType.REVERT) {
-			logger.info("Đang kiểm tra bill có duy nhất 1 hóa đơn không.");
-			try {
-				transactionService.findTransaction(null, parentTransaction.getId(), null, null, TransactionType.PAYMENT, null)
-						.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy child transaction"));
-			} catch (IncorrectResultSizeDataAccessException e) {
-				logger.info(e.getMessage(), e);
-				throw new RestException(CommonCode.REQUEST_INVALID, "Không hỗ trợ hủy hóa đơn nhiều kỳ.");
-			} catch (Exception e) {
-				throw e;
-			}
-		}
-		// @formatter:on
-	}
 
 	protected long calculateRefundAmount(RefundRequest refundRequest, Transaction parentTransaction, Order order) {
 		long refundableAmount = Math.max(

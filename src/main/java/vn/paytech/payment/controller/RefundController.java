@@ -16,11 +16,11 @@ import lombok.extern.slf4j.Slf4j;
 import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.URI;
-import vn.paytech.payment.io.refund.RefundRequest;
-import vn.paytech.payment.io.refund.RefundRequestValidationDefiner.ExecuteRefundRequestValidationDefiner;
-import vn.paytech.payment.io.refund.RefundRequestValidationDefiner.RetrieveRefundRequestValidationDefiner;
 import vn.paytech.payment.security.ChannelAuthenticatorService;
 import vn.paytech.payment.service.facade.refund.RefundFacade;
+import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
+import vn.paytech.payment.service.facade.refund.valueobj.RefundRequestValidationDefiner.ExecuteRefundRequestValidationDefiner;
+import vn.paytech.payment.service.facade.refund.valueobj.RefundRequestValidationDefiner.RetrieveRefundRequestValidationDefiner;
 import vn.paytech.payment.utils.AssertUtil;
 
 @RestController

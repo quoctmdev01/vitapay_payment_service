@@ -203,7 +203,7 @@ public class NapasPaymentFacade {
 		cardToken.setUpdateDate(date);
 
 		Merchant merchant = merchantService.findMerchant(null, authenticatedChannel.name(), Status.ACTIVE)
-				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy thông tin merchant."));
+				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
 
 		// @formatter:off
 		commandExecutorService.transactionalExecute(
@@ -236,24 +236,21 @@ public class NapasPaymentFacade {
 			NapasAuthorizeRequest request) throws Exception {
 		CardToken cardToken = cardTokenService
 				.findById(authenticatorService.decrypt(request.getToken(), authenticatedChannel))
-				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy token."));
+				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
 		Merchant merchant = merchantService.findMerchant(null, authenticatedChannel.name(), Status.ACTIVE)
-				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy thông tin merchant."));
+				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
 		// @formatter:off
 		AssertUtil.isTrue(
 				cardToken.getCustomerId().equals(order.getPayerId()), 
-				CommonCode.REQUEST_INVALID, 
-				"Token payer id không hợp lệ."
+				CommonCode.REQUEST_INVALID
 		);
 		AssertUtil.isTrue(
 				cardToken.getTokenType() == TokenType.DOMESTIC_CARD_TOKEN, 
-				CommonCode.REQUEST_INVALID, 
-				"Loại token không hợp lệ."
+				CommonCode.REQUEST_INVALID
 		);
 		AssertUtil.isTrue(
 				cardToken.getStatus() == CardTokenStatus.LINKED, 
-				CommonCode.REQUEST_INVALID, 
-				"Trạng thái Token không hợp lệ."
+				CommonCode.REQUEST_INVALID
 		);
 		AssertUtil.isTrue(
 				merchant.isDomesticCardToken(), 
@@ -261,8 +258,7 @@ public class NapasPaymentFacade {
 		);
 		AssertUtil.isTrue(
 				AuthenticatedChannel.getByName(cardToken.getChannel()) == authenticatedChannel, 
-				CommonCode.REQUEST_INVALID, 
-				"Token channel không hợp lệ."
+				CommonCode.REQUEST_INVALID
 		);
 		NapasAuthorizeCredential authorizeCredential = new NapasAuthorizeCredential();
 		BeanUtils.copyProperties(request, authorizeCredential);
@@ -503,8 +499,7 @@ public class NapasPaymentFacade {
 			payment = paymentService.findById(ipnRequest.getPaymentId());
 			parentTransaction = transactionService.findById(payment.getId());
 			napasPayment = napasPaymentService.findById(payment.getId())
-					.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND,
-							"Không tìm thấy thông tin giao dịch Napas."));
+					.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND));
 
 			// @formatter:off - VERIFY
 			commandExecutorService.transactionalExecute(

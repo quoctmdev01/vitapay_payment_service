@@ -1,4 +1,4 @@
-package vn.paytech.payment.io.refund;
+package vn.paytech.payment.service.facade.refund.valueobj;
 
 public interface RefundRequestValidationDefiner {
 

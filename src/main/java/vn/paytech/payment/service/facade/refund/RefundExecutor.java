@@ -1,7 +1,7 @@
 package vn.paytech.payment.service.facade.refund;
 
 import vn.paytech.payment.entity.TransactionRefundRequest;
-import vn.paytech.payment.io.refund.RefundRequest;
+import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
 
 public interface RefundExecutor {
 

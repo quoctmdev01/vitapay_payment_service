@@ -20,6 +20,7 @@ import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.SaveDataException;
 import vn.paytech.payment.io.TransactionCreateRequest;
 import vn.paytech.payment.repository.TransactionRepository;
+import vn.paytech.payment.service.facade.refund.valueobj.TransactionAggregateProjection;
 
 @Service
 @Slf4j
@@ -50,6 +51,12 @@ public class TransactionService {
 
 	public int countTransactions(String parentId, TransactionType type, Method method, TransactionStatus status) {
 		return transactionRepository.countTransactions(parentId, type.name(), method.name(), status.name());
+	}
+
+	public List<TransactionAggregateProjection> findTransactionAggregateProjection(String orderId, String parentId,
+			TransactionType type, Method method, String channel) {
+		return transactionRepository.findTransactionAggregateProjection(orderId, parentId,
+				type != null ? type.name() : null, method != null ? method.name() : null, channel);
 	}
 
 	public List<Transaction> findByParentId(String parentId) {

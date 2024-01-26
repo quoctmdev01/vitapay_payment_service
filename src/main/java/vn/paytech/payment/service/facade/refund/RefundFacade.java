@@ -15,13 +15,13 @@ import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
-import vn.paytech.payment.io.refund.RefundRequest;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.TransactionRefundRequestService;
 import vn.paytech.payment.service.TransactionService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.facade.refund.executor.NapasRefundExecutor;
 import vn.paytech.payment.service.facade.refund.executor.QrCodeRefundExecutor;
+import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
 
 @Service
 @RequiredArgsConstructor

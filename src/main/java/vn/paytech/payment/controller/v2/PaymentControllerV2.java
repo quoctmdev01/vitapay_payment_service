@@ -23,11 +23,11 @@ import vn.paytech.payment.controller.BaseController;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.emoney.QRCodeRequest;
 import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
-import vn.paytech.payment.io.refund.RefundRequest;
 import vn.paytech.payment.io.vitapay.ConfirmRefundTransactionRequest;
 import vn.paytech.payment.io.vitapay.ExecuteRefundTransactionRequest;
 import vn.paytech.payment.service.facade.payment.QrCodePaymentFacade;
 import vn.paytech.payment.service.facade.refund.executor.QrCodeRefundExecutor;
+import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
 
 @RestController
 @RequestMapping(URI.PAYMENT_SERVICE + URI.API + URI.V2)
