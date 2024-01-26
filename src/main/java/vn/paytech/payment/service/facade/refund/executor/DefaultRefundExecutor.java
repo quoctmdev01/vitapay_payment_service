@@ -169,7 +169,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			} catch (FailedResultRestException e) {
 				logger.error(e.getMessage(), e);
 				commandExecutorService.transactionalExecute(
-						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.FAILED)
+						doRejectRefundTransaction(refundRequest, TransactionRefundStatus.FAILED)
 				);
 				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy sang nhà cung cấp thất bại, " + e.getMessage());
 			}
@@ -249,7 +249,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		switch (refundRequest.getStatus()) {
 		case CREATED:
 		case REJECTING:
-			commandExecutorService.transactionalExecute(doRejectRefundTransaction(refundRequest));
+			commandExecutorService.transactionalExecute(doRejectRefundTransaction(refundRequest, TransactionRefundStatus.REJECTED));
 			return refundRequest;
 		default:
 			throw new RestException(CommonCode.REQUEST_INVALID,
@@ -543,18 +543,15 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	/**
 	 * Xóa giao dịch hoàn tiền thu phí và cập nhật refundRequest status thành reject
 	 */
-	protected NamedCommand<Void> doRejectRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
-		return Command.withName("Reject TransactionRefundRequest[" + refundRequest.getId() + "]").command(() -> {
+	protected NamedCommand<Void> doRejectRefundTransaction(TransactionRefundRequest refundRequest, TransactionRefundStatus status) throws Exception {
+		// @formatter:off
+		return Command.withName("Reject TransactionRefundRequest[" + refundRequest.getId() + "] -> " + status.name()).command(() -> {
 			List<Transaction> refundFeeTransactions = getRefundTransaction(refundRequest);
-
-			// @formatter:off
 			AssertUtil.notEmpty(
 					refundFeeTransactions, 
 					CommonCode.SYSTEM_ERROR, 
 					"Không tìm thấy Refund Fee Transactions"
 			);
-			// @formatter:on
-
 			refundRequest.setStatus(TransactionRefundStatus.REJECTED);
 			refundRequest.setUpdatedTime(new Date());
 			refundRequest.setRefundFeeTransactions(null);
@@ -565,6 +562,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			transactionService.deleteTransactions(refundFeeTransactions);
 			return null;
 		});
+		// @formatter:on
 	}
 
 	/**
