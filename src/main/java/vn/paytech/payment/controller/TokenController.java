@@ -1,5 +1,6 @@
 package vn.paytech.payment.controller;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -40,7 +41,7 @@ public class TokenController extends BaseController {
 
 	@Autowired
 	private ChannelAuthenticatorService channelAuthenticatorService;
-	
+
 	@Autowired
 	private Validator validator;
 
@@ -60,7 +61,6 @@ public class TokenController extends BaseController {
 	public ResponseEntity<?> retrieveTokens(
 			@RequestHeader(name = "traceId", required = true) String traceId,
 			@RequestHeader(name = "channel", required = true) String channel,
-			@RequestHeader(name = "requestTime", required = true) long requestTime,
 			@RequestHeader(name = "signature", required = true) String signature,
 			@RequestBody String retrieveTokenRequestDto) throws Exception {
 		RetrieveTokenRequest retrieveTokenRequest = validateRequest(retrieveTokenRequestDto, RetrieveTokenRequest.class);
@@ -107,7 +107,8 @@ public class TokenController extends BaseController {
 	// @formatter:on
 
 	private TokenFacade getTokenFacade(TokenType tokenType) {
-		return applicationContext.getBean(tokenType.getFacadeClass());
+		return applicationContext.getBean(Optional.ofNullable(tokenType.getFacadeClass())
+				.orElseThrow(() -> new RestException(CommonCode.FEATURE_NOT_AVAILABLE)));
 	}
 
 	public <T> T validateRequest(String data, Class<T> valueType) {
