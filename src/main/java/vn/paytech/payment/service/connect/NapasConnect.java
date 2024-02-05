@@ -40,7 +40,7 @@ import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.entity.NapasPayment;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
-import vn.paytech.payment.exception.result.FailedResultRestException;
+import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.napas.NapasAuthorizationRequest;
 import vn.paytech.payment.io.napas.NapasAuthorizeCredential;
@@ -141,7 +141,7 @@ public class NapasConnect {
 			logger.info(e.getMessage(), e);
 		}
 		if (oauthResponse == null) {
-			throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT,
+			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT,
 					"Không thể kết nối xác thực với nhà cung cấp, hãy thử lại sau.");
 		}
 
@@ -353,7 +353,7 @@ public class NapasConnect {
 			refundRequestDto.setTransaction(napasTransaction);
 			refundRequestDto.setChannel(authorizeChannel);
 		} catch (Exception e) {
-			throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, "Khởi tạo request thất bại.");
+			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, "Khởi tạo request thất bại.");
 		}
 
 		HttpEntity<NapasRefundRequest> requestEntity = new HttpEntity<>(refundRequestDto);

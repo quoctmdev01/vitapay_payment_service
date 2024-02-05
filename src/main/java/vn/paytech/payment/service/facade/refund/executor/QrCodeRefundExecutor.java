@@ -17,7 +17,7 @@ import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
-import vn.paytech.payment.exception.result.FailedResultRestException;
+import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.emoney.RefundVAResponse;
 import vn.paytech.payment.io.vitapay.ConfirmRefundTransactionRequest;
@@ -163,7 +163,7 @@ public class QrCodeRefundExecutor extends DefaultRefundExecutor {
 				case "NEW":
 					break;
 				case "REJ":
-					throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT,
+					throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT,
 							"Emoney trả về kết quả RevertDeposit status : " + response.getReverseDeposit().getStatus());
 				default:
 					throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT,
@@ -172,7 +172,7 @@ public class QrCodeRefundExecutor extends DefaultRefundExecutor {
 				return null;
 			case "FAI":
 			case "INV":
-				throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT,
+				throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT,
 						"Emoney trả về kết quả thất bại : " + response.getCode() + ", message : "
 								+ response.getMessage() + ", reason : " + response.getReason());
 			case "BUS":

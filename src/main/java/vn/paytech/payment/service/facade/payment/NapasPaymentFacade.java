@@ -67,7 +67,7 @@ import vn.paytech.payment.entity.Promotion;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
-import vn.paytech.payment.exception.result.FailedResultRestException;
+import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.AuthorizeVO;
 import vn.paytech.payment.io.TransactionBean;
@@ -150,6 +150,9 @@ public class NapasPaymentFacade {
 
 	@Value("${napas.authorize.htmlForm.redirectUrl}")
 	protected String htmlFormRedirectUrl;
+
+	@Value("${socket-service.redirectUrl}")
+	private String redirectUrl;
 
 	@Value("${napas.selfVerify:true}")
 	protected boolean enableSelfVerify;
@@ -423,7 +426,7 @@ public class NapasPaymentFacade {
 						doDeleteNapasPaymentOutboxEvent(outboxEventFuture)
 				);
 				payBill(payment, invoices, corePromotion, channelOrder);
-			} catch (FailedResultRestException e) {
+			} catch (FailureResultRestException e) {
 				logger.error(e.getMessage(), e);
 				redirectUrl = socketServiceClient.generateRedirectUrl(PaymentResultCode.FAILED, "Giao dịch thất bại.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
 				commandExecutorService.asyncExecute(
@@ -532,9 +535,10 @@ public class NapasPaymentFacade {
 			// @formatter:on
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
-			return channelOrder.isEnableRedirect() ? order.getBackUrl()
-					: socketServiceClient.generateRedirectUrl(PaymentResultCode.PENDING, "Giao dịch đang được xử lý.",
-							order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
+			return socketServiceClient.generateRedirectUrl(
+					channelOrder.isEnableRedirect() ? order.getBackUrl() : redirectUrl, PaymentResultCode.PENDING,
+					"Giao dịch đang được xử lý.", order, parentTransaction.getId(), payment.getAmount(),
+					payment.getMethod());
 		}
 
 		CompletableFuture<CardToken> encryptTokenFuture = CompletableFuture.completedFuture(null);
@@ -551,7 +555,7 @@ public class NapasPaymentFacade {
 			}
 			invoices = executePayment(order, payment, napasPayment, parentTransaction, childTransactions);
 			// @formatter:on
-		} catch (FailedResultRestException e) {
+		} catch (FailureResultRestException e) {
 			logger.error(e.getMessage(), e);
 			// @formatter:off - FAILED
 			commandExecutorService.transactionalAsyncExecute(
@@ -562,15 +566,17 @@ public class NapasPaymentFacade {
 					doDeleteNapasPaymentOutboxEvent(outboxEventFuture)
 			);
 			// @formatter:on
-			return socketServiceClient.generateRedirectUrl(PaymentResultCode.FAILED,
+			return socketServiceClient.generateRedirectUrl(
+					channelOrder.isEnableRedirect() ? order.getBackUrl() : redirectUrl, PaymentResultCode.FAILED,
 					Optional.ofNullable(ipnData.getMessage()).orElse("Giao dịch thất bại."), order,
 					parentTransaction.getId(), payment.getAmount(), payment.getMethod(),
 					StringUtils.hasText(ipnData.getMessage()));
 		} catch (RestException e) {
 			logger.error(e.getMessage(), e);
-			return channelOrder.isEnableRedirect() ? order.getBackUrl()
-					: socketServiceClient.generateRedirectUrl(PaymentResultCode.PENDING, "Giao dịch đang được xử lý.",
-							order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
+			return socketServiceClient.generateRedirectUrl(
+					channelOrder.isEnableRedirect() ? order.getBackUrl() : redirectUrl, PaymentResultCode.PENDING,
+					"Giao dịch đang được xử lý.", order, parentTransaction.getId(), payment.getAmount(),
+					payment.getMethod());
 		}
 
 		try {
@@ -591,9 +597,9 @@ public class NapasPaymentFacade {
 		// PAY BILL
 		payBill(payment, invoices, corePromotion, channelOrder);
 
-		return channelOrder.isEnableRedirect() ? order.getReturnUrl()
-				: socketServiceClient.generateRedirectUrl(PaymentResultCode.OK, "Giao dịch thành công.", order,
-						parentTransaction.getId(), payment.getAmount(), payment.getMethod());
+		return socketServiceClient.generateRedirectUrl(
+				channelOrder.isEnableRedirect() ? order.getReturnUrl() : redirectUrl, PaymentResultCode.OK,
+				"Giao dịch thành công.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
 	}
 
 	/**
@@ -680,7 +686,7 @@ public class NapasPaymentFacade {
 			break;
 		case "FAILURE":
 		case "ERROR":
-			throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, ipnData.getMessage());
+			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, ipnData.getMessage());
 		default:
 			throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT);
 		}
@@ -724,7 +730,7 @@ public class NapasPaymentFacade {
 			NapasRetrieveResponse response = napasConnect.retrieve(napasPayment);
 			try {
 				retrieveNapasRetrieveResponse(response, parentTransaction, payment, napasPayment);
-			} catch (FailedResultRestException e) {
+			} catch (FailureResultRestException e) {
 				commandExecutorService.transactionalExecute(
 						promotionVOs.isEmpty() ? Command.skip("Unlock voucher.") : doUnlockVoucher(corePromotion),
 						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
@@ -798,7 +804,7 @@ public class NapasPaymentFacade {
 			);
 			break;
 		case "FAILURE":
-			throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT);
+			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT);
 		default:
 			throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT);
 		}
@@ -824,6 +830,15 @@ public class NapasPaymentFacade {
 			sb.append('*');
 		}
 		return sb.toString();
+	}
+
+	protected String generateIpnUrl(String url, PaymentResultCode code) {
+		try {
+			UriComponentsBuilder.fromHttpUrl(url).queryParam("payment-result", code.getCode()).build().toUriString();
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+		}
+		return url;
 	}
 
 	// ------------------- COMMANDS ------------------

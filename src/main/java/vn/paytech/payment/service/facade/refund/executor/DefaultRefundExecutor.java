@@ -27,7 +27,7 @@ import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
-import vn.paytech.payment.exception.result.FailedResultRestException;
+import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.Rest;
 import vn.paytech.payment.service.CommandExecutorService;
@@ -143,7 +143,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.WAITING_APPROVE),
 						doRetrieveCancelResultWithBank(refundRequest)
 				);
-			} catch (FailedResultRestException e) {
+			} catch (FailureResultRestException e) {
 				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.REJECTING)
 				);
@@ -166,7 +166,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
 						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(refundRequest) : Command.skip("Cancel with provider")
 				);
-			} catch (FailedResultRestException e) {
+			} catch (FailureResultRestException e) {
 				logger.error(e.getMessage(), e);
 				commandExecutorService.transactionalExecute(
 						doRejectRefundTransaction(refundRequest, TransactionRefundStatus.FAILED)
@@ -178,7 +178,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				commandExecutorService.execute(
 						doCancelWithBank(refundRequest)
 				);
-			} catch (FailedResultRestException e) {
+			} catch (FailureResultRestException e) {
 				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.REJECTING)
 				);
@@ -506,7 +506,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			case "009": // FEATURE_NOT_AVAILABLE
 			case "802": // INVOICE_NOT_FOUND
 			case "803": // INVOICE_STATUS_INVALID
-				throw new FailedResultRestException(WalletCode.INVOICE_SERVICE_FAILED_RESULT,
+				throw new FailureResultRestException(WalletCode.INVOICE_SERVICE_FAILED_RESULT,
 						"Hệ thống trả về mã lỗi thất bại (" + response.getStatus() + ") khi hủy hóa đơn.");
 			case "414": // MERCHANT_CUSTOMER_NOT_FOUND
 			case "603": // PROVIDER_FAILED_RESULT

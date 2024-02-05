@@ -48,7 +48,7 @@ public class RefundFacade {
 			throws Exception {
 		// @formatter:off
 		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
-				.findTransactionRefundRequest(refundRequest.getRequestId(), null, channel.getValue(), null, null)
+				.findTransactionRefundRequest(null, refundRequest.getRequestId(), channel.getValue(), null, null)
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
 
 		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod());
@@ -78,7 +78,7 @@ public class RefundFacade {
 			throws Exception {
 		// @formatter:off
 		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
-				.findTransactionRefundRequest(refundRequest.getRequestId(), null, channel.getValue(), null, null)
+				.findTransactionRefundRequest(null, refundRequest.getRequestId(), channel.getValue(), null, null)
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
 		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod());
 
@@ -107,7 +107,7 @@ public class RefundFacade {
 			throws Exception {
 		// @formatter:off
 		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
-				.findTransactionRefundRequest(refundRequest.getRequestId(), null, channel.getValue(), null, null)
+				.findTransactionRefundRequest(null, refundRequest.getRequestId(), channel.getValue(), null, null)
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
 
 		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod());

@@ -137,11 +137,19 @@ public class SocketServiceClient extends BaseServiceClient {
 
 	// @formatter:off
 	public String generateRedirectUrl(PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method) {
-		return generateRedirectUrl(resultCode, message, order, transactionId, amount, method, false);
+		return generateRedirectUrl(redirectUrl, resultCode, message, order, transactionId, amount, method, false);
 	}
 	
 	public String generateRedirectUrl(PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method, boolean forceMessage) {
-		return UriComponentsBuilder.fromHttpUrl(redirectUrl).queryParam("code", resultCode.getCode())
+		return generateRedirectUrl(redirectUrl, resultCode, message, order, transactionId, amount, method, forceMessage);
+	}
+	
+	public String generateRedirectUrl(String url, PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method) {
+		return generateRedirectUrl(url, resultCode, message, order, transactionId, amount, method, false);
+	}
+	
+	public String generateRedirectUrl(String url, PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method, boolean forceMessage) {
+		return UriComponentsBuilder.fromHttpUrl(url).queryParam("code", resultCode.getCode())
 				.queryParam("message", message).queryParam("transaction_id", transactionId)
 				.queryParam("order_id", order.getId()).queryParam("transaction_amount", amount)
 				.queryParam("payment_method", method)

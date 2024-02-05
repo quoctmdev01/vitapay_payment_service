@@ -10,7 +10,7 @@ import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.entity.NapasPayment;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
-import vn.paytech.payment.exception.result.FailedResultRestException;
+import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.napas.NapasRefundResponse;
 import vn.paytech.payment.service.NapasPaymentService;
@@ -55,7 +55,7 @@ public class NapasRefundExecutor extends DefaultRefundExecutor {
 				}
 				return null;
 			case "FAILURE":
-				throw new FailedResultRestException(ProviderCode.PROVIDER_FAILED_RESULT);
+				throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT);
 			default:
 				throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT);
 			}

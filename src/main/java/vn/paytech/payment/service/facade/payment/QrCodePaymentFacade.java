@@ -41,7 +41,7 @@ import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
-import vn.paytech.payment.exception.result.FailedResultRestException;
+import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.io.TemplateSettingVO;
 import vn.paytech.payment.io.TransactionCreateRequest;
 import vn.paytech.payment.io.emoney.EmoneyIpnResponse;
@@ -209,7 +209,7 @@ public class QrCodePaymentFacade {
 				
 				
 				// @formatter:on
-			} catch (FailedResultRestException e) {
+			} catch (FailureResultRestException e) {
 				errorCode = WalletCode.DUPLICATE_REQUEST;
 				errorMessage = "Trùng mã giao dịch, vui lòng kiểm tra lại!";
 			}
@@ -265,7 +265,7 @@ public class QrCodePaymentFacade {
 						doCreateRequestRefund(invalidPayment, order)
 				);
 				// @formatter:on
-			} catch (FailedResultRestException e) {
+			} catch (FailureResultRestException e) {
 				errorCode = WalletCode.DUPLICATE_REQUEST;
 				errorMessage = "Trùng mã giao dịch, vui lòng kiểm tra lại!";
 			}
@@ -388,7 +388,7 @@ public class QrCodePaymentFacade {
 						doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
 				);
 				// @formatter:on
-			} catch (FailedResultRestException e) {
+			} catch (FailureResultRestException e) {
 				errorCode = WalletCode.DUPLICATE_REQUEST;
 				errorMessage = "Trùng mã giao dịch, vui lòng kiểm tra lại!";
 			}
@@ -596,7 +596,7 @@ public class QrCodePaymentFacade {
 		return Command.withName("Check payment duplicate ipn").command(() -> {
 			int rs = paymentService.countPaymentByRefIdAndOrderId(refId, orderId, null);
 			if (rs > 1) {
-				throw new FailedResultRestException(WalletCode.DUPLICATE_REQUEST, "Trùng mã giao dịch, vui lòng kiểm tra lại!");
+				throw new FailureResultRestException(WalletCode.DUPLICATE_REQUEST, "Trùng mã giao dịch, vui lòng kiểm tra lại!");
 			}
 			return null;
 		});
