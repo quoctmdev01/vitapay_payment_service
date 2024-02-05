@@ -536,9 +536,11 @@ public class NapasPaymentFacade {
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
 			return socketServiceClient.generateRedirectUrl(
-					channelOrder.isEnableRedirect() ? order.getBackUrl() : redirectUrl, PaymentResultCode.PENDING,
-					"Giao dịch đang được xử lý.", order, parentTransaction.getId(), payment.getAmount(),
-					payment.getMethod());
+					Optional.ofNullable(channelOrder).flatMap(c -> Optional.of(c.isEnableRedirect())).orElse(false)
+							? order.getBackUrl()
+							: redirectUrl,
+					PaymentResultCode.PENDING, "Giao dịch đang được xử lý.", order, parentTransaction.getId(),
+					payment.getAmount(), payment.getMethod());
 		}
 
 		CompletableFuture<CardToken> encryptTokenFuture = CompletableFuture.completedFuture(null);
