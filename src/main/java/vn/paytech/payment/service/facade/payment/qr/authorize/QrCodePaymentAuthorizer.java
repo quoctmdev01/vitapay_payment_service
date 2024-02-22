@@ -53,10 +53,10 @@ public class QrCodePaymentAuthorizer {
 	protected final OrderService orderService;
 	protected final UserService userService;
 	protected final QRCodeResourceService qrCodeResourceService;
-	
+
 	protected final EMoneyServiceClient emoneyServiceClient;
 	protected final PaymentServiceClient paymentServiceClient;
-	
+
 	protected final PaymentFeeFacade paymentFeeFacade;
 	protected final CommandExecutorService commandExecutorService;
 	protected final PaymentCommander paymentCommander;
@@ -149,7 +149,7 @@ public class QrCodePaymentAuthorizer {
 		responseEMoney.setOperationExpiryTime(templateSettingVO.getTemplateMerchantMapping().getOperationExpiryTime());
 		responseEMoney.setTransaction(parentTransaction);
 		// @formatter:on
-		
+
 		return responseEMoney;
 	}
 
@@ -208,9 +208,7 @@ public class QrCodePaymentAuthorizer {
 		merchantFeeTransaction.setCreateDate(date);
 		merchantFeeTransaction.setUpdateDate(date);
 		merchantFeeTransaction.setVerifyCount(0);
-		merchantFeeTransaction.setFee(calculatePaymentFee.getUserFee());
-		merchantFeeTransaction
-				.setFeeType(calculatePaymentFee.getUserFee() > 0 ? FeeType.SENDER.name() : FeeType.FREE.name());
+		merchantFeeTransaction.setFeeType(FeeType.FREE.name());
 		return merchantFeeTransaction;
 	}
 

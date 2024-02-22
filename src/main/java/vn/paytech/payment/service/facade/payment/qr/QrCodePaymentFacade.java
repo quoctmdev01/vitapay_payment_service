@@ -14,8 +14,8 @@ import vn.paytech.payment.service.facade.payment.qr.execute.QrCodePaymentExecuto
 @RequiredArgsConstructor
 public class QrCodePaymentFacade {
 
-	protected QrCodePaymentAuthorizer qrCodePaymentAuthorizer;
-	protected QrCodePaymentExecutor qrCodePaymentExecutor;
+	protected final QrCodePaymentAuthorizer qrCodePaymentAuthorizer;
+	protected final QrCodePaymentExecutor qrCodePaymentExecutor;
 
 	public EmoneyIpnResponse qrCodeVaIPN(QRCodeVAIPNRequest request) throws Exception {
 		return qrCodePaymentExecutor.execute(request);

@@ -105,7 +105,7 @@ public class QrCodePaymentExecutor {
 			invoices = approvePayment(request, order, payment, parentTransaction, qrCodeResource, channelOrder);
 		} catch (EmoneyQrCodeMistakenPaymentException e) {
 			logger.error(e.getMessage(), e);
-			recordMistakenPayment(request, order, payment, parentTransaction, e.getPaymentStatus());
+			recordMistakenPayment(request, order, payment, parentTransaction, e.getPaymentStatus(), e.getMessage());
 			commandExecutorService.asyncExecute(
 					doRedirectClient(e.getPaymentResultCode(), e.getMessage(), order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
 			);
@@ -144,29 +144,29 @@ public class QrCodePaymentExecutor {
 			Transaction parentTransaction, QRCodeResource qrCodeResource, CoreChannel channelOrder)
 			throws RestException, Exception {
 		// @formatter:off - Check thanh toán nhầm
-		if (request.getAmount() != payment.getAmount()) {
-			logger.warn("[QRCODE IPN ERROR : AMOUNT_INVALID] - IPN Amount [{}] != Payment Amount [{}].", request.getAmount(), parentTransaction.getAmount());
-			throw new EmoneyQrCodeMistakenPaymentException(PaymentStatus.AMOUNT_INVALID, EmoneyIpnResponseCode.WOA, PaymentResultCode.AMOUNT_INVALID, WalletCode.DUPLICATE_REQUEST);
+		if (request.getAmount().longValue() != payment.getAmount().longValue()) {
+			logger.warn("[QRCODE IPN ERROR : AMOUNT_INVALID] - IPN Amount [{}] != Payment Amount [{}].", request.getAmount(), payment.getAmount());
+			throw new EmoneyQrCodeMistakenPaymentException(PaymentStatus.AMOUNT_INVALID, EmoneyIpnResponseCode.WOA, PaymentResultCode.AMOUNT_INVALID, PaymentCode.AMOUNT_INVALID, "Giao dịch sai số tiền");
 		}
 		
 		if (order.getStatus().equals(OrderStatus.TIMEOUT.name()) || order.getStatus().equals(OrderStatus.QRCODE_TIMEOUT.name())) { 
 			logger.warn("[QRCODE IPN ERROR : ORDER_TIMEOUT] - Thanh toán đơn hàng đã quá hạn.");
-			throw new EmoneyQrCodeMistakenPaymentException(PaymentStatus.OVERDUE, EmoneyIpnResponseCode.EOP, PaymentResultCode.OVERDUE_PAYMENT, PaymentCode.OVERDUE_PAYMENT);
+			throw new EmoneyQrCodeMistakenPaymentException(PaymentStatus.OVERDUE, EmoneyIpnResponseCode.EOP, PaymentResultCode.OVERDUE_PAYMENT, PaymentCode.OVERDUE_PAYMENT, "Thanh toán quá hạn");
 		}
 		
 		if (order.getStatus().equals(OrderStatus.CANCEL_BY_WEBVIEW_USER.name())) { 
 			logger.warn("[QRCODE IPN ERROR : CANCEL_BY_WEBVIEW_USER] - Thanh toán đơn hàng đã bị hủy.");
-			throw new EmoneyQrCodeMistakenPaymentException(PaymentStatus.ORDER_CANCELLED, EmoneyIpnResponseCode.DUP, PaymentResultCode.FAILED, PaymentCode.ORDER_CANCELLED);
+			throw new EmoneyQrCodeMistakenPaymentException(PaymentStatus.ORDER_CANCELLED, EmoneyIpnResponseCode.EOP, PaymentResultCode.FAILED, PaymentCode.ORDER_CANCELLED, "Đơn hàng đã bị hủy trước đó");
 		}
 		
 		if (!payment.getStatus().equals(PaymentStatus.VA_QRCODE_CREATED_SUCCESS.name())) { 
 			logger.warn("[QRCODE IPN ERROR : DUPLICATE_PAYMENT] - Thanh toán nhiều lần.");
-			throw new EmoneyQrCodeMistakenPaymentException(PaymentStatus.DUPLICATE_PAYMENT, EmoneyIpnResponseCode.DUP, PaymentResultCode.FAILED, WalletCode.DUPLICATE_PAYMENT);
+			throw new EmoneyQrCodeMistakenPaymentException(PaymentStatus.DUPLICATE_PAYMENT, EmoneyIpnResponseCode.DUP, PaymentResultCode.FAILED, WalletCode.DUPLICATE_PAYMENT, "Thanh toán nhiều lần");
 		}
 		
 		if (!request.getAccountNumber().equals(qrCodeResource.getAccountNumber())) {
 			logger.warn("[QRCODE IPN ERROR : IPN_ACCOUNT_NUMBER_INVALID] - Thanh toán sai số tài khoản.");
-			throw new EmoneyQrCodeMistakenPaymentException(PaymentStatus.IPN_ACCOUNT_NUMBER_INVALID, EmoneyIpnResponseCode.NOF, PaymentResultCode.FAILED, PaymentCode.IPN_ACCOUNT_NUMBER_INVALID);
+			throw new EmoneyQrCodeMistakenPaymentException(PaymentStatus.IPN_ACCOUNT_NUMBER_INVALID, EmoneyIpnResponseCode.NOF, PaymentResultCode.FAILED, PaymentCode.IPN_ACCOUNT_NUMBER_INVALID, "Sai số tài khoản");
 		}
 		// @formatter:on
 
@@ -207,7 +207,7 @@ public class QrCodePaymentExecutor {
 	}
 
 	protected void recordMistakenPayment(QRCodeVAIPNRequest request, Order order, Payment payment,
-			Transaction parentTransaction, PaymentStatus paymentStatus) {
+			Transaction parentTransaction, PaymentStatus paymentStatus, String reason) {
 		try {
 			logger.warn("Đang process mistaken transaction [{}].", paymentStatus);
 			// @formatter:off - Init Payment & Transaction
@@ -225,7 +225,7 @@ public class QrCodePaymentExecutor {
 			invalidTransaction.setAmount(request.getAmount());
 			invalidTransaction.setFee(0l);
 			invalidTransaction.setStatus(TransactionStatus.PENDING);
-			invalidTransaction.setNote("Giao dịch sai số tiền.");
+			invalidTransaction.setNote(reason);
 			invalidTransaction.setCreateDate(date);
 			invalidTransaction.setUpdateDate(date);
 			// @formatter:on
