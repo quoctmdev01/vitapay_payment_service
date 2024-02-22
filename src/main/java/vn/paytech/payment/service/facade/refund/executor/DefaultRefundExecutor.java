@@ -182,7 +182,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.REJECTING)
 				);
-				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy với napas thất bại, " + e.getMessage());
+				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy qua bank thất bại, " + e.getMessage());
 			}
 			
 			commandExecutorService.transactionalExecute(
