@@ -50,6 +50,7 @@ import vn.paytech.payment.service.facade.payment.qr.execute.exception.EmoneyQrCo
 import vn.paytech.payment.service.facade.refund.RefundFacade;
 import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
 import vn.paytech.payment.utils.AssertUtil;
+import vn.paytech.payment.utils.CommonUtils;
 
 @RequiredArgsConstructor
 @Component
@@ -315,8 +316,8 @@ public class QrCodePaymentExecutor {
 		// @formatter:off
 		return Command.withName("Request Refund Tự Động.").command(() -> {
 			try {
-				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(null, payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), AuthenticatedChannel.getByName(order.getChannel()));
-				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getId()), AuthenticatedChannel.getByName(order.getChannel()));
+				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), AuthenticatedChannel.getByName(order.getChannel()));
+				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), AuthenticatedChannel.getByName(order.getChannel()));
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
 			}
