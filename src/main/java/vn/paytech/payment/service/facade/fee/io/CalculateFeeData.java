@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class CalculatePaymentFee {
+public class CalculateFeeData {
 	
 	private long amount;
 	private long paymentAmount;
