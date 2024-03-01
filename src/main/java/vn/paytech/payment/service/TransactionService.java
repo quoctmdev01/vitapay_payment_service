@@ -49,10 +49,6 @@ public class TransactionService {
 				() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy giao dịch"));
 	}
 
-	public int countTransactions(String parentId, TransactionType type, Method method, TransactionStatus status) {
-		return transactionRepository.countTransactions(parentId, type.name(), method.name(), status.name());
-	}
-
 	public List<TransactionAggregateProjection> findTransactionAggregateProjection(String orderId, String parentId,
 			TransactionType type, Method method, String channel) {
 		return transactionRepository.findTransactionAggregateProjection(orderId, parentId,

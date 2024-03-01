@@ -2,7 +2,9 @@ package vn.paytech.payment.service.facade.refund.executor;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -38,10 +40,12 @@ import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.command.PaymentCommander;
 import vn.paytech.payment.service.facade.fee.impl.CommonRefundFeeCalculator;
-import vn.paytech.payment.service.facade.fee.io.CalculatePaymentFee;
+import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
 import vn.paytech.payment.service.facade.refund.RefundExecutor;
-import vn.paytech.payment.service.facade.refund.config.ProductRefundConfigFactory;
+import vn.paytech.payment.service.facade.refund.validator.ProductRefundConfigFactory;
 import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
+import vn.paytech.payment.service.facade.refund.valueobj.TransactionAggregateData;
+import vn.paytech.payment.service.facade.refund.valueobj.TransactionAggregateProjection;
 import vn.paytech.payment.utils.AssertUtil;
 import vn.paytech.payment.utils.CommonUtils;
 
@@ -89,8 +93,6 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		Order order = orderService.findById(parentTransaction.getRefId());
 		long amount = calculateRefundAmount(refundRequest, parentTransaction, order);
 
-		productRefundConfigFactory.getRefundValidatorConfig(order.getProviderCode()).validate(refundRequest, order, parentTransaction);
-		
 		Date date = new Date();
 		TransactionRefundRequest transactionRefundRequest = new TransactionRefundRequest();
 		transactionRefundRequest.setId(CommonUtils.getNumericUUID());
@@ -110,13 +112,14 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		transactionRefundRequest.setCreatedTime(date);
 		transactionRefundRequest.setUpdatedTime(date);
 
-		CalculatePaymentFee calculateRefundFee = calculateRefundFee(transactionRefundRequest, parentTransaction, order);
+		TransactionAggregateData transactionAggregateData = getTransactionAggregateData(transactionRefundRequest, order,
+				parentTransaction, amount);
+		validate(transactionAggregateData);
+		CalculateFeeData calculateRefundFee = calculateRefundFee(transactionAggregateData);
 		transactionRefundRequest.setUserFee(calculateRefundFee.getUserFee());
 		transactionRefundRequest.setMerchantFee(calculateRefundFee.getMerchantFee());
 
-		List<Transaction> refundFeeTransactions = getRefundTransaction(transactionRefundRequest, calculateRefundFee,
-				parentTransaction, order, transactionRefundRequest.getAmount());
-
+		List<Transaction> refundFeeTransactions = getRefundTransaction(transactionAggregateData, calculateRefundFee);
 		transactionRefundRequest.setRefundFeeTransactions(refundFeeTransactions);
 
 		// @formatter:off
@@ -249,7 +252,8 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		switch (refundRequest.getStatus()) {
 		case CREATED:
 		case REJECTING:
-			commandExecutorService.transactionalExecute(doRejectRefundTransaction(refundRequest, TransactionRefundStatus.REJECTED));
+			commandExecutorService
+					.transactionalExecute(doRejectRefundTransaction(refundRequest, TransactionRefundStatus.REJECTED));
 			return refundRequest;
 		default:
 			throw new RestException(CommonCode.REQUEST_INVALID,
@@ -268,17 +272,11 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		return refundRequest;
 	}
 
-	// --------------------- CONFIG ---------------------
-
-	/**
-	 * Cho phép merchant free refund fee
-	 */
-	protected boolean isEnableFreeMerchantRefundFee(Transaction parentTransaction) {
-		return false;
-	}
-
 	// --------------------- FUNCTION ---------------------
 
+	/**
+	 * Amount = Request.amount orElse parentTransaction.amount
+	 */
 	protected long calculateRefundAmount(RefundRequest refundRequest, Transaction parentTransaction, Order order) {
 		long refundableAmount = Math.max(
 				parentTransaction.getAmount() - Optional.ofNullable(parentTransaction.getDiscount()).orElse(0l), 0);
@@ -290,15 +288,41 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		return amount;
 	}
 
-	protected CalculatePaymentFee calculateRefundFee(TransactionRefundRequest refundRequest,
-			Transaction parentTransaction, Order order) {
-		logger.info("Đang tính phí hoàn.");
-		CalculatePaymentFee calculateRefundFee = refundFeeCalculator.calculatePaymentFee(refundRequest.getAmount(), 0l,
-				refundRequest.getMethod(), refundRequest.getChannel());
-		if (isEnableFreeMerchantRefundFee(parentTransaction)) {
-			calculateRefundFee.setMerchantFee(0l);
+	/**
+	 * Lấy dữ liệu tổng hợp
+	 */
+	protected TransactionAggregateData getTransactionAggregateData(TransactionRefundRequest refundRequest, Order order,
+			Transaction parentTransaction, long refundAmount) {
+		List<TransactionAggregateProjection> transactionAggregateProjections = transactionService
+				.findTransactionAggregateProjection(parentTransaction.getRefId(), parentTransaction.getId(),
+						TransactionType.PAYMENT, null, parentTransaction.getChannel());
+		Map<String, Long> datas = new HashMap<>();
+		int count = 0;
+		for (TransactionAggregateProjection projection : transactionAggregateProjections) {
+			datas.put(projection.getStatus(), projection.getCount());
+			count += projection.getCount();
 		}
-		return calculateRefundFee;
+		return new TransactionAggregateData(refundRequest, order, parentTransaction, refundAmount, datas, count);
+	}
+
+	protected void validate(TransactionAggregateData transactionAggregateData) {
+		productRefundConfigFactory.getRefundValidatorConfig(transactionAggregateData.getOrder().getProviderCode())
+				.validate(transactionAggregateData);
+	}
+
+	protected CalculateFeeData calculateRefundFee(TransactionAggregateData transactionAggregateData) {
+		// @formatter:off
+		logger.info("Đang tính phí hoàn.");
+		if (transactionAggregateData.getDatas().get(TransactionStatus.APPROVED.name()) == 0) {
+			return new CalculateFeeData();
+		}
+		return refundFeeCalculator.calculateFee(
+				transactionAggregateData.getTransactionRefundRequest().getAmount(), 
+				0l,
+				transactionAggregateData.getTransactionRefundRequest().getMethod(),
+				transactionAggregateData.getTransactionRefundRequest().getChannel()
+		);
+		// @formatter:on
 	}
 
 	/**
@@ -308,29 +332,30 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 * Gồm giao dịch refund và refund_fee
 	 * </p>
 	 */
-	protected List<Transaction> getRefundTransaction(TransactionRefundRequest refundRequest,
-			CalculatePaymentFee calculateRefundFee, Transaction parentTransaction, Order order, long amount) {
+	protected List<Transaction> getRefundTransaction(TransactionAggregateData transactionAggregateData,
+			CalculateFeeData calculateRefundFee) {
 		logger.info("Đang tạo gd hoàn & phí hoàn.");
 		List<Transaction> result = new ArrayList<Transaction>();
 		Date date = new Date();
 		if (calculateRefundFee.getMerchantFee() != 0) {
-			Long merchantId = transactionRefundRequestService.findMerchantIdByUsername(order.getChannel())
+			Long merchantId = transactionRefundRequestService
+					.findMerchantIdByUsername(transactionAggregateData.getOrder().getChannel())
 					.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR,
 							"Không tìm thấy merchant id khi khởi tạo giao dịch thu phí hoàn tiền."));
 			Transaction merchantFeeTransaction = new Transaction();
 			merchantFeeTransaction.setStatus(TransactionStatus.PENDING);
-			merchantFeeTransaction.setParentId(parentTransaction.getId());
-			merchantFeeTransaction.setFromUserId(parentTransaction.getToUserId());
+			merchantFeeTransaction.setParentId(transactionAggregateData.getParentTransaction().getId());
+			merchantFeeTransaction.setFromUserId(transactionAggregateData.getParentTransaction().getToUserId());
 			merchantFeeTransaction.setToUserId(merchantId);
 			merchantFeeTransaction.setAmount(calculateRefundFee.getMerchantFee());
 			merchantFeeTransaction.setFee(0l);
 			merchantFeeTransaction.setDiscount(0l);
 			merchantFeeTransaction.setType(TransactionType.REFUND_FEE.name());
-			merchantFeeTransaction.setMethod(parentTransaction.getMethod());
-			merchantFeeTransaction.setBankCode(parentTransaction.getBankCode());
+			merchantFeeTransaction.setMethod(transactionAggregateData.getParentTransaction().getMethod());
+			merchantFeeTransaction.setBankCode(transactionAggregateData.getParentTransaction().getBankCode());
 			merchantFeeTransaction.setTransferType(TransferType.INSTANT.name());
-			merchantFeeTransaction.setChannel(parentTransaction.getChannel());
-			merchantFeeTransaction.setRefId(order.getId());
+			merchantFeeTransaction.setChannel(transactionAggregateData.getParentTransaction().getChannel());
+			merchantFeeTransaction.setRefId(transactionAggregateData.getOrder().getId());
 			merchantFeeTransaction.setCreateDate(date);
 			merchantFeeTransaction.setUpdateDate(date);
 			merchantFeeTransaction.setVerifyCount(0);
@@ -341,18 +366,19 @@ public class DefaultRefundExecutor implements RefundExecutor {
 
 		Transaction refundTransaction = new Transaction();
 		refundTransaction.setStatus(TransactionStatus.PENDING);
-		refundTransaction.setParentId(parentTransaction.getId());
-		refundTransaction.setFromUserId(parentTransaction.getToUserId());
-		refundTransaction.setToUserId(parentTransaction.getFromUserId());
-		refundTransaction.setAmount(amount + calculateRefundFee.getUserFee());
+		refundTransaction.setParentId(transactionAggregateData.getParentTransaction().getId());
+		refundTransaction.setFromUserId(transactionAggregateData.getParentTransaction().getToUserId());
+		refundTransaction.setToUserId(transactionAggregateData.getParentTransaction().getFromUserId());
+		refundTransaction.setAmount(
+				transactionAggregateData.getTransactionRefundRequest().getAmount() + calculateRefundFee.getUserFee());
 		refundTransaction.setFee(0l);
 		refundTransaction.setDiscount(0l);
 		refundTransaction.setType(TransactionType.REFUND.name());
-		refundTransaction.setMethod(parentTransaction.getMethod());
-		refundTransaction.setBankCode(parentTransaction.getBankCode());
+		refundTransaction.setMethod(transactionAggregateData.getParentTransaction().getMethod());
+		refundTransaction.setBankCode(transactionAggregateData.getParentTransaction().getBankCode());
 		refundTransaction.setTransferType(TransferType.INSTANT.name());
-		refundTransaction.setChannel(parentTransaction.getChannel());
-		refundTransaction.setRefId(order.getId());
+		refundTransaction.setChannel(transactionAggregateData.getParentTransaction().getChannel());
+		refundTransaction.setRefId(transactionAggregateData.getOrder().getId());
 		refundTransaction.setCreateDate(date);
 		refundTransaction.setUpdateDate(date);
 		refundTransaction.setVerifyCount(0);
@@ -543,7 +569,8 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	/**
 	 * Xóa giao dịch hoàn tiền thu phí và cập nhật refundRequest status thành reject
 	 */
-	protected NamedCommand<Void> doRejectRefundTransaction(TransactionRefundRequest refundRequest, TransactionRefundStatus status) throws Exception {
+	protected NamedCommand<Void> doRejectRefundTransaction(TransactionRefundRequest refundRequest,
+			TransactionRefundStatus status) throws Exception {
 		// @formatter:off
 		return Command.withName("Reject TransactionRefundRequest[" + refundRequest.getId() + "] -> " + status.name()).command(() -> {
 			List<Transaction> refundFeeTransactions = getRefundTransaction(refundRequest);

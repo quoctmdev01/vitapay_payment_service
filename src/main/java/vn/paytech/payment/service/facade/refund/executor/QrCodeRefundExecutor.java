@@ -11,10 +11,7 @@ import vn.paytech.payment.client.EMoneyServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JConstants.Method;
-import vn.paytech.payment.common.JConstants.TransactionStatus;
-import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.entity.Payment;
-import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailureResultRestException;
@@ -143,7 +140,7 @@ public class QrCodeRefundExecutor extends DefaultRefundExecutor {
 	}
 
 	// ------------------- IMPL -------------------
-	
+
 	@Override
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
 		// @formatter:off
@@ -192,18 +189,6 @@ public class QrCodeRefundExecutor extends DefaultRefundExecutor {
 	@Override
 	protected NamedCommand<Void> doRetrieveCancelResultWithBank(TransactionRefundRequest refundRequest) {
 		throw new RestException(ProviderCode.PROVIDER_PENDING_RESULT);
-	}
-	
-	@Override
-	protected boolean isEnableFreeMerchantRefundFee(Transaction parentTransaction) {
-		return commandExecutorService.supplyExecute(doCheckQrCodeVAInvalidPayment(parentTransaction));
-	}
-
-	protected NamedCommand<Boolean> doCheckQrCodeVAInvalidPayment(Transaction parentTransaction) {
-		return Command.withName("Kiểm tra giao dịch VA không hợp lệ.").command(() -> {
-			return transactionService.countTransactions(parentTransaction.getId(), TransactionType.PAYMENT,
-					Method.QRCODE_VA, TransactionStatus.APPROVED) == 0;
-		});
 	}
 
 }

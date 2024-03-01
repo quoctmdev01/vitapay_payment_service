@@ -101,7 +101,7 @@ import vn.paytech.payment.service.command.OrderCommander;
 import vn.paytech.payment.service.command.PaymentCommander;
 import vn.paytech.payment.service.connect.NapasConnect;
 import vn.paytech.payment.service.facade.fee.PaymentFeeFacade;
-import vn.paytech.payment.service.facade.fee.io.CalculatePaymentFee;
+import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
 import vn.paytech.payment.service.promotion.CorePromotion;
 import vn.paytech.payment.utils.AssertUtil;
 import vn.paytech.payment.utils.CommonUtils;
@@ -306,7 +306,7 @@ public class NapasPaymentFacade {
 		corePromotion.getBean().setPromotions(promotionVOs);
 		long discountAmount = promotionVOs.stream().mapToLong(PromotionVO::getAmount).sum();
 		Date date = new Date();
-		CalculatePaymentFee calculatePaymentFee = paymentFeeFacade.calculatePaymentFee(order.getAmount(), discountAmount, Method.CARD.name(), order.getChannel());
+		CalculateFeeData calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.CARD.name(), order.getChannel());
 
 		// Transaction
 		parentTransaction.setFromUserId(napasAccount.getId());

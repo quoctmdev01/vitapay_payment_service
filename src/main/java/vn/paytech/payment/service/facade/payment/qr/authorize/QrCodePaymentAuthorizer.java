@@ -40,7 +40,7 @@ import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.command.OrderCommander;
 import vn.paytech.payment.service.command.PaymentCommander;
 import vn.paytech.payment.service.facade.fee.PaymentFeeFacade;
-import vn.paytech.payment.service.facade.fee.io.CalculatePaymentFee;
+import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
 import vn.paytech.payment.utils.AssertUtil;
 import vn.paytech.payment.utils.Utils;
 
@@ -92,7 +92,7 @@ public class QrCodePaymentAuthorizer {
 		order.setDiscount(null);
 		Long discountAmount = 0l;
 		
-		CalculatePaymentFee calculatePaymentFee = paymentFeeFacade.calculatePaymentFee(order.getAmount(), discountAmount, Method.QRCODE_VA.name(), order.getChannel());
+		CalculateFeeData calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.QRCODE_VA.name(), order.getChannel());
 		Transaction parentTransaction = initParentTransaction(order, calculatePaymentFee, request.getBankCode(), date);
 		Transaction merchantFeeTransaction = initMerchantFeeTransaction(order, parentTransaction, calculatePaymentFee, channelUser, date);
 		Payment payment = initPayment(order, parentTransaction, request, requestId, date);
@@ -164,7 +164,7 @@ public class QrCodePaymentAuthorizer {
 	}
 
 	// ------------------- INIT METHOD -----------------
-	protected Transaction initParentTransaction(Order order, CalculatePaymentFee calculatePaymentFee, String bankCode,
+	protected Transaction initParentTransaction(Order order, CalculateFeeData calculatePaymentFee, String bankCode,
 			Date date) {
 		Transaction parentTransaction = new Transaction();
 		parentTransaction.setFromUserId(emoneyUserId);
@@ -188,7 +188,7 @@ public class QrCodePaymentAuthorizer {
 	}
 
 	protected Transaction initMerchantFeeTransaction(Order order, Transaction parentTransaction,
-			CalculatePaymentFee calculatePaymentFee, User channelUser, Date date) {
+			CalculateFeeData calculatePaymentFee, User channelUser, Date date) {
 		if (calculatePaymentFee.getMerchantFee() <= 0) {
 			return null;
 		}

@@ -29,7 +29,7 @@ public class PaymentFeeController extends BaseController {
 	public ResponseEntity<?> authorize(@RequestHeader(name = "orderKey") String orderKey, @RequestBody CalculatePaymentFeeRequest request) throws Exception {
 		super.validateRequest(request);
 		request.setOrderKey(orderKey);
-		return response(paymentFeeFacade.calculatePaymentFee(request));
+		return response(paymentFeeFacade.calculateFee(request));
 	}
 	// @formatter:on
 

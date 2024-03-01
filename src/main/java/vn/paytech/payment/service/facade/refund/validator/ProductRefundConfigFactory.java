@@ -1,4 +1,4 @@
-package vn.paytech.payment.service.facade.refund.config;
+package vn.paytech.payment.service.facade.refund.validator;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
