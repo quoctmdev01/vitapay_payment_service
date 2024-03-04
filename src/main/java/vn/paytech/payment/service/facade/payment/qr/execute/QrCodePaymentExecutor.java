@@ -2,7 +2,9 @@ package vn.paytech.payment.service.facade.payment.qr.execute;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,6 +75,8 @@ public class QrCodePaymentExecutor {
 	protected final PaymentCommander paymentCommander;
 	protected final InvoiceCommander invoiceCommander;
 	protected final OrderCommander orderCommander;
+
+	private Set<String> testCase = new HashSet<>();
 
 	public EmoneyIpnResponse execute(QRCodeVAIPNRequest request) throws Exception {
 		Payment payment = null;
@@ -186,6 +190,11 @@ public class QrCodePaymentExecutor {
 				"Đơn hàng đã hoàn thành, không được phép thực hiện lại"
 		);
 		// @formatter:on
+
+		if (order.getCustomerId().equals("PL_170954002952439") && !testCase.remove(order.getCustomerId())) {
+			testCase.add(order.getCustomerId());
+			throw new RuntimeException();
+		}
 
 		List<Invoice> invoices = new ArrayList<Invoice>();
 		List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
