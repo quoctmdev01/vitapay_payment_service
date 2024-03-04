@@ -57,7 +57,9 @@ public class NapasConnectTest extends NapasConnect {
 			}
 			break;
 		case "0944108695":
-		case "0931661670":
+		case "0377369544":
+		case "0962855290":
+		case "0927382922":
 			try {
 				ipnData.getPaymentResult().setResult("PENDING");
 			} catch (Exception e) {
@@ -83,6 +85,7 @@ public class NapasConnectTest extends NapasConnect {
 			}
 			break;
 		case "0944107001":
+		case "0931661670":
 			try {
 				ipnData.getPaymentResult().setResult("FAILURE");
 				ipnData.getPaymentResult().getResponse().setGatewayCode("INSUFFICIENT_FUNDS");
@@ -158,8 +161,16 @@ public class NapasConnectTest extends NapasConnect {
 	protected void postRetrieve(NapasRetrieveResponse response, NapasPayment payment) {
 		switch (payment.getCustomerId()) {
 		case "0944108008":
+		case "0927382922":
 			try {
 				response.setResult("FAILURE");
+			} catch (Exception e) {
+				logger.info("Giả lập thất bại.");
+			}
+			break;
+		case "0377369544":
+			try {
+				response.setResult("PENDING");
 			} catch (Exception e) {
 				logger.info("Giả lập thất bại.");
 			}
