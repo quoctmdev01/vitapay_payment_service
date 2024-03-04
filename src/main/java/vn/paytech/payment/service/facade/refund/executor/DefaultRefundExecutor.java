@@ -313,7 +313,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	protected CalculateFeeData calculateRefundFee(TransactionAggregateData transactionAggregateData) {
 		// @formatter:off
 		logger.info("Đang tính phí hoàn.");
-		if (transactionAggregateData.getDatas().get(TransactionStatus.APPROVED.name()) == 0) {
+		if (transactionAggregateData.getDatas().getOrDefault(TransactionStatus.APPROVED.name(), 0l) == 0l) {
 			return new CalculateFeeData();
 		}
 		return refundFeeCalculator.calculateFee(

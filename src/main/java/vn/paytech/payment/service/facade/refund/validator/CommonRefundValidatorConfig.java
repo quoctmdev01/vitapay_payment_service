@@ -39,7 +39,7 @@ public class CommonRefundValidatorConfig implements RefundValidatorConfig {
 				"Không thể xử lý giao dịch hoàn tiền khi có hóa đơn PENDING."
 		);
 		AssertUtil.isTrue(
-				! aggregateData.getTransactionRefundRequest().getRefundType().equals(TransactionRefundType.REVERT.name()) || aggregateData.getTotalCount() == 1,
+				! aggregateData.getTransactionRefundRequest().getType().equals(TransactionRefundType.REVERT) || aggregateData.getTotalCount() == 1,
 				"Không hỗ trợ hủy hóa đơn nhiều kỳ với refund type REVERT."
 		);
 		// @formatter:on
