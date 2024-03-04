@@ -191,7 +191,7 @@ public class QrCodePaymentExecutor {
 		);
 		// @formatter:on
 
-		if (order.getCustomerId().equals("PL_170954002952439") && !testCase.remove(order.getCustomerId())) {
+		if (order.getCustomerId().equals("0931661670") && !testCase.remove(order.getCustomerId())) {
 			testCase.add(order.getCustomerId());
 			throw new RuntimeException();
 		}
