@@ -57,13 +57,7 @@ public class NapasConnectTest extends NapasConnect {
 			}
 			break;
 		case "0944108695":
-			try {
-				ipnData.getPaymentResult().setResult("PENDING");
-			} catch (Exception e) {
-				logger.info("Giả lập thất bại.");
-			}
-			break;
-		case "PL_170954002952439":
+		case "0931661670":
 			try {
 				ipnData.getPaymentResult().setResult("PENDING");
 			} catch (Exception e) {
