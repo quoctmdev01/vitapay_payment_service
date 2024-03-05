@@ -24,7 +24,7 @@ import vn.paytech.payment.common.URI;
 import vn.paytech.payment.io.napas.NapasAuthorizeRequest;
 import vn.paytech.payment.io.napas.NapasIpnRequest;
 import vn.paytech.payment.io.napas.NapasIpnResult;
-import vn.paytech.payment.service.facade.payment.NapasPaymentFacade;
+import vn.paytech.payment.service.facade.payment.napas.NapasPaymentFacade;
 
 @RestController
 @RequestMapping(value = URI.PAYMENT_SERVICE + URI.API + URI.V1 + "/napas")

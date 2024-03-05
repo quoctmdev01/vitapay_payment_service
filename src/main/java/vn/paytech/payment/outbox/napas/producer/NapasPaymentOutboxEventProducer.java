@@ -20,7 +20,7 @@ import vn.paytech.payment.outbox.OutboxEventProjection;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.NapasPaymentOutboxEventService;
 import vn.paytech.payment.service.command.Command;
-import vn.paytech.payment.service.facade.payment.NapasPaymentFacade;
+import vn.paytech.payment.service.facade.payment.napas.execute.NapasPaymentExecutor;
 
 @ConditionalOnProperty(value = "outbox.napas.enable", havingValue = "true")
 @Component
@@ -33,7 +33,7 @@ public class NapasPaymentOutboxEventProducer {
 	private NapasPaymentOutboxEventService napasOutboxEventService;
 
 	@Autowired
-	private NapasPaymentFacade napasPaymentFacade;
+	private NapasPaymentExecutor napasPaymentExecutor;
 
 	@Autowired
 	private CommandExecutorService commandExecutorService;
@@ -49,7 +49,7 @@ public class NapasPaymentOutboxEventProducer {
 
 	@Value("${outbox.napas.producer.lastUpdatedTime.period:180000}")
 	private long napasOutboxEventPeriod;
-	
+
 	// @formatter:off
 	@Scheduled(cron = "${outbox.napas.producer.cron:-}")
 //	@Scheduled(initialDelay = 10000, fixedDelay = Long.MAX_VALUE)
@@ -68,7 +68,7 @@ public class NapasPaymentOutboxEventProducer {
 				outboxEvent.getId(), outboxEvent.getTraceId(), outboxEvent.getData(), outboxEvent.getReload());
 		// @formatter:off
 		commandExecutorService.transactionalExecute(
-				napasPaymentFacade.doUpdateNapasPaymentOutboxEvent(outboxEvent, OutboxEventStatus.APPROVED),
+				napasPaymentExecutor.doUpdateNapasPaymentOutboxEvent(outboxEvent, OutboxEventStatus.APPROVED),
 				Command.withName("Publish NapasPaymentOutboxEvent[" + outboxEvent.getId() + "] to Topic[" + napasOutboxEventTopic + "]").command(() -> {
 					kafkaTemplate.send(napasOutboxEventTopic, outboxEvent);
 					return null;
