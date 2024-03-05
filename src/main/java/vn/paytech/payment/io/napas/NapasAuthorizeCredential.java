@@ -9,6 +9,10 @@ import lombok.Setter;
 @NoArgsConstructor
 public class NapasAuthorizeCredential extends NapasAuthorizeRequest {
 
+	private String authorizationId;
+	private int authorizationType;
+	private int authorizationRouteId;
+	
 	private NapasAuthenticationScheme authenticationScheme;
 	
 	private String encryptedCardNumber;

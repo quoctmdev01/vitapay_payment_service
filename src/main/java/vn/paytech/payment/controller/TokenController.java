@@ -70,7 +70,7 @@ public class TokenController extends BaseController {
 				CommonCode.SIGN_INVALID, 
 				"Chữ ký không hợp lệ"
 		);
-		return response(getTokenFacade(retrieveTokenRequest.getTokenType()).getSavedToken(retrieveTokenRequest.getPayerId(), authenticatedChannel));
+		return response(getTokenFacade(retrieveTokenRequest.getTokenType()).getSavedToken(retrieveTokenRequest, authenticatedChannel));
 	}
 	// @formatter:on
 

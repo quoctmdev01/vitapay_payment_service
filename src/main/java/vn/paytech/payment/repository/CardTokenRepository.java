@@ -26,11 +26,12 @@ public interface CardTokenRepository extends JpaRepository<CardToken, String> {
 			+ "id, customer_id as \"customerId\", channel, bank_code as \"bankCode\", bank_account_name as \"bankAccountName\", bank_issue as \"bankIssue\", card_number as \"cardNumber\", card_date as \"cardDate\", card_brand as \"cardBrand\", card_funding_method as \"cardFundingMethod\", card_scheme as \"cardScheme\", status, merchant_token as \"merchantToken\", token_type as \"tokenType\", create_date as \"createDate\" "
 			+ "from bank_schema.card_token c "
 			+ "where c.customer_id = :customerId "
+			+ "and (:authorizationId is null OR c.authorization_id = :authorizationId) "
 			+ "and channel = :channel "
 			+ "and token_type = :tokenType "
 			+ "and status = :status "
 			+ "order by card_number, update_date desc", nativeQuery = true)
-	List<CardTokenProjection> findSavedToken(String customerId, String channel, String tokenType, String status);
+	List<CardTokenProjection> findSavedToken(String customerId, String authorizationId, String channel, String tokenType, String status);
 	// @formatter:on
 
 	// @formatter:off

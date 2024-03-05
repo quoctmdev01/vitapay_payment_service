@@ -19,6 +19,7 @@ import vn.paytech.payment.entity.CardToken;
 import vn.paytech.payment.entity.Merchant;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.io.token.RetrieveTokenRequest;
 import vn.paytech.payment.io.token.SavedTokenVO;
 import vn.paytech.payment.security.ChannelAuthenticatorService;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
@@ -30,7 +31,7 @@ import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
 
 @Service
-public class TokenFacade {
+public abstract class TokenFacade {
 
 	private static final Logger logger = LoggerFactory.getLogger(TokenFacade.class);
 
@@ -52,26 +53,43 @@ public class TokenFacade {
 	@Autowired
 	protected CommandExecutorService commandExecutorService;
 
+	// ------------------ RETRIEVE ------------------
+
 	/**
 	 * Lấy danh sách token đã lưu (web view)
 	 */
 	public List<SavedTokenVO> getSavedToken(String orderId, String orderKey) {
+		// @formatter:off
 		Order order = orderService.findById(orderId);
 		orderRequestAuthenticatorService.validateRequest(order, orderKey);
 		Merchant merchant = merchantService.findMerchant(null, order.getChannel(), Status.ACTIVE)
 				.orElseThrow(() -> new RestException(CommonCode.REQUEST_INVALID));
+
 		return merchant.isDomesticCardTokenDisplay()
-				? getSavedToken(order.getPayerId(), AuthenticatedChannel.getByName(order.getChannel()))
-				: Collections.emptyList();
+				? getSavedToken(
+					RetrieveTokenRequest.builder()
+						.payerId(order.getPayerId())
+						.providerCode(order.getProviderCode())
+						.tokenType(getTokenType())
+						.build(),
+					AuthenticatedChannel.getByName(order.getChannel())
+				) : Collections.emptyList();
+		// @formatter:on
 	}
 
 	/**
 	 * Lấy danh sách token đã lưu (merchant)
 	 */
-	public List<SavedTokenVO> getSavedToken(String payerId, AuthenticatedChannel authenticatedChannel) {
-		return cardTokenService.findSavedToken(payerId, authenticatedChannel, getTokenType(), CardTokenStatus.LINKED);
+	public List<SavedTokenVO> getSavedToken(RetrieveTokenRequest retrieveTokenRequest,
+			AuthenticatedChannel authenticatedChannel) {
+		return cardTokenService.findSavedToken(retrieveTokenRequest.getPayerId(),
+				getAuthorizationId(retrieveTokenRequest, authenticatedChannel), authenticatedChannel, getTokenType(),
+				CardTokenStatus.LINKED);
 	}
 
+	/**
+	 * Retrieve Token by Payment Id
+	 */
 	public SavedTokenVO getSavedTokenByPaymentId(String paymentId, AuthenticatedChannel authenticatedChannel) {
 		CardToken cardToken = cardTokenService
 				.findCardToken(null, paymentId, null, authenticatedChannel, getTokenType(), null)
@@ -86,6 +104,8 @@ public class TokenFacade {
 		}
 		return new SavedTokenVO(cardToken);
 	}
+
+	// ------------------- DELETE -------------------
 
 	/**
 	 * Luồng hủy token của merchant
@@ -112,10 +132,15 @@ public class TokenFacade {
 		deleteToken(cardToken, authenticatedChannel);
 	}
 
+	/**
+	 * Hàm hủy token chính
+	 */
 	public void deleteToken(CardToken cardToken, AuthenticatedChannel authenticatedChannel) throws Exception {
 		preDeleteToken(cardToken, authenticatedChannel);
 		commandExecutorService.transactionalExecute(doUpdateCardTokenStatus(cardToken, CardTokenStatus.INACTIVE));
 	}
+
+	// ------------------- UTILS -------------------
 
 	/**
 	 * Cập nhật status cho CardToken
@@ -134,9 +159,17 @@ public class TokenFacade {
 		// @formatter:on
 	}
 
-	protected TokenType getTokenType() {
-		throw new RestException(CommonCode.FEATURE_NOT_AVAILABLE, "TokenType không hợp lệ / không được hỗ trợ.");
+	// ------------------- EXTEND -------------------
+
+	/**
+	 * Sử dụng để routing token với nhiều tài khoản kết nối
+	 */
+	protected String getAuthorizationId(RetrieveTokenRequest retrieveTokenRequest,
+			AuthenticatedChannel authenticatedChannel) {
+		return null;
 	}
+
+	protected abstract TokenType getTokenType();
 
 	// --------------------- TEST ---------------------
 
