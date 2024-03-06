@@ -150,8 +150,8 @@ public class NapasPaymentAuthorizer {
 				: cardAuthorize(order, authenticatedChannel, napasRouting, request);
 	}
 
-	protected AuthorizeVO cardAuthorize(Order order, AuthenticatedChannel authenticatedChannel, NapasRouting napasRouting,
-			NapasAuthorizeRequest request) throws Exception {
+	protected AuthorizeVO cardAuthorize(Order order, AuthenticatedChannel authenticatedChannel,
+			NapasRouting napasRouting, NapasAuthorizeRequest request) throws Exception {
 		// @formatter:off - Define
 		CardToken cardToken = new CardToken();
 		Merchant merchant = null;
@@ -184,7 +184,7 @@ public class NapasPaymentAuthorizer {
 		cardToken.setCreateDate(date);
 		cardToken.setUpdateDate(date);
 		
-		authenticationScheme = StringUtils.hasText(order.getPayerId()) && merchant.isDomesticCardToken() && order.isSaveToken() ? NapasAuthenticationScheme.PURCHASE_WITH_RETURNED_TOKEN : NapasAuthenticationScheme.PURCHASE_OTP;
+		authenticationScheme = StringUtils.hasText(order.getPayerId()) && merchant.isDomesticCardToken() && (order.isSaveToken() || request.isSaveCardInfo()) ? NapasAuthenticationScheme.PURCHASE_WITH_RETURNED_TOKEN : NapasAuthenticationScheme.PURCHASE_OTP;
 		authorizeCredential = new NapasAuthorizeCredential();
 		BeanUtils.copyProperties(request, authorizeCredential);
 		authorizeCredential.setAuthenticationScheme(authenticationScheme);
@@ -215,8 +215,8 @@ public class NapasPaymentAuthorizer {
 		return authorizeVO;
 	}
 
-	protected AuthorizeVO tokenAuthorize(Order order, AuthenticatedChannel authenticatedChannel, NapasRouting napasRouting,
-			NapasAuthorizeRequest request) throws Exception {
+	protected AuthorizeVO tokenAuthorize(Order order, AuthenticatedChannel authenticatedChannel,
+			NapasRouting napasRouting, NapasAuthorizeRequest request) throws Exception {
 		// @formatter:off
 		CardToken cardToken = null;
 		Merchant merchant = null;

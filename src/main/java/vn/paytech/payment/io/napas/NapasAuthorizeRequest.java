@@ -38,5 +38,7 @@ public class NapasAuthorizeRequest {
 	private String deviceId;
 	
 	private String enviroment;
+	
+	private boolean saveCardInfo;
 
 }
