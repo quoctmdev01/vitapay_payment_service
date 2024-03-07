@@ -5,6 +5,7 @@ import java.util.Optional;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.security.ChannelAuthenticator;
+import vn.paytech.payment.security.channel.DemowebAuthenticator;
 import vn.paytech.payment.security.channel.EpointAuthenticator;
 import vn.paytech.payment.security.channel.MypointAuthenticator;
 import vn.paytech.payment.security.channel.NineplusAuthenticator;
@@ -20,6 +21,7 @@ public class ChannelConstants {
 		EPOINT(EpointAuthenticator.class, EpointPromotion.class),
 		MYPOINT(MypointAuthenticator.class, NotAllowedPromotion.class),
 		NINEPLUS(NineplusAuthenticator.class, NotAllowedPromotion.class),
+		DEMOWEB(DemowebAuthenticator.class, NotAllowedPromotion.class),
 		VCMS(VcmsAuthenticator.class, NotAllowedPromotion.class, null);
 
 		private final Class<? extends ChannelAuthenticator> authenticatorClazz;
