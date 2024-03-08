@@ -62,6 +62,8 @@ public class CardToken {
 	private TokenType tokenType;
 	
 	private String cardSecurityCode;
+	
+	private String authorizationId;
 
 	@Temporal(TemporalType.TIMESTAMP)
 	private Date createDate;

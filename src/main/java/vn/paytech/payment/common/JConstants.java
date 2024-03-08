@@ -99,7 +99,7 @@ public class JConstants {
 
 	public static enum OrderStatus {
 		CREATED("KHỞI TẠO"), PENDING("KHỞI TẠO"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"),
-		NOT_FOUND("Không tìm thấy order"), TIMEOUT("TIMEOUT"), QRCODE_TIMEOUT("QRCODE_TIMEOUT");
+		NOT_FOUND("Không tìm thấy order"), TIMEOUT("TIMEOUT"), QRCODE_TIMEOUT("QRCODE_TIMEOUT"), CANCEL_BY_WEBVIEW_USER("CANCEL_BY_WEBVIEW_USER");
 
 		public final String value;
 
@@ -121,7 +121,7 @@ public class JConstants {
 		TXN_UPDATE_PENDING_FAILED("Update Transaction sang Pending thất bại"), TXN_PENDING("Giao dịch đang chờ xử lý"),
 		ORDER_PENDING("Đơn hàng đang chờ xử lý"), AMOUNT_INVALID("Số tiền không khớp"),
 		DUPLICATE_PAYMENT("Thanh toán trùng"), IPN_ACCOUNT_NUMBER_INVALID("Số tài khoản không hợp lệ"),
-		OVERDUE("Quá hạn thanh toán");
+		OVERDUE("Quá hạn thanh toán"), ORDER_CANCELLED("ORDER_CANCELLED");
 
 		public final String value;
 

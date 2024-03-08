@@ -25,7 +25,7 @@ import vn.paytech.payment.io.emoney.QRCodeRequest;
 import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
 import vn.paytech.payment.io.vitapay.ConfirmRefundTransactionRequest;
 import vn.paytech.payment.io.vitapay.ExecuteRefundTransactionRequest;
-import vn.paytech.payment.service.facade.payment.QrCodePaymentFacade;
+import vn.paytech.payment.service.facade.payment.qr.QrCodePaymentFacade;
 import vn.paytech.payment.service.facade.refund.executor.QrCodeRefundExecutor;
 import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
 

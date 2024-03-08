@@ -31,13 +31,13 @@ public class CardTokenService {
 		return cardTokenRepository.save(entity);
 	}
 
-	public Optional<CardToken> findCardToken(String id, String paymentId, String customerId, AuthenticatedChannel channel, TokenType tokenType, CardTokenStatus status) {
+	public Optional<CardToken> findCardToken(String id, String paymentId, String customerId,
+			AuthenticatedChannel channel, TokenType tokenType, CardTokenStatus status) {
 		return cardTokenRepository.findCardToken(id, paymentId, customerId, channel.name(), tokenType, status);
 	}
 
-	public List<SavedTokenVO> findSavedToken(String customerId, AuthenticatedChannel channel, TokenType tokenType,
-			CardTokenStatus status) {
-		return cardTokenRepository.findSavedToken(customerId, channel.name(), tokenType.name(), status.name()).stream()
+	public List<SavedTokenVO> findSavedToken(String customerId, String authorizationId, AuthenticatedChannel channel, TokenType tokenType, CardTokenStatus status) {
+		return cardTokenRepository.findSavedToken(customerId, authorizationId, channel.name(), tokenType.name(), status.name()).stream()
 				.map(SavedTokenVO::new).collect(Collectors.toList());
 	}
 

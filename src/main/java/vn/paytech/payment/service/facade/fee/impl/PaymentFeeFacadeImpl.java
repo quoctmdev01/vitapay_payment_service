@@ -15,9 +15,9 @@ import vn.paytech.payment.io.promotion.PromotionVO;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.PromotionService;
-import vn.paytech.payment.service.facade.fee.PaymentFeeCalculator;
+import vn.paytech.payment.service.facade.fee.FeeCalculator;
 import vn.paytech.payment.service.facade.fee.PaymentFeeFacade;
-import vn.paytech.payment.service.facade.fee.io.CalculatePaymentFee;
+import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
 
 @Service
 public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
@@ -35,22 +35,22 @@ public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
 	private CommonPaymentFeeCalculator commonPaymentFeeCalculator;
 
 	@Override
-	public CalculatePaymentFee calculatePaymentFee(CalculatePaymentFeeRequest request) {
+	public CalculateFeeData calculateFee(CalculatePaymentFeeRequest request) {
 		// @formatter:off
 		Order order = orderService.findById(request.getOrderId());
 		orderRequestAuthenticatorService.validateRequest(order, request.getOrderKey());
 		List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.AUTHORIZED).stream().map(Promotion::getVO).collect(Collectors.toList());
 		long discountAmount = promotionVOs.stream().mapToLong(PromotionVO::getAmount).sum();
-		return getPaymentFeeCalculator(request.getPaymentMethod()).calculatePaymentFee(order.getAmount(), discountAmount, request.getMethod(), order.getChannel());
+		return getPaymentFeeCalculator(request.getPaymentMethod()).calculateFee(order.getAmount(), discountAmount, request.getMethod(), order.getChannel());
 		// @formatter:on
 	}
 
 	@Override
-	public CalculatePaymentFee calculatePaymentFee(long amount, long discount, String method, String channel) {
-		return getPaymentFeeCalculator(Method.valueOf(method)).calculatePaymentFee(amount, discount, method, channel);
+	public CalculateFeeData calculateFee(long amount, long discount, String method, String channel) {
+		return getPaymentFeeCalculator(Method.valueOf(method)).calculateFee(amount, discount, method, channel);
 	}
 
-	protected PaymentFeeCalculator getPaymentFeeCalculator(Method method) {
+	protected FeeCalculator getPaymentFeeCalculator(Method method) {
 		return commonPaymentFeeCalculator;
 	}
 

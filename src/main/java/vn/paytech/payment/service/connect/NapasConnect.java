@@ -32,9 +32,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.entity.NapasPayment;
@@ -55,6 +52,7 @@ import vn.paytech.payment.io.napas.NapasProvider;
 import vn.paytech.payment.io.napas.NapasRefundRequest;
 import vn.paytech.payment.io.napas.NapasRefundResponse;
 import vn.paytech.payment.io.napas.NapasRetrieveResponse;
+import vn.paytech.payment.io.napas.NapasRetrieveTokenResponse;
 import vn.paytech.payment.io.napas.NapasSourceOfFunds;
 import vn.paytech.payment.io.napas.NapasSubmerchant;
 import vn.paytech.payment.io.napas.NapasTokenResult;
@@ -63,6 +61,7 @@ import vn.paytech.payment.io.napas.mixin.NapasCardMixIn;
 import vn.paytech.payment.io.napas.mixin.NapasSourceOfFundsMixIn;
 import vn.paytech.payment.io.napas.mixin.NapasTokenResultMixIn;
 import vn.paytech.payment.service.NapasRoutingService;
+import vn.paytech.payment.service.connect.io.NapasCredential;
 
 @Service
 public class NapasConnect {
@@ -83,6 +82,9 @@ public class NapasConnect {
 
 	@Value("${napas.refund.endpoint}")
 	protected String refundEndpoint;
+
+	@Value("${napas.retrieveToken.endpoint}")
+	protected String retrieveTokenEndpoint;
 
 	@Value("${napas.authorize.endpoint}")
 	protected String authorizeEndpoint;
@@ -131,9 +133,11 @@ public class NapasConnect {
 
 	/**
 	 * Authorize
+	 * 
+	 * @return Napas Payment Form HTML Content
 	 */
 	public String authorize(NapasPayment payment, NapasAuthorizeCredential authorizeCredential) throws Exception {
-		NapasCredential credential = getNapasCredential(payment);
+		NapasCredential credential = getNapasCredential(authorizeCredential.getAuthorizationId());
 		NapasOAuthResponse oauthResponse = null;
 		try {
 			oauthResponse = getAccessToken(credential);
@@ -157,7 +161,7 @@ public class NapasConnect {
 		authorizationRequestDto.setInputParameters(inputParameters);
 		NapasSourceOfFunds sourceOfFunds = new NapasSourceOfFunds();
 		sourceOfFunds.setType(authorizesourceOfFundsType);
-		authorizationRequestDto.setApiOperation(payment.getApiOperation());
+		authorizationRequestDto.setApiOperation(authorizeCredential.getAuthenticationScheme().getOperation());
 		authorizationRequestDto.setSourceOfFunds(sourceOfFunds);
 		authorizationRequestDto.setChannel(authorizeChannel);
 
@@ -399,8 +403,48 @@ public class NapasConnect {
 		return response;
 	}
 
+	public NapasRetrieveTokenResponse retrieveToken(NapasPayment payment) throws Exception {
+		NapasRetrieveTokenResponse response = null;
+		NapasCredential credential = getNapasCredential(payment);
+		NapasOAuthResponse oauthResponse = getAccessToken(credential);
+
+		String url = String.format(retrieveTokenEndpoint, credential.getClientId(), payment.getId(),
+				oauthResponse.getAccessToken());
+
+		String responseStr = null;
+		try {
+			ResponseEntity<NapasRetrieveTokenResponse> responseEntity = restTemplate.getForEntity(url,
+					NapasRetrieveTokenResponse.class);
+			response = responseEntity.getBody();
+		} catch (HttpClientErrorException | HttpServerErrorException e) {
+			responseStr = e.getResponseBodyAsString();
+			logger.error(e.getMessage(), e);
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+		}
+
+		if (StringUtils.hasText(responseStr)) {
+			try {
+				response = mapper.readValue(responseStr, NapasRetrieveTokenResponse.class);
+			} catch (JsonProcessingException e) {
+				response = null;
+				logger.error("NAPAS ERROR Response : {}", responseStr);
+				logger.error(e.getMessage(), e);
+			}
+		}
+
+		try {
+			logger.info("[{}]: Retrieve Token Response Body : {}", "NAPAS", mapper.writeValueAsString(response));
+		} catch (JsonProcessingException e) {
+			logger.warn("Lỗi khi log json");
+			logger.error(e.getMessage(), e);
+		}
+
+		return response;
+	}
+
 	/**
-	 * Auth
+	 * Auth with Napas
 	 */
 	public NapasOAuthResponse getAccessToken(NapasCredential credential) throws Exception {
 		// @formatter:off
@@ -416,6 +460,9 @@ public class NapasConnect {
 		return response;
 	}
 
+	/**
+	 * Retrieve Napas Ipn Data
+	 */
 	public NapasIpnData verifyIpnRequest(NapasIpnRequest ipnRequest, NapasPayment payment) {
 		// @formatter:off
 		try {
@@ -440,7 +487,9 @@ public class NapasConnect {
 		// @formatter:on
 	}
 
-	private String getIpnDataMessage(NapasIpnData ipnData) {
+	// ------------------- UTILS -------------------
+
+	protected String getIpnDataMessage(NapasIpnData ipnData) {
 		try {
 			if (ipnData.getPaymentResult().getResponse() != null) {
 				return getNapasMessage(ipnData.getPaymentResult().getResponse().getGatewayCode());
@@ -455,16 +504,16 @@ public class NapasConnect {
 		return napasGatewayCodeProps.getProperty(gatewayCode);
 	}
 
-	private String getCheckSum(String data) throws Exception {
+	protected String getCheckSum(String data) throws Exception {
 		return toHexString(getSHA(data));
 	}
 
-	private byte[] getSHA(String input) throws Exception {
+	protected byte[] getSHA(String input) throws Exception {
 		MessageDigest md = MessageDigest.getInstance("SHA-256");
 		return md.digest(input.getBytes(StandardCharsets.UTF_8));
 	}
 
-	private String toHexString(byte[] hash) {
+	protected String toHexString(byte[] hash) {
 		BigInteger number = new BigInteger(1, hash);
 		StringBuilder hexString = new StringBuilder(number.toString(16));
 		while (hexString.length() < 32) {
@@ -484,16 +533,16 @@ public class NapasConnect {
 		return getNapasCredential(String.format("%s%s", napasServiceAccountPrefix, napasPayment.getType()));
 	}
 
-	// @formatter:off
-	protected NapasCredential getNapasCredential(String accountName) {
+	public NapasCredential getNapasCredential(String accountName) {
+		// @formatter:off
 		return new NapasCredential(
 				napasCredentialProperties.getProperty(String.format("napas.credential.%s.clientId", accountName)),
 				napasCredentialProperties.getProperty(String.format("napas.credential.%s.clientSecret", accountName)),
 				napasCredentialProperties.getProperty(String.format("napas.credential.%s.username", accountName)),
 				napasCredentialProperties.getProperty(String.format("napas.credential.%s.password", accountName))
 		);
+		// @formatter:on
 	}
-	// @formatter:on
 
 	// -------------------- TESTING --------------------
 
@@ -522,14 +571,4 @@ public class NapasConnect {
 	protected void postVerifyIpnRequest(NapasIpnData ipnData, NapasPayment payment) {
 
 	}
-}
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-class NapasCredential {
-	private String clientId;
-	private String clientSecret;
-	private String username;
-	private String password;
 }
