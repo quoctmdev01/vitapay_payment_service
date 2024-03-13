@@ -144,7 +144,7 @@ public class QrCodeRefundExecutor extends DefaultRefundExecutor {
 	@Override
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
 		// @formatter:off
-		return Command.withName("Request refund with EMONEY.").command(() -> {
+		return Command.withName("[EMONEY REFUND] Request refund.").command(() -> {
 			Payment payment = paymentService.findById(refundRequest.getTransactionId());
 			RefundVAResponse response = emoneyServiceClient.requestReverseDeposit(payment.getRefId(), refundRequest.getId(), refundRequest.getAmount() + refundRequest.getUserFee(), refundRequest.getAccountId(), refundRequest.getNote());
 			

@@ -1,6 +1,7 @@
 package vn.paytech.payment.common;
 
 import lombok.Getter;
+import vn.paytech.payment.service.tokenization.InternationCardTokenFacade;
 import vn.paytech.payment.service.tokenization.NapasTokenFacade;
 import vn.paytech.payment.service.tokenization.TokenFacade;
 
@@ -24,6 +25,9 @@ public class JConstants {
 	public static final String TEST = "TEST";
 
 	public static final String NAPAS = "NAPAS";
+	public static final String MPGS = "mpgs";
+	
+	public static final Long PAYTECH_USER_ID = 99l;
 
 	public static int HOUR_LOCAL = 7;
 
@@ -320,7 +324,7 @@ public class JConstants {
 
 	public enum TokenType {
 
-		DOMESTIC_CARD_TOKEN(NapasTokenFacade.class), INTERNATIONAL_CARD_TOKEN(null);
+		DOMESTIC_CARD_TOKEN(NapasTokenFacade.class), INTERNATIONAL_CARD_TOKEN(InternationCardTokenFacade.class);
 
 		private final Class<? extends TokenFacade> facadeClass;
 
@@ -339,6 +343,10 @@ public class JConstants {
 
 	public enum OutboxEventStatus {
 		CREATED, PENDING, COMPLETED, APPROVED, CANCELLED
+	}
+	
+	public enum RefundOperation {
+		VOID, REFUND
 	}
 
 	public enum ProviderPromotionStatus {

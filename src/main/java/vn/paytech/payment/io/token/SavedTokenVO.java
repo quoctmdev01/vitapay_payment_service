@@ -13,7 +13,6 @@ import vn.paytech.payment.io.projection.CardTokenProjection;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-
 public class SavedTokenVO {
 
 	private String id;

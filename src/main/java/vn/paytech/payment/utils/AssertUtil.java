@@ -40,6 +40,13 @@ public class AssertUtil {
 	public static void isTrue(boolean expression) {
 		isTrue(expression, DEFAULT_RESPONSE_CODE, null);
 	}
+	
+	public static void isTrue(boolean expression, RestException throwable) {
+		if (!expression) {
+			logger.error(throwable.getMessage(), throwable);
+			throw throwable;
+		}
+	}
 
 	public static void isTrue(boolean expression, String message) {
 		isTrue(expression, DEFAULT_RESPONSE_CODE, message);
@@ -55,7 +62,7 @@ public class AssertUtil {
 			throw new RestException(responseCode, message);
 		}
 	}
-
+	
 	public static void notEmpty(@Nullable Collection<?> collection) {
 		notEmpty(collection, DEFAULT_RESPONSE_CODE, null);
 	}

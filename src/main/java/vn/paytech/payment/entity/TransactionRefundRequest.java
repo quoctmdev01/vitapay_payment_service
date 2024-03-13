@@ -18,6 +18,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import vn.paytech.payment.common.JConstants.RefundOperation;
 import vn.paytech.payment.common.JConstants.TransactionRefundStatus;
 import vn.paytech.payment.common.JConstants.TransactionRefundType;
 
@@ -43,6 +44,9 @@ public class TransactionRefundRequest {
 	@Column(name = "channel")
 	private String channel;
 	
+	@Column(name = "bankCode")
+	private String bankCode;
+	
 	@Column(name = "order_id")
 	private String orderId;
 	
@@ -62,6 +66,10 @@ public class TransactionRefundRequest {
 	@Enumerated(EnumType.STRING)
 	@Column(name = "type")
 	private TransactionRefundType type;
+	
+	@Enumerated(EnumType.STRING)
+	@Column(name = "refund_operation")
+	private RefundOperation refundOperation;
 	
 	@Column(name = "refund_type")
 	private String refundType;
