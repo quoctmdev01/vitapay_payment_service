@@ -208,13 +208,18 @@ public class EpointChannel extends CoreChannel {
 		params.put("checksum", cryptUtils.ComputeSha256Hash(Utils.sortByKeyData(params)));
 
 //		log.info("request: " + mapper.writeValueAsString(params));
-		String apiEnpoint = String.format(baseUrl, "customerEvnPaymentVitapayPostbackRequest");
+		String path = "customerEvnPaymentVitapayPostbackRequest";
+		if(!order.getProviderCode().equalsIgnoreCase("EVN")) {
+			path = "customerPartnerPaymentVitapayPostbackRequest";
+		}
+		
+		String apiEpoint = String.format(baseUrl, path);
 		
 		HttpHeaders headers;
 		headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_JSON);
 		
-		String result = request(HttpMethod.POST, headers, HttpEntity.class, params, String.class, apiEnpoint, true);
+		String result = request(HttpMethod.POST, headers, HttpEntity.class, params, String.class, apiEpoint, true);
 		
 //		log.info("response: " + result);
 
