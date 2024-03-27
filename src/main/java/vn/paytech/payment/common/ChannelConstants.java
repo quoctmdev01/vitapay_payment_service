@@ -7,6 +7,7 @@ import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.security.ChannelAuthenticator;
 import vn.paytech.payment.security.channel.EpointAuthenticator;
 import vn.paytech.payment.security.channel.MypointAuthenticator;
+import vn.paytech.payment.security.channel.NamvietAuthenticator;
 import vn.paytech.payment.security.channel.NineplusAuthenticator;
 import vn.paytech.payment.security.channel.VcmsAuthenticator;
 import vn.paytech.payment.service.promotion.CorePromotion;
@@ -20,6 +21,7 @@ public class ChannelConstants {
 		EPOINT(EpointAuthenticator.class, EpointPromotion.class),
 		MYPOINT(MypointAuthenticator.class, NotAllowedPromotion.class),
 		NINEPLUS(NineplusAuthenticator.class, NotAllowedPromotion.class),
+		NAMVIET(NamvietAuthenticator.class, NotAllowedPromotion.class),
 		VCMS(VcmsAuthenticator.class, NotAllowedPromotion.class, null);
 
 		private final Class<? extends ChannelAuthenticator> authenticatorClazz;
