@@ -130,6 +130,9 @@ public class NapasPaymentAuthorizer {
 
 	@Value("${napas.authorize.htmlForm.prefix:napas_html_form_}")
 	protected String htmlFormRedirectUrlPrefix;
+	
+	@Value("${socket-service.redirectUrl}")
+	protected String redirectUrl;
 
 	// ------------------ AUTHORIZE ------------------
 
@@ -415,6 +418,9 @@ public class NapasPaymentAuthorizer {
 						.promotionVOs(promotionVOs)
 						.build()
 				);
+				redirectUrl = socketServiceClient.generateRedirectUrl(
+						channelOrder.isEnableRedirect() ? order.getReturnUrl() : this.redirectUrl, PaymentResultCode.OK,
+						"Giao dịch thành công.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
 			} catch (FailureResultRestException e) {
 				logger.warn(e.getMessage(), e);
 				redirectUrl = socketServiceClient.generateRedirectUrl(PaymentResultCode.FAILED, "Giao dịch thất bại.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());

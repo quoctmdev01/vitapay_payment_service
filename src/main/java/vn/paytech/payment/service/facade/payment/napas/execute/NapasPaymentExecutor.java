@@ -143,8 +143,9 @@ public class NapasPaymentExecutor {
 			parentTransaction = transactionService.findById(payment.getId());
 			napasPayment = napasPaymentService.findById(payment.getId())
 					.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND));
-
+			
 			// @formatter:off - VERIFY
+			AssertUtil.isTrue(payment.getStatus().equals(PaymentStatus.CREATED.name()), "Trạng thái Payment không hợp lệ : " + payment.getStatus());
 			commandExecutorService.transactionalExecute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING),
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.PENDING)

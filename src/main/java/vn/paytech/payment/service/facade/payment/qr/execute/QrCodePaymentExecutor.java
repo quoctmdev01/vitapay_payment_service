@@ -326,7 +326,7 @@ public class QrCodePaymentExecutor {
 		return Command.withName("Request Refund Tự Động.").command(() -> {
 			try {
 				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), AuthenticatedChannel.getByName(order.getChannel()));
-				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), AuthenticatedChannel.getByName(order.getChannel()));
+//				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), AuthenticatedChannel.getByName(order.getChannel()));
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
 			}

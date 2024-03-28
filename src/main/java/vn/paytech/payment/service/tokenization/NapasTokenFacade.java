@@ -1,5 +1,7 @@
 package vn.paytech.payment.service.tokenization;
 
+import java.util.Optional;
+
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
@@ -19,8 +21,11 @@ public class NapasTokenFacade extends TokenFacade {
 	@Override
 	protected String getAuthorizationId(RetrieveTokenRequest retrieveTokenRequest,
 			AuthenticatedChannel authenticatedChannel) {
-		return napasRoutingService.findNapasRouting(authenticatedChannel.name(), retrieveTokenRequest.getProviderCode())
-				.orElseThrow(() -> new RestException(CommonCode.REQUEST_INVALID)).getName();
+		return napasRoutingService
+				.findNapasRouting(authenticatedChannel.name(),
+						Optional.ofNullable(retrieveTokenRequest.getProviderCode()).orElseThrow(
+								() -> new RestException(CommonCode.REQUEST_INVALID, "providerCode is required.")))
+				.orElseThrow(() -> new RestException(CommonCode.FEATURE_NOT_AVAILABLE)).getName();
 	}
 
 	protected TokenType getTokenType() {
