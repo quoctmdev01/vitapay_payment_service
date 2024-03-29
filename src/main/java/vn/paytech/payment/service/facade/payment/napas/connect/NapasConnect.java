@@ -1,4 +1,4 @@
-package vn.paytech.payment.service.connect;
+package vn.paytech.payment.service.facade.payment.napas.connect;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -61,7 +61,7 @@ import vn.paytech.payment.io.napas.mixin.NapasCardMixIn;
 import vn.paytech.payment.io.napas.mixin.NapasSourceOfFundsMixIn;
 import vn.paytech.payment.io.napas.mixin.NapasTokenResultMixIn;
 import vn.paytech.payment.service.NapasRoutingService;
-import vn.paytech.payment.service.connect.io.NapasCredential;
+import vn.paytech.payment.service.facade.payment.napas.connect.io.NapasCredential;
 
 @Service
 public class NapasConnect {

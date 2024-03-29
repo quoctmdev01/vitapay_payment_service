@@ -51,11 +51,11 @@ import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailureResultRestException;
-import vn.paytech.payment.io.AuthorizeVO;
 import vn.paytech.payment.io.TransactionBean;
 import vn.paytech.payment.io.napas.NapasAuthenticationScheme;
 import vn.paytech.payment.io.napas.NapasAuthorizeCredential;
-import vn.paytech.payment.io.napas.NapasAuthorizeRequest;
+import vn.paytech.payment.io.payment.AuthorizeVO;
+import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
 import vn.paytech.payment.io.promotion.PromotionVO;
 import vn.paytech.payment.io.vitapay.OrderVO;
 import vn.paytech.payment.security.ChannelAuthenticatorService;
@@ -76,9 +76,10 @@ import vn.paytech.payment.service.command.InvoiceCommander;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.command.OrderCommander;
 import vn.paytech.payment.service.command.PaymentCommander;
-import vn.paytech.payment.service.connect.NapasConnect;
 import vn.paytech.payment.service.facade.fee.PaymentFeeFacade;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
+import vn.paytech.payment.service.facade.payment.PaymentAuthorizer;
+import vn.paytech.payment.service.facade.payment.napas.connect.NapasConnect;
 import vn.paytech.payment.service.facade.payment.napas.execute.NapasPaymentExecutor;
 import vn.paytech.payment.service.facade.payment.napas.execute.io.NapasExecuteData;
 import vn.paytech.payment.service.promotion.CorePromotion;
@@ -87,7 +88,7 @@ import vn.paytech.payment.utils.Utils;
 
 @RequiredArgsConstructor
 @Component
-public class NapasPaymentAuthorizer {
+public class NapasPaymentAuthorizer implements PaymentAuthorizer {
 
 	private static final Logger logger = LoggerFactory.getLogger(NapasPaymentAuthorizer.class);
 
@@ -136,14 +137,15 @@ public class NapasPaymentAuthorizer {
 
 	// ------------------ AUTHORIZE ------------------
 
-	public AuthorizeVO authorize(NapasAuthorizeRequest request, String orderKey) throws Exception {
+	@Override
+	public AuthorizeVO authorize(PaymentAuthorizeRequest request) throws Exception {
 		Order order = null;
 		AuthenticatedChannel authenticatedChannel = null;
 		NapasRouting napasRouting = null;
 
 		order = orderService.findById(request.getOrderId());
 		authenticatedChannel = AuthenticatedChannel.getByName(order.getChannel());
-		orderRequestAuthenticatorService.validateRequest(order, orderKey);
+		orderRequestAuthenticatorService.validateRequest(order, request.getOrderKey());
 		napasRouting = napasRoutingService
 				.findNapasRouting(order.getChannel().toUpperCase(), order.getProviderCode().toUpperCase())
 				.orElseThrow(() -> new RestException(CommonCode.FEATURE_NOT_AVAILABLE));
@@ -154,7 +156,7 @@ public class NapasPaymentAuthorizer {
 	}
 
 	protected AuthorizeVO cardAuthorize(Order order, AuthenticatedChannel authenticatedChannel,
-			NapasRouting napasRouting, NapasAuthorizeRequest request) throws Exception {
+			NapasRouting napasRouting, PaymentAuthorizeRequest request) throws Exception {
 		// @formatter:off - Define
 		CardToken cardToken = new CardToken();
 		Merchant merchant = null;
@@ -219,7 +221,7 @@ public class NapasPaymentAuthorizer {
 	}
 
 	protected AuthorizeVO tokenAuthorize(Order order, AuthenticatedChannel authenticatedChannel,
-			NapasRouting napasRouting, NapasAuthorizeRequest request) throws Exception {
+			NapasRouting napasRouting, PaymentAuthorizeRequest request) throws Exception {
 		// @formatter:off
 		CardToken cardToken = null;
 		Merchant merchant = null;

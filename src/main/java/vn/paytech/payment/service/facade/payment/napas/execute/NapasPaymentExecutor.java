@@ -72,7 +72,7 @@ import vn.paytech.payment.service.command.InvoiceCommander;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.command.OrderCommander;
 import vn.paytech.payment.service.command.PaymentCommander;
-import vn.paytech.payment.service.connect.NapasConnect;
+import vn.paytech.payment.service.facade.payment.napas.connect.NapasConnect;
 import vn.paytech.payment.service.facade.payment.napas.execute.io.NapasExecuteData;
 import vn.paytech.payment.service.promotion.CorePromotion;
 import vn.paytech.payment.utils.AssertUtil;
@@ -136,6 +136,7 @@ public class NapasPaymentExecutor {
 		NapasIpnData ipnData = null;
 		CompletableFuture<NapasPaymentOutboxEvent> outboxEventFuture = null;
 		CorePromotion corePromotion = null;
+		List<PromotionVO> promotionVOs = null;
 
 		try {
 			logger.info("[START] => VERIFY PAYMENT");
@@ -163,7 +164,7 @@ public class NapasPaymentExecutor {
 			OrderVO orderVO = new OrderVO();
 			BeanUtils.copyProperties(order, orderVO);
 			corePromotion.setBean(new TransactionBean(orderVO));
-			List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream().map(Promotion::getVO).collect(Collectors.toList());
+			promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream().map(Promotion::getVO).collect(Collectors.toList());
 			corePromotion.setPromotions(promotionVOs);
 			corePromotion.getBean().setPromotions(promotionVOs);
 			
@@ -202,6 +203,7 @@ public class NapasPaymentExecutor {
 			logger.error(e.getMessage(), e);
 			// @formatter:off - FAILED
 			commandExecutorService.transactionalAsyncExecute(
+					promotionVOs.isEmpty() ? Command.skip("Unlock voucher.") : doUnlockVoucher(corePromotion),
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
 					paymentCommander.doPersistPayment(payment),
 					doPersistNapasPayment(napasPayment),

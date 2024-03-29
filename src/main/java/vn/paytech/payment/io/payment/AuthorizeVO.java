@@ -1,4 +1,4 @@
-package vn.paytech.payment.io;
+package vn.paytech.payment.io.payment;
 
 import java.io.Serializable;
 
