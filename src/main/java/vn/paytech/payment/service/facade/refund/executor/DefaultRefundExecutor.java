@@ -333,7 +333,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	protected CalculateFeeData calculateRefundFee(TransactionAggregateData transactionAggregateData) {
 		// @formatter:off
 		logger.info("Đang tính phí hoàn.");
-		if (transactionAggregateData.getDatas().getOrDefault(TransactionStatus.FAILED.name(), 0l) > 0l) {
+		if (transactionAggregateData.getDatas().getOrDefault(TransactionStatus.APPROVED.name(), 0l) == 0l) {
 			long merchantFee = transactionService
 					.findTransaction(null, transactionAggregateData.getParentTransaction().getId(), null, null, TransactionType.FEE, null)
 					.flatMap(t -> Optional.of(t.getAmount()))
