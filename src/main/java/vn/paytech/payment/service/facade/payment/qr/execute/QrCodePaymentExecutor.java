@@ -244,7 +244,7 @@ public class QrCodePaymentExecutor {
 					doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
 			);
 			commandExecutorService.asyncExecute(
-					doCreateRequestRefund(invalidPayment, order)
+					doCreateRequestRefund(invalidPayment, order, reason)
 			);
 			// @formatter:on
 		} catch (FailureResultRestException e) {
@@ -312,11 +312,11 @@ public class QrCodePaymentExecutor {
 	/**
 	 * Tạo refund request
 	 */
-	private NamedCommand<Void> doCreateRequestRefund(Payment payment, Order order) {
+	private NamedCommand<Void> doCreateRequestRefund(Payment payment, Order order, String message) {
 		// @formatter:off
 		return Command.withName("Request Refund Tự Động.").command(() -> {
 			try {
-				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), AuthenticatedChannel.getByName(order.getChannel()));
+				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, message), AuthenticatedChannel.getByName(order.getChannel()));
 //				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), AuthenticatedChannel.getByName(order.getChannel()));
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
