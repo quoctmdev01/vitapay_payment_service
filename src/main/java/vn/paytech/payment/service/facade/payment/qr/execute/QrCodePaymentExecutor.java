@@ -14,7 +14,6 @@ import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.client.EMoneyServiceClient;
 import vn.paytech.payment.client.SocketServiceClient;
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
@@ -106,7 +105,7 @@ public class QrCodePaymentExecutor {
 			invoices = approvePayment(request, order, payment, parentTransaction, qrCodeResource, channelOrder);
 		} catch (EmoneyQrCodeMistakenPaymentException e) {
 			logger.error(e.getMessage(), e);
-			recordMistakenPayment(request, order, payment, parentTransaction, e.getPaymentStatus(), e.getMessage());
+			recordMistakenPayment(request, order, payment, parentTransaction, e.getPaymentStatus(), channelOrder, e.getMessage());
 			commandExecutorService.asyncExecute(
 					doRedirectClient(e.getPaymentResultCode(), e.getMessage(), order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
 			);
@@ -208,7 +207,7 @@ public class QrCodePaymentExecutor {
 	}
 
 	protected void recordMistakenPayment(QRCodeVAIPNRequest request, Order order, Payment payment,
-			Transaction parentTransaction, PaymentStatus paymentStatus, String reason) {
+			Transaction parentTransaction, PaymentStatus paymentStatus, CoreChannel coreChannel, String reason) {
 		try {
 			logger.warn("Đang process mistaken transaction [{}].", paymentStatus);
 			// @formatter:off - Init Payment & Transaction
@@ -244,7 +243,7 @@ public class QrCodePaymentExecutor {
 					doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
 			);
 			commandExecutorService.asyncExecute(
-					doCreateRequestRefund(invalidPayment, order)
+					doCreateRequestRefund(invalidPayment, order, coreChannel)
 			);
 			// @formatter:on
 		} catch (FailureResultRestException e) {
@@ -312,12 +311,12 @@ public class QrCodePaymentExecutor {
 	/**
 	 * Tạo refund request
 	 */
-	private NamedCommand<Void> doCreateRequestRefund(Payment payment, Order order) {
+	private NamedCommand<Void> doCreateRequestRefund(Payment payment, Order order, CoreChannel coreChannel) {
 		// @formatter:off
 		return Command.withName("Request Refund Tự Động.").command(() -> {
 			try {
-				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), AuthenticatedChannel.getByName(order.getChannel()));
-				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), AuthenticatedChannel.getByName(order.getChannel()));
+				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), coreChannel);
+				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), coreChannel);
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
 			}

@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
+import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
 import vn.paytech.payment.common.JConstants;
@@ -38,20 +38,22 @@ public class RefundFacade {
 	private final MpgsRefundExecutor mpgsRefundExecutor;
 	private final CommandExecutorService commandExecutorService;
 
-	public TransactionRefundRequest requestRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+	public TransactionRefundRequest requestRefundTransaction(RefundRequest refundRequest, CoreChannel coreChannel)
 			throws Exception {
 		Transaction parentTransaction = transactionService
-				.findTransaction(refundRequest.getTransactionId(), null, channel.getValue(), null,
+				.findTransaction(refundRequest.getTransactionId(), null,
+						coreChannel.isAdmin() ? null : coreChannel.getConfig().getChannel(), null,
 						TransactionType.PAYMENT, null)
 				.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND));
-		return getRefundExecutor(parentTransaction.getMethod(), parentTransaction.getBankCode()).requestRefundTransaction(refundRequest);
+		return getRefundExecutor(parentTransaction.getMethod(), parentTransaction.getBankCode())
+				.requestRefundTransaction(refundRequest);
 	}
 
-	public TransactionRefundRequest confirmRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+	public TransactionRefundRequest confirmRefundTransaction(RefundRequest refundRequest, CoreChannel coreChannel)
 			throws Exception {
 		// @formatter:off
 		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
-				.findTransactionRefundRequest(null, refundRequest.getRequestId(), channel.getValue(), null, null)
+				.findTransactionRefundRequest(null, refundRequest.getRequestId(), coreChannel.isAdmin() ? null : coreChannel.getConfig().getChannel(), null, null)
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
 
 		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod(), transactionRefundRequest.getBankCode());
@@ -77,11 +79,11 @@ public class RefundFacade {
 		// @formatter:on
 	}
 
-	public TransactionRefundRequest approveRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+	public TransactionRefundRequest approveRefundTransaction(RefundRequest refundRequest, CoreChannel coreChannel)
 			throws Exception {
 		// @formatter:off
 		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
-				.findTransactionRefundRequest(null, refundRequest.getRequestId(), channel.getValue(), null, null)
+				.findTransactionRefundRequest(null, refundRequest.getRequestId(), coreChannel.isAdmin() ? null : coreChannel.getConfig().getChannel(), null, null)
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
 		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod(), transactionRefundRequest.getBankCode());
 
@@ -106,11 +108,11 @@ public class RefundFacade {
 		// @formatter:on
 	}
 
-	public TransactionRefundRequest rejectRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+	public TransactionRefundRequest rejectRefundTransaction(RefundRequest refundRequest, CoreChannel coreChannel)
 			throws Exception {
 		// @formatter:off
 		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
-				.findTransactionRefundRequest(null, refundRequest.getRequestId(), channel.getValue(), null, null)
+				.findTransactionRefundRequest(null, refundRequest.getRequestId(), coreChannel.isAdmin() ? null : coreChannel.getConfig().getChannel(), null, null)
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy refund request."));
 
 		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod(), transactionRefundRequest.getBankCode());
@@ -136,7 +138,7 @@ public class RefundFacade {
 		// @formatter:on
 	}
 
-	public TransactionRefundRequest executeRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+	public TransactionRefundRequest executeRefundTransaction(RefundRequest refundRequest, CoreChannel coreChannel)
 			throws Exception {
 		// @formatter:off
 		Transaction parentTransaction = transactionService.findById(refundRequest.getTransactionId());
@@ -164,11 +166,11 @@ public class RefundFacade {
 		// @formatter:on
 	}
 
-	public TransactionRefundRequest retrieveRefundTransaction(RefundRequest refundRequest, AuthenticatedChannel channel)
+	public TransactionRefundRequest retrieveRefundTransaction(RefundRequest refundRequest, CoreChannel coreChannel)
 			throws Exception {
 		// @formatter:off
 		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
-				.findTransactionRefundRequest(null, refundRequest.getRequestId(), channel.getValue(), null, null)
+				.findTransactionRefundRequest(null, refundRequest.getRequestId(), coreChannel.isAdmin() ? null : coreChannel.getConfig().getChannel(), null, null)
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND));
 		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod(), transactionRefundRequest.getBankCode());
 		try {

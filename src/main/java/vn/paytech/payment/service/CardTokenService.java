@@ -10,7 +10,6 @@ import javax.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
 import vn.paytech.payment.common.JConstants.CardTokenStatus;
 import vn.paytech.payment.common.JConstants.TokenType;
 import vn.paytech.payment.entity.CardToken;
@@ -31,14 +30,15 @@ public class CardTokenService {
 		return cardTokenRepository.save(entity);
 	}
 
-	public Optional<CardToken> findCardToken(String id, String paymentId, String customerId,
-			AuthenticatedChannel channel, TokenType tokenType, CardTokenStatus status) {
-		return cardTokenRepository.findCardToken(id, paymentId, customerId, channel.name(), tokenType, status);
+	public Optional<CardToken> findCardToken(String id, String paymentId, String customerId, String channel,
+			TokenType tokenType, CardTokenStatus status) {
+		return cardTokenRepository.findCardToken(id, paymentId, customerId, channel, tokenType, status);
 	}
 
-	public List<SavedTokenVO> findSavedToken(String customerId, String authorizationId, AuthenticatedChannel channel, TokenType tokenType, CardTokenStatus status) {
-		return cardTokenRepository.findSavedToken(customerId, authorizationId, channel.name(), tokenType.name(), status.name()).stream()
-				.map(SavedTokenVO::new).collect(Collectors.toList());
+	public List<SavedTokenVO> findSavedToken(String customerId, String authorizationId, String channel,
+			TokenType tokenType, CardTokenStatus status) {
+		return cardTokenRepository.findSavedToken(customerId, authorizationId, channel, tokenType.name(), status.name())
+				.stream().map(SavedTokenVO::new).collect(Collectors.toList());
 	}
 
 	@Transactional

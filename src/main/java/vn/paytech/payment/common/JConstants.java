@@ -348,6 +348,10 @@ public class JConstants {
 	public enum RefundOperation {
 		VOID, REFUND
 	}
+	
+	public enum MerchantInitType {
+		DEFAULT, CUSTOM
+	}
 
 	public enum ProviderPromotionStatus {
 		not_exist("not_exist"), generated("generated"), issued("issued"), processing("processing"),

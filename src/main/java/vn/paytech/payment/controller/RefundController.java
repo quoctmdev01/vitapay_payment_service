@@ -13,10 +13,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import lombok.extern.slf4j.Slf4j;
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
+import vn.paytech.payment.channel.CoreChannel;
+import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.URI;
-import vn.paytech.payment.security.ChannelAuthenticatorService;
 import vn.paytech.payment.service.facade.refund.RefundFacade;
 import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
 import vn.paytech.payment.service.facade.refund.valueobj.RefundRequestValidationDefiner.ExecuteRefundRequestValidationDefiner;
@@ -32,7 +32,7 @@ public class RefundController extends BaseController {
 	private RefundFacade refundFacade;
 
 	@Autowired
-	private ChannelAuthenticatorService channelAuthenticatorService;
+	private CoreChannelFactory coreChannelFactory;
 
 	// @formatter:off
 	@CrossOrigin(origins = "*")
@@ -44,12 +44,13 @@ public class RefundController extends BaseController {
 			@RequestBody @Validated String requestBody) throws Exception {
 		log.info("[{}][{}][RefundRequest] Create Request : {}", traceId, channel, requestBody);
 		RefundRequest refundRequest = validateRequest(requestBody, RefundRequest.class);
+		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(channel);
 		AssertUtil.isTrue(
-				channelAuthenticatorService.isVerifyRequest(requestBody, signature, AuthenticatedChannel.getByName(channel)), 
+				coreChannel.getAuthenticator().isVerifyRequest(requestBody, signature), 
 				CommonCode.SIGN_INVALID,
 				"Chữ ký không hợp lệ"
 		);
-		return response(CommonCode.OK, refundFacade.requestRefundTransaction(refundRequest, AuthenticatedChannel.getByName(channel)));
+		return response(CommonCode.OK, refundFacade.requestRefundTransaction(refundRequest, coreChannel));
 	}
 	// @formatter:on
 
@@ -63,12 +64,13 @@ public class RefundController extends BaseController {
 			@RequestBody @Validated String requestBody) throws Exception {
 		log.info("[{}][{}][RefundRequest] Confirm Request : {}", traceId, channel, requestBody);
 		RefundRequest refundRequest = validateRequest(requestBody, RefundRequest.class);
+		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(channel);
 		AssertUtil.isTrue(
-				channelAuthenticatorService.isVerifyRequest(requestBody, signature, AuthenticatedChannel.getByName(channel)), 
+				coreChannel.getAuthenticator().isVerifyRequest(requestBody, signature), 
 				CommonCode.SIGN_INVALID,
 				"Chữ ký không hợp lệ"
 		);
-		return response(CommonCode.OK, refundFacade.confirmRefundTransaction(refundRequest, AuthenticatedChannel.getByName(channel)));
+		return response(CommonCode.OK, refundFacade.confirmRefundTransaction(refundRequest, coreChannel));
 	}
 	// @formatter:on
 
@@ -82,12 +84,13 @@ public class RefundController extends BaseController {
 			@RequestBody @Validated String requestBody) throws Exception {
 		log.info("[{}][{}][RefundRequest] Approve Request : {}", traceId, channel, traceId, channel, requestBody);
 		RefundRequest refundRequest = validateRequest(requestBody, RefundRequest.class);
+		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(channel);
 		AssertUtil.isTrue(
-				channelAuthenticatorService.isVerifyRequest(requestBody, signature, AuthenticatedChannel.getByName(channel)), 
+				coreChannel.getAuthenticator().isVerifyRequest(requestBody, signature), 
 				CommonCode.SIGN_INVALID,
 				"Chữ ký không hợp lệ"
 		);
-		return response(CommonCode.OK, refundFacade.approveRefundTransaction(refundRequest, AuthenticatedChannel.getByName(channel)));
+		return response(CommonCode.OK, refundFacade.approveRefundTransaction(refundRequest, coreChannel));
 	}
 	// @formatter:on
 
@@ -101,12 +104,13 @@ public class RefundController extends BaseController {
 			@RequestBody @Validated String requestBody) throws Exception {
 		log.info("[{}][{}][RefundRequest] Reject Request : {}", traceId, channel, requestBody);
 		RefundRequest refundRequest = validateRequest(requestBody, RefundRequest.class);
+		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(channel);
 		AssertUtil.isTrue(
-				channelAuthenticatorService.isVerifyRequest(requestBody, signature, AuthenticatedChannel.getByName(channel)), 
+				coreChannel.getAuthenticator().isVerifyRequest(requestBody, signature), 
 				CommonCode.SIGN_INVALID,
 				"Chữ ký không hợp lệ"
 		);
-		return response(CommonCode.OK, refundFacade.rejectRefundTransaction(refundRequest, AuthenticatedChannel.getByName(channel)));
+		return response(CommonCode.OK, refundFacade.rejectRefundTransaction(refundRequest, coreChannel));
 	}
 	// @formatter:on
 
@@ -120,12 +124,13 @@ public class RefundController extends BaseController {
 			@RequestBody @Validated String requestBody) throws Exception {
 		log.info("[{}][{}][RefundRequest] Execute Request : {}", traceId, channel, requestBody);
 		RefundRequest refundRequest = validateRequest(requestBody, RefundRequest.class, ExecuteRefundRequestValidationDefiner.class);
+		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(channel);
 		AssertUtil.isTrue(
-				channelAuthenticatorService.isVerifyRequest(requestBody, signature, AuthenticatedChannel.getByName(channel)), 
+				coreChannel.getAuthenticator().isVerifyRequest(requestBody, signature), 
 				CommonCode.SIGN_INVALID,
 				"Chữ ký không hợp lệ"
 		);
-		return response(CommonCode.OK, refundFacade.executeRefundTransaction(refundRequest, AuthenticatedChannel.getByName(channel)));
+		return response(CommonCode.OK, refundFacade.executeRefundTransaction(refundRequest, coreChannel));
 	}
 	// @formatter:on
 
@@ -139,12 +144,13 @@ public class RefundController extends BaseController {
 			@RequestBody @Validated String requestBody) throws Exception {
 		log.info("[{}][{}][RefundRequest] Retrieve Request : {}", traceId, channel, requestBody);
 		RefundRequest refundRequest = validateRequest(requestBody, RefundRequest.class, RetrieveRefundRequestValidationDefiner.class);
+		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(channel);
 		AssertUtil.isTrue(
-				channelAuthenticatorService.isVerifyRequest(requestBody, signature, AuthenticatedChannel.getByName(channel)), 
+				coreChannel.getAuthenticator().isVerifyRequest(requestBody, signature), 
 				CommonCode.SIGN_INVALID,
 				"Chữ ký không hợp lệ"
 		);
-		return response(CommonCode.OK, refundFacade.retrieveRefundTransaction(refundRequest, AuthenticatedChannel.getByName(channel)));
+		return response(CommonCode.OK, refundFacade.retrieveRefundTransaction(refundRequest, coreChannel));
 	}
 	// @formatter:on
 

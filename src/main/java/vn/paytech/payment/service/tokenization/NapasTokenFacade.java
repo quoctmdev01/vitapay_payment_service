@@ -5,7 +5,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
+import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JConstants.TokenType;
 import vn.paytech.payment.exception.RestException;
@@ -19,10 +19,9 @@ public class NapasTokenFacade extends TokenFacade {
 	private final InMemoryNapasRoutingService napasRoutingService;
 
 	@Override
-	protected String getAuthorizationId(RetrieveTokenRequest retrieveTokenRequest,
-			AuthenticatedChannel authenticatedChannel) {
+	protected String getAuthorizationId(RetrieveTokenRequest retrieveTokenRequest, CoreChannel coreChannel) {
 		return napasRoutingService
-				.findNapasRouting(authenticatedChannel.name(),
+				.findNapasRouting(coreChannel.getConfig().getChannel(),
 						Optional.ofNullable(retrieveTokenRequest.getProviderCode()).orElseThrow(
 								() -> new RestException(CommonCode.REQUEST_INVALID, "providerCode is required.")))
 				.orElseThrow(() -> new RestException(CommonCode.FEATURE_NOT_AVAILABLE)).getName();
