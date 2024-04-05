@@ -136,7 +136,15 @@ public class QrCodeRefundExecutor extends DefaultRefundExecutor {
 
 	@Override
 	public TransactionRefundRequest executeRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
-		throw new RestException(CommonCode.FEATURE_NOT_AVAILABLE);
+		logger.info("[REFUND => EXECUTE] TransactionRefundRequest[{}]", refundRequest.getId());
+		switch (refundRequest.getStatus()) {
+		case CREATED:
+		case CONFIRMED:
+		case PENDING:
+			confirmRefundTransaction(refundRequest);
+		default:
+			return refundRequest;
+		}
 	}
 
 	// ------------------- IMPL -------------------
