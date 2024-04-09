@@ -78,6 +78,7 @@ public class Merchant implements Serializable {
 	private String privateKey;
 	private String publicKey;
 	private String merchantPublicKey;
+	private String merchantPrivateKey;
 	private String secretKey;
 	private String ipnEndpoint;
 	private boolean enablePostPaymentRedirect;

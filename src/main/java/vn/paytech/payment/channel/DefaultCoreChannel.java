@@ -114,7 +114,7 @@ public class DefaultCoreChannel extends CoreChannel {
 											.build());
 		// @formatter:on
 		
-		String signature = getAuthenticator().generateSignature(requestData);
+		String signature = getAuthenticator().generateResponseSignature(requestData);
 
 		HttpHeaders headers = new HttpHeaders();
 		headers.set("traceId", tracer.currentSpan().context().traceIdString());
