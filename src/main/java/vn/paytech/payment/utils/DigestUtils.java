@@ -11,16 +11,20 @@ import java.util.Base64;
 import org.apache.commons.io.IOUtils;
 import org.springframework.core.io.ClassPathResource;
 
+import lombok.SneakyThrows;
+
 public class DigestUtils {
 
 	// Get RSA PKCS8 private key
-	public static PrivateKey getPrivateKeyByPath(String path) throws Exception {
+	@SneakyThrows
+	public static PrivateKey getPrivateKeyByPath(String path) {
 		try (InputStream is = new ClassPathResource(path).getInputStream()) {
 			return getPrivateKey(new String(IOUtils.toByteArray(is)));
 		}
 	}
 
-	public static PrivateKey getPrivateKey(String key) throws Exception {
+	@SneakyThrows
+	public static PrivateKey getPrivateKey(String key) {
 		byte[] privateKeyBytes = Base64.getDecoder().decode(key.replaceAll("\\r?\\n", ""));
 		KeyFactory factory = KeyFactory.getInstance("RSA");
 		PrivateKey privateKey = factory.generatePrivate(new PKCS8EncodedKeySpec(privateKeyBytes));
@@ -28,13 +32,15 @@ public class DigestUtils {
 	}
 
 	// Get RSA PKCS8 private key
-	public static PublicKey getPublicKeyByPath(String path) throws Exception {
+	@SneakyThrows
+	public static PublicKey getPublicKeyByPath(String path) {
 		try (InputStream is = new ClassPathResource(path).getInputStream()) {
 			return getPublicKey(new String(IOUtils.toByteArray(is)));
 		}
 	}
 
-	public static PublicKey getPublicKey(String key) throws Exception {
+	@SneakyThrows
+	public static PublicKey getPublicKey(String key) {
 		byte[] publicKeyBytes = Base64.getDecoder().decode(key.replaceAll("\\r?\\n", ""));
 		KeyFactory factory = KeyFactory.getInstance("RSA");
 		PublicKey publicKey = factory.generatePublic(new X509EncodedKeySpec(publicKeyBytes));

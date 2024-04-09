@@ -2,6 +2,7 @@ package vn.paytech.payment.security.impl;
 
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.util.Optional;
 
 import org.springframework.util.StringUtils;
 
@@ -15,6 +16,7 @@ public class CommonChannelAuthenticator extends DefaultChannelAuthenticator {
 	protected PrivateKey privateKey;
 	protected String secretKey;
 	protected PublicKey merchantPublicKey;
+	protected PrivateKey merchantPrivateKey;
 
 	public CommonChannelAuthenticator(Merchant merchant) {
 		super();
@@ -25,9 +27,10 @@ public class CommonChannelAuthenticator extends DefaultChannelAuthenticator {
 	protected void loadCredential(Merchant merchant) {
 		// @formatter:off
 		this.secretKey = merchant.getSecretKey();
-		this.publicKey = StringUtils.hasText(merchant.getPublicKey()) ? DigestUtils.getPublicKey(merchant.getPublicKey()) : null;
-		this.privateKey = StringUtils.hasText(merchant.getPrivateKey()) ? DigestUtils.getPrivateKey(merchant.getPrivateKey()) : null;
-		this.merchantPublicKey = StringUtils.hasText(merchant.getMerchantPublicKey()) ? DigestUtils.getPublicKey(merchant.getMerchantPublicKey()) : null;
+		this.publicKey = Optional.ofNullable(merchant.getPublicKey()).filter(StringUtils::hasText).map(DigestUtils::getPublicKey).get();
+		this.privateKey = Optional.ofNullable(merchant.getPrivateKey()).filter(StringUtils::hasText).map(DigestUtils::getPrivateKey).get();
+		this.merchantPublicKey = Optional.ofNullable(merchant.getMerchantPublicKey()).filter(StringUtils::hasText).map(DigestUtils::getPublicKey).get();
+		this.merchantPrivateKey = Optional.ofNullable(merchant.getMerchantPrivateKey()).filter(StringUtils::hasText).map(DigestUtils::getPrivateKey).get();
 		// @formatter:on
 	}
 
@@ -49,6 +52,11 @@ public class CommonChannelAuthenticator extends DefaultChannelAuthenticator {
 	@Override
 	protected PublicKey getMerchantPublicKey() {
 		return merchantPublicKey;
+	}
+	
+	@Override
+	protected PrivateKey getMerchantPrivateKey() {
+		return merchantPrivateKey;
 	}
 
 }

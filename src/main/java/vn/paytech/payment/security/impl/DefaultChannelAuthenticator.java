@@ -74,6 +74,14 @@ public abstract class DefaultChannelAuthenticator implements ChannelAuthenticato
 		return false;
 	}
 
+	@Override
+	public String generateResponseSignature(String data) throws Exception {
+		Signature rsa = Signature.getInstance("SHA256withRSA");
+		rsa.initSign(getMerchantPrivateKey());
+		rsa.update(data.getBytes());
+		return Base64.getEncoder().encodeToString(rsa.sign());
+	}
+
 	protected long getValidPeriod() {
 		return 60000;
 	}
@@ -85,5 +93,7 @@ public abstract class DefaultChannelAuthenticator implements ChannelAuthenticato
 	protected abstract PrivateKey getPrivateKey();
 
 	protected abstract PublicKey getMerchantPublicKey();
+	
+	protected abstract PrivateKey getMerchantPrivateKey();
 
 }
