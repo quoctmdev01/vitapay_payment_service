@@ -61,10 +61,12 @@ public class MpgsPaymentManager {
 	}
 
 	public String approve(MpgsIpnResult ipnResult) throws Exception {
+		logger.info("[MPGS] Approve Request : {}", ipnResult);
 		return mpgsPaymentExecutor.approve(ipnResult);
 	}
 
 	public void inquiry(MpgsPaymentOutboxData outboxData) throws Exception {
+		logger.info("[MPGS] Inquiry Request : {}", outboxData);
 		mpgsPaymentExecutor.inquiry(outboxData);
 	}
 
