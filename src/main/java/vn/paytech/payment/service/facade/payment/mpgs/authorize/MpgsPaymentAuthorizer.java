@@ -11,7 +11,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationContext;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -19,7 +18,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.util.UriUtils;
 
 import lombok.RequiredArgsConstructor;
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
+import vn.paytech.payment.channel.CoreChannel;
+import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JConstants;
@@ -50,7 +50,6 @@ import vn.paytech.payment.io.payment.AuthorizeVO;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
 import vn.paytech.payment.io.promotion.PromotionVO;
 import vn.paytech.payment.io.vitapay.OrderVO;
-import vn.paytech.payment.security.ChannelAuthenticatorService;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.CardTokenService;
 import vn.paytech.payment.service.CommandExecutorService;
@@ -87,13 +86,11 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 	protected final PromotionService promotionService;
 	protected final PaymentFeeFacade paymentFeeFacade;
 	protected final OrderRequestAuthenticatorService orderRequestAuthenticatorService;
-	protected final ChannelAuthenticatorService authenticatorService;
 	protected final PaymentCommander paymentCommander;
 	protected final CommandExecutorService commandExecutorService;
 	protected final RedisTemplate<String, String> redisTemplate;
 	protected final MpgsConnect mpgsConnect;
-	protected final MpgsSecurityUtil mpgsSecurityUtil;
-	protected final ApplicationContext applicationContext;
+	protected final CoreChannelFactory coreChannelFactory;
 
 	@Value("${web-order.v1.url}")
 	protected String webUrl;
@@ -119,7 +116,7 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 
 	protected AuthorizeVO cardAuthorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
 		Order order = null;
-		AuthenticatedChannel authenticatedChannel = null;
+		CoreChannel coreChannel = null;
 		CardToken cardToken = new CardToken();
 
 		// @formatter:off
@@ -131,8 +128,8 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 		// @formatter:on
 
 		order = orderService.findById(authorizeRequest.getOrderId());
-		authenticatedChannel = AuthenticatedChannel.getByName(order.getChannel());
 		orderRequestAuthenticatorService.validateRequest(order, authorizeRequest.getOrderKey());
+		coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
 
 		Date date = new Date();
 		cardToken.setCustomerId(order.getPayerId());
@@ -152,7 +149,7 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 				.credential(authorizeRequest.getSessionId()).authenticationScheme(MpgsAuthenticationScheme.SESSION)
 				.requireCsc(false).build();
 
-		AuthorizeVO authorizeVO = execute(order, cardToken, authenticatedChannel, mpgsAuthorizeCredential);
+		AuthorizeVO authorizeVO = execute(order, cardToken, coreChannel, mpgsAuthorizeCredential);
 
 		commandExecutorService.transactionalExecute(doPersistCardToken(cardToken));
 
@@ -169,14 +166,13 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 		// @formatter:on
 
 		Order order = null;
-		AuthenticatedChannel authenticatedChannel = null;
 		CardToken cardToken = null;
+		CoreChannel coreChannel = null;
 
 		order = orderService.findById(authorizeRequest.getOrderId());
-		authenticatedChannel = AuthenticatedChannel.getByName(order.getChannel());
 		orderRequestAuthenticatorService.validateRequest(order, authorizeRequest.getOrderKey());
-		cardToken = cardTokenService
-				.findById(authenticatorService.decrypt(authorizeRequest.getToken(), authenticatedChannel))
+		coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
+		cardToken = cardTokenService.findById(coreChannel.getAuthenticator().decrypt(authorizeRequest.getToken()))
 				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy token."));
 
 		// @formatter:off
@@ -198,18 +194,18 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 		// @formatter:on
 
 		MpgsAuthorizeCredential mpgsAuthorizeCredential = MpgsAuthorizeCredential.builder()
-				.credential(mpgsSecurityUtil.decrypt(cardToken.getToken(), authenticatedChannel))
+				.credential(coreChannel.getAuthenticator().decrypt(cardToken.getToken()))
 				.authenticationScheme(MpgsAuthenticationScheme.TOKEN).requireCsc(requireCsc).build();
 
-		return execute(order, cardToken, authenticatedChannel, mpgsAuthorizeCredential);
+		return execute(order, cardToken, coreChannel, mpgsAuthorizeCredential);
 	}
 
 	// ------------------ MAIN EXECUTE ------------------
 
-	public AuthorizeVO execute(Order order, CardToken cardToken, AuthenticatedChannel authenticatedChannel,
+	public AuthorizeVO execute(Order order, CardToken cardToken, CoreChannel coreChannel,
 			MpgsAuthorizeCredential authorizeCredential) throws Exception {
 		logger.info("[MPGS] Authorize Request : Order[{}] - Channel[{}] - AuthenticationScheme[{}]", order.getId(),
-				authenticatedChannel.name(), authorizeCredential.getAuthenticationScheme());
+				coreChannel.getConfig().getChannel(), authorizeCredential.getAuthenticationScheme());
 		// @formatter:off - Define
 		Transaction parentTransaction = new Transaction();
 		Payment payment = new Payment();
@@ -230,8 +226,8 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 
 		// @formatter:off - Init
 		mpgsAccount = userService.findByUserName(JConstants.MPGS.toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
-		merchant = enableMpgsSubMerchant ? merchantService.findMerchant(null, authenticatedChannel.name(), Status.ACTIVE).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy thông tin merchant.")) : null;
-		corePromotion = applicationContext.getBean(authenticatedChannel.getPromotionClazz());
+		merchant = enableMpgsSubMerchant ? merchantService.findMerchant(null, coreChannel.getConfig().getChannel(), Status.ACTIVE).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy thông tin merchant.")) : null;
+		corePromotion = coreChannel.getCorePromotion();
 		OrderVO orderVO = new OrderVO();
 		BeanUtils.copyProperties(order, orderVO);
 		corePromotion.setBean(new TransactionBean(orderVO));
@@ -304,12 +300,14 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 			String redirectResponseUrl = UriComponentsBuilder.fromHttpUrl(webUrl).path("/templates/mpgs-process.html")
 					.queryParam("scheme", authorizeCredential.getAuthenticationScheme().name())
 					.queryParam("signature", UriUtils.encode(
-							mpgsSecurityUtil.generateSignature(
-									MpgsSecureData.builder()
-									.paymentId(payment.getId())
-									.authenticationScheme(authorizeCredential.getAuthenticationScheme())
-									.authenticatedChannel(authenticatedChannel)
-									.build()
+							coreChannel.getAuthenticator().generateSignature(
+								MpgsSecurityUtil.getSignatureRawData(
+										MpgsSecureData.builder()
+										.paymentId(payment.getId())
+										.authenticationScheme(authorizeCredential.getAuthenticationScheme())
+										.channel(coreChannel.getConfig().getChannel())
+										.build()
+								)
 							), StandardCharsets.UTF_8)
 					)
 					.queryParam("confirmCsc", authorizeCredential.isRequireCsc()).toUriString();
@@ -334,7 +332,7 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 			throw e;
 		}
 		// @formatter:on
-		
+
 		AuthorizeVO authorizeVO = new AuthorizeVO();
 		authorizeVO.setId(payment.getId());
 		authorizeVO.setBankCode(payment.getBankCode());
@@ -394,5 +392,5 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 			return null;
 		});
 	}
-	
+
 }

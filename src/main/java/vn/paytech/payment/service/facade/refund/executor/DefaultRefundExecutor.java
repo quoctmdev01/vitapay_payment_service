@@ -138,6 +138,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		// @formatter:off - Persist
 		commandExecutorService.transactionalExecute(
 				doCheckActiveRefundRequest(transactionRefundRequest.getTransactionId()),
+				doCheckAmountRefundedRequest(transactionRefundRequest, parentTransaction, amount),
 				paymentCommander.doPersistTransaction(refundFeeTransactions), 
 				doPersistTransactionRefundRequest(transactionRefundRequest)
 		);
@@ -293,7 +294,6 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		// @formatter:off
 		long refundableAmount = Math.max(parentTransaction.getAmount() - Optional.ofNullable(parentTransaction.getDiscount()).orElse(0l), 0);
 		long amount = Optional.ofNullable(refundRequest.getAmount()).orElse(refundableAmount).longValue();
-		long refundedAmount = transactionRefundRequestService.getRefundAmountByTransactionAndStatus(parentTransaction.getId(), TransactionRefundStatus.APPROVED);
 		AssertUtil.isTrue(
 				refundableAmount > 0, 
 				CommonCode.REQUEST_INVALID,
@@ -303,11 +303,6 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				amount > 0 && amount <= refundableAmount, 
 				CommonCode.REQUEST_INVALID,
 				"Số tiền không hợp lệ."
-		);
-		AssertUtil.isTrue(
-				refundedAmount + amount <= parentTransaction.getAmount(), 
-				CommonCode.REQUEST_INVALID,
-				"Không thể tạo thêm Refund Request với số tiền hoàn vượt quá " + (parentTransaction.getAmount() - refundedAmount)
 		);
 		// @formatter:on
 		return amount;
@@ -335,13 +330,10 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				.validate(transactionAggregateData);
 	}
 
-	/**
-	 * Tính phí hoàn
-	 */
 	protected CalculateFeeData calculateRefundFee(TransactionAggregateData transactionAggregateData) {
 		// @formatter:off
 		logger.info("Đang tính phí hoàn.");
-		if (transactionAggregateData.getDatas().getOrDefault(TransactionStatus.APPROVED.name(), 0l) == 0l && transactionAggregateData.getDatas().getOrDefault(TransactionStatus.REFUNDED.name(), 0l) == 0l) {
+		if (transactionAggregateData.getDatas().getOrDefault(TransactionStatus.APPROVED.name(), 0l) == 0l) {
 			long merchantFee = transactionService
 					.findTransaction(null, transactionAggregateData.getParentTransaction().getId(), null, null, TransactionType.FEE, null)
 					.flatMap(t -> Optional.of(t.getAmount()))
@@ -508,6 +500,28 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			return null;
 			// @formatter:on
 		});
+	}
+
+	/**
+	 * Check có tổng số tiền đã hoàn của gd có vượt giá trị gốc không
+	 * 
+	 * @param amount : parent transaction original amount
+	 * 
+	 * @throws RestException : khi phát hiện số tiền hoàn vượt quá
+	 */
+	protected NamedCommand<Void> doCheckAmountRefundedRequest(TransactionRefundRequest refundRequest,
+			Transaction parentTransaction, long refundableAmount) {
+		// @formatter:off
+		return Command.withName("Check amount refunded request với transaction id : " + parentTransaction.getId()).command(() -> {
+			long refundedAmount = transactionRefundRequestService.getRefundAmountByTransactionAndStatus(parentTransaction.getId(), TransactionRefundStatus.APPROVED);
+			AssertUtil.isTrue(
+					refundedAmount + refundRequest.getAmount() <= refundableAmount, 
+					CommonCode.REQUEST_INVALID,
+					"Không thể tạo thêm Refund Request với số tiền hoàn vượt quá " + (parentTransaction.getAmount() - refundedAmount)
+			);
+			return null;
+		});
+		// @formatter:on
 	}
 
 	protected NamedCommand<Void> doCancelWithProvider(TransactionRefundRequest refundRequest) throws Exception {

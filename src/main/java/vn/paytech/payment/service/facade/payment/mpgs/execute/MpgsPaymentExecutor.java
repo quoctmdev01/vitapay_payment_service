@@ -26,7 +26,6 @@ import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.client.SocketServiceClient;
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
@@ -37,7 +36,6 @@ import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
 import vn.paytech.payment.common.JConstants.PromotionStatus;
-import vn.paytech.payment.common.JConstants.Status;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.entity.CardToken;
 import vn.paytech.payment.entity.Invoice;
@@ -101,7 +99,6 @@ public class MpgsPaymentExecutor {
 	protected final CommandExecutorService commandExecutorService;
 
 	protected final MpgsConnect mpgsConnect;
-	protected final MpgsSecurityUtil mpgsSecurityUtil;
 	protected final Tracer tracer;
 	protected final ObjectMapper mapper;
 
@@ -130,8 +127,7 @@ public class MpgsPaymentExecutor {
 		Transaction parentTransaction = null;
 		CardToken cardToken = null;
 		Merchant merchant = null;
-		AuthenticatedChannel authenticatedChannel = null;
-		CoreChannel channelOrder = null;
+		CoreChannel coreChannel = null;
 		CorePromotion corePromotion = null;
 		List<PromotionVO> promotionVOs = null;
 		CompletableFuture<MpgsPaymentOutboxEvent> outboxEventFuture = null;
@@ -145,17 +141,15 @@ public class MpgsPaymentExecutor {
 			payment = paymentService.findById(ipnResult.getTransactionId());
 			parentTransaction = transactionService.findById(ipnResult.getTransactionId());
 			childTransactions = transactionService.findByParentId(parentTransaction.getId());
-			channelOrder = coreChannelFactory.createCoreChannel(order.getChannel());
-			channelOrder.setOrder(order);
-			channelOrder.setTransaction(parentTransaction);
-			authenticatedChannel = AuthenticatedChannel.getByName(order.getChannel());
+			coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
+			coreChannel.setOrder(order);
+			coreChannel.setTransaction(parentTransaction);
 			cardToken = cardTokenService
 					.findById(Optional.ofNullable(payment.getAuthorizationId()).orElseThrow(
 							() -> new RestException(CommonCode.SYSTEM_ERROR, "Payment Authorization Id Invalid")))
 					.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
-			merchant = enableSubmerchant ? merchantService.findMerchant(null, authenticatedChannel.name(), Status.ACTIVE)
-					.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy thông tin merchant.")) : null;
-			corePromotion = applicationContext.getBean(authenticatedChannel.getPromotionClazz());
+			merchant = enableSubmerchant ? coreChannel.getConfig() : null;
+			corePromotion = coreChannel.getCorePromotion();
 			OrderVO orderVO = new OrderVO();
 			BeanUtils.copyProperties(order, orderVO);
 			corePromotion.setBean(new TransactionBean(orderVO));
@@ -172,7 +166,7 @@ public class MpgsPaymentExecutor {
 		} catch (RestException e) {
 			logger.error(e.getMessage(), e);
 			return socketServiceClient.generateRedirectUrl(
-					Optional.ofNullable(channelOrder).flatMap(c -> Optional.of(c.isEnableRedirect())).orElse(false) ? order.getBackUrl() : redirectUrl,
+					Optional.ofNullable(coreChannel).flatMap(c -> Optional.of(c.getConfig().isEnablePostPaymentRedirect())).orElse(false) ? order.getBackUrl() : redirectUrl,
 					PaymentResultCode.PENDING, 
 					"Giao dịch đang được xử lý.", 
 					order, 
@@ -187,12 +181,12 @@ public class MpgsPaymentExecutor {
 		try {
 			ApprovePaymentResponseDto approvePaymentResponse = approveMpgsPayment(
 					MpgsExecuteData.builder()
-					.ipnResult(ipnResult)
-					.authenticatedChannel(authenticatedChannel)
-					.payment(payment)
-					.merchant(merchant)
-					.cardToken(cardToken)
-					.build()
+						.ipnResult(ipnResult)
+						.payment(payment)
+						.merchant(merchant)
+						.cardToken(cardToken)
+						.build()
+					, coreChannel
 			);
 			AssertUtil.isTrue(
 					approvePaymentResponse.getTransaction().getAmount() == payment.getAmount(),
@@ -211,7 +205,7 @@ public class MpgsPaymentExecutor {
 					doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
 			);
 			return socketServiceClient.generateRedirectUrl(
-					channelOrder.isEnableRedirect() ? order.getBackUrl() : redirectUrl, 
+					coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : redirectUrl, 
 					PaymentResultCode.FAILED,
 					"Giao dịch thất bại.", 
 					order,
@@ -222,7 +216,7 @@ public class MpgsPaymentExecutor {
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
 			return socketServiceClient.generateRedirectUrl(
-					Optional.ofNullable(channelOrder).flatMap(c -> Optional.of(c.isEnableRedirect())).orElse(false) ? order.getBackUrl() : redirectUrl,
+					Optional.ofNullable(coreChannel).flatMap(c -> Optional.of(c.getConfig().isEnablePostPaymentRedirect())).orElse(false) ? order.getBackUrl() : redirectUrl,
 					PaymentResultCode.PENDING, 
 					"Giao dịch đang được xử lý.", 
 					order, 
@@ -235,33 +229,35 @@ public class MpgsPaymentExecutor {
 
 		// @formatter:off - Pay Bill
 		commandExecutorService.transactionalAsyncExecute(
-				doIpnOrderChannel(channelOrder),
+				doIpnOrderChannel(coreChannel),
 				doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
 		);
 
-		payBill(payment, invoices, corePromotion, channelOrder);
+		payBill(payment, invoices, corePromotion, coreChannel);
 		// @formatter:on
 
 		// @formatter:on
 		return socketServiceClient.generateRedirectUrl(
-				channelOrder.isEnableRedirect() ? order.getReturnUrl() : redirectUrl, PaymentResultCode.OK,
+				coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getReturnUrl() : redirectUrl, PaymentResultCode.OK,
 				"Giao dịch thành công.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
 	}
 
 	/**
 	 * Approve & Xử lý kết quả từ MPGS
 	 */
-	protected ApprovePaymentResponseDto approveMpgsPayment(MpgsExecuteData executeData) throws Exception {
+	protected ApprovePaymentResponseDto approveMpgsPayment(MpgsExecuteData executeData, CoreChannel coreChannel) throws Exception {
 		// @formatter:off
 		AssertUtil.isTrue(
-				mpgsSecurityUtil.isVerify(
-					MpgsSecureData.builder()
-						.paymentId(executeData.getPayment().getId())
-						.authenticationScheme(executeData.getIpnResult().getAuthenticationScheme())
-						.authenticatedChannel(executeData.getAuthenticatedChannel())
-						.build(),
-					executeData.getIpnResult().getSignature()
-				),
+				coreChannel.getAuthenticator().isVerify(
+						MpgsSecurityUtil.getSignatureRawData(
+								MpgsSecureData.builder()
+								.paymentId(executeData.getPayment().getId())
+								.authenticationScheme(executeData.getIpnResult().getAuthenticationScheme())
+								.channel(coreChannel.getConfig().getChannel())
+								.build()
+						), 
+						executeData.getIpnResult().getSignature())
+				,
 				new FailureResultRestException(CommonCode.SIGN_INVALID, "Xác thực thanh toán thất bại.")
 		);
 		AssertUtil.isTrue(
@@ -283,7 +279,7 @@ public class MpgsPaymentExecutor {
 				executeData.getPayment(),
 				executeData.getMerchant(), 
 				MpgsApprovePaymentCredential.builder()
-					.credential(executeData.getIpnResult().getAuthenticationScheme() == MpgsAuthenticationScheme.SESSION ? executeData.getCardToken().getRefId() : mpgsSecurityUtil.decrypt(executeData.getCardToken().getToken(), executeData.getAuthenticatedChannel()))
+					.credential(executeData.getIpnResult().getAuthenticationScheme() == MpgsAuthenticationScheme.SESSION ? executeData.getCardToken().getRefId() : coreChannel.getAuthenticator().decrypt(executeData.getCardToken().getToken()))
 					.cardSecurityCode(executeData.getIpnResult().getCardSecurityCode())
 					.mpgsAuthenticationScheme(executeData.getIpnResult().getAuthenticationScheme())
 					.build()
@@ -309,8 +305,7 @@ public class MpgsPaymentExecutor {
 		Payment payment = null;
 		Order order = null;
 		Transaction parentTransaction = null;
-		AuthenticatedChannel authenticatedChannel = null;
-		CoreChannel channelOrder = null;
+		CoreChannel coreChannel = null;
 		CorePromotion corePromotion = null;
 		List<PromotionVO> promotionVOs = null;
 		List<Invoice> invoices = null;
@@ -320,11 +315,10 @@ public class MpgsPaymentExecutor {
 		payment = paymentService.findById(outboxData.getId());
 		order = orderService.findById(payment.getOrderId());
 		parentTransaction = transactionService.findById(outboxData.getId());
-		authenticatedChannel = AuthenticatedChannel.getByName(order.getChannel());
-		channelOrder = coreChannelFactory.createCoreChannel(order.getChannel());
-		channelOrder.setOrder(order);
-		channelOrder.setTransaction(parentTransaction);
-		corePromotion = applicationContext.getBean(authenticatedChannel.getPromotionClazz());
+		coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
+		coreChannel.setOrder(order);
+		coreChannel.setTransaction(parentTransaction);
+		corePromotion = coreChannel.getCorePromotion();
 		OrderVO orderVO = new OrderVO();
 		BeanUtils.copyProperties(order, orderVO);
 		corePromotion.setBean(new TransactionBean(orderVO));
@@ -365,10 +359,10 @@ public class MpgsPaymentExecutor {
 				throw e;
 			}
 			
-			payBill(payment, invoices, corePromotion, channelOrder);
+			payBill(payment, invoices, corePromotion, coreChannel);
 			// @formatter:on
 		case APPROVED:
-			commandExecutorService.execute(doIpnOrderChannel(channelOrder));
+			commandExecutorService.execute(doIpnOrderChannel(coreChannel));
 			break;
 		default:
 			throw new RestException(PaymentCode.PAYMENT_STATUS_INVALID, "Trạng thái của payment không hợp lệ : {}",
@@ -513,12 +507,12 @@ public class MpgsPaymentExecutor {
 
 	protected NamedCommand<Void> doIpnOrderChannel(CoreChannel channelOrder) {
 		// @formatter:off
-		return Command.withName("Channel " + channelOrder.getName() + " ipn.").command(() -> {
+		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " ipn.").command(() -> {
 			try {
 				channelOrder.doIpn();
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getName() + " ipn xảy ra lỗi.");
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " ipn xảy ra lỗi.");
 			}
 			return null;
 		});
@@ -527,12 +521,12 @@ public class MpgsPaymentExecutor {
 
 	protected NamedCommand<Void> doApproveOrderChannel(CoreChannel channelOrder) {
 		// @formatter:off
-		return Command.withName("Channel " + channelOrder.getName() + " approve.").command(() -> {
+		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " approve.").command(() -> {
 			try {
 				channelOrder.doApprove();
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getName() + " approve xảy ra lỗi.");
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " approve xảy ra lỗi.");
 			}
 			return null;
 		});

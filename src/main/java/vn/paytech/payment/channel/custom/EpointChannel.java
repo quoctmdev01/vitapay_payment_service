@@ -1,7 +1,7 @@
 /**
  * 
  */
-package vn.paytech.payment.channel;
+package vn.paytech.payment.channel.custom;
 
 import java.security.NoSuchAlgorithmException;
 import java.text.SimpleDateFormat;
@@ -19,17 +19,17 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestTemplate;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 
+import vn.paytech.payment.channel.DefaultCoreChannel;
 import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.entity.Payment;
+import vn.paytech.payment.service.I18nService;
 import vn.paytech.payment.service.PaymentService;
 import vn.paytech.payment.utils.CryptoSecurity;
 import vn.paytech.payment.utils.DateUtils;
@@ -41,7 +41,7 @@ import vn.paytech.payment.utils.Utils;
  */
 @Component
 @Scope("prototype")
-public class EpointChannel extends CoreChannel {
+public class EpointChannel extends DefaultCoreChannel {
 
 	private static final Logger log = LoggerFactory.getLogger(EpointChannel.class);
 
@@ -49,6 +49,9 @@ public class EpointChannel extends CoreChannel {
 	private static final String CUSTOMER_OBJ = "{\"customerId\":\"CUSTOMER_ID\"}";
 	private static final String TXN_OBJ = "{\"transactionId\":\"TRANSACTION_ID\",\"type\":\"TYPE\",\"issuerId\":\"ISSUER_ID\",\"target\":\"TARGET\",\"quantity\":QUANTITY,\"amount\":AMOUNT,\"fee\":FEE,\"paymentAmount\":PAYMENT_AMNT,\"orderId\":\"ORDER_ID\"}";
 
+	@Autowired
+	private I18nService i18n;
+	
 	@Value("${epoint.baseUrl}")
 	private String baseUrl;
 
@@ -62,16 +65,10 @@ public class EpointChannel extends CoreChannel {
 	private String clientKey;
 
 	@Autowired
-	private RestTemplate restTemplate;
-
-	@Autowired
-	PaymentService paymentService;
+	private PaymentService paymentService;
 	
-	@Value("${epoint.enableRedirect:false}")
-	private boolean enableRedirect;
-
 	@Override
-	public void approve() throws JsonProcessingException, NoSuchAlgorithmException {
+	public void doApprove() throws Exception {
 		log.info("channel epoint approve.");
 
 		callbackMainApi();
@@ -80,12 +77,12 @@ public class EpointChannel extends CoreChannel {
 	}
 	
 	@Override
-	public void ipn() throws Exception {
+	public void doIpn() throws Exception {
 		log.info("[EPOINT CHANNEL] Skip ipn.");
 	}
 	
 	@Override
-	public void pushNotify(String errorCode, String errorMessage) throws JsonProcessingException, NoSuchAlgorithmException {
+	public void doPushNotify(String errorCode, String errorMessage) throws JsonProcessingException, NoSuchAlgorithmException {
 		Map<String, Object> params = new HashMap<String, Object>();
 		params.put("error_code", errorCode);
 		params.put("error_message", errorMessage);
@@ -225,8 +222,4 @@ public class EpointChannel extends CoreChannel {
 
 	}
 	
-	@Override
-	public boolean isEnableRedirect() {
-		return enableRedirect;
-	}
 }

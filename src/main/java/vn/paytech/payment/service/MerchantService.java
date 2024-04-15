@@ -1,5 +1,6 @@
 package vn.paytech.payment.service;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,10 @@ public class MerchantService {
 
 	@Autowired
 	private MerchantRepository merchantRepository;
+	
+	public List<Merchant> findMerchants(String status) {
+		return merchantRepository.findMerchants(status);
+	}
 	
 	public Optional<Merchant> findMerchant(Long id, String channel, Status status) {
 		return merchantRepository.findMerchant(id, channel, status.name());

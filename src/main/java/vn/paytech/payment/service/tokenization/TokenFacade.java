@@ -9,7 +9,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
+import vn.paytech.payment.channel.CoreChannel;
+import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JConstants.CardTokenStatus;
@@ -21,7 +22,6 @@ import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.token.RetrieveTokenRequest;
 import vn.paytech.payment.io.token.SavedTokenVO;
-import vn.paytech.payment.security.ChannelAuthenticatorService;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.CardTokenService;
 import vn.paytech.payment.service.CommandExecutorService;
@@ -45,13 +45,13 @@ public abstract class TokenFacade {
 	protected MerchantService merchantService;
 
 	@Autowired
-	protected ChannelAuthenticatorService authenticatorService;
-
-	@Autowired
 	protected OrderRequestAuthenticatorService orderRequestAuthenticatorService;
 
 	@Autowired
 	protected CommandExecutorService commandExecutorService;
+
+	@Autowired
+	protected CoreChannelFactory coreChannelFactory;
 
 	// ------------------ RETRIEVE ------------------
 
@@ -64,6 +64,7 @@ public abstract class TokenFacade {
 		orderRequestAuthenticatorService.validateRequest(order, orderKey);
 		Merchant merchant = merchantService.findMerchant(null, order.getChannel(), Status.ACTIVE)
 				.orElseThrow(() -> new RestException(CommonCode.REQUEST_INVALID));
+		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
 
 		return merchant.isDomesticCardTokenDisplay()
 				? getSavedToken(
@@ -72,7 +73,7 @@ public abstract class TokenFacade {
 						.providerCode(order.getProviderCode())
 						.tokenType(getTokenType())
 						.build(),
-					AuthenticatedChannel.getByName(order.getChannel())
+					coreChannel
 				) : Collections.emptyList();
 		// @formatter:on
 	}
@@ -80,19 +81,24 @@ public abstract class TokenFacade {
 	/**
 	 * Lấy danh sách token đã lưu (merchant)
 	 */
-	public List<SavedTokenVO> getSavedToken(RetrieveTokenRequest retrieveTokenRequest,
-			AuthenticatedChannel authenticatedChannel) {
-		return cardTokenService.findSavedToken(retrieveTokenRequest.getPayerId(),
-				getAuthorizationId(retrieveTokenRequest, authenticatedChannel), authenticatedChannel, getTokenType(),
-				CardTokenStatus.LINKED);
+	public List<SavedTokenVO> getSavedToken(RetrieveTokenRequest retrieveTokenRequest, CoreChannel coreChannel) {
+		// @formatter:off
+		return cardTokenService.findSavedToken(
+				retrieveTokenRequest.getPayerId(),
+				getAuthorizationId(retrieveTokenRequest, coreChannel), 
+				coreChannel.getConfig().getChannel(),
+				getTokenType(), 
+				CardTokenStatus.LINKED
+		);
+		// @formatter:on
 	}
 
 	/**
 	 * Retrieve Token by Payment Id
 	 */
-	public SavedTokenVO getSavedTokenByPaymentId(String paymentId, AuthenticatedChannel authenticatedChannel) {
+	public SavedTokenVO getSavedTokenByPaymentId(String paymentId, CoreChannel coreChannel) {
 		CardToken cardToken = cardTokenService
-				.findCardToken(null, paymentId, null, authenticatedChannel, getTokenType(), null)
+				.findCardToken(null, paymentId, null, coreChannel.getConfig().getChannel(), getTokenType(), null)
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy token."));
 		switch (cardToken.getStatus()) {
 		case LINKED:
@@ -110,12 +116,12 @@ public abstract class TokenFacade {
 	/**
 	 * Luồng hủy token của merchant
 	 */
-	public void deleteToken(String merchantToken, AuthenticatedChannel channel) throws Exception {
+	public void deleteToken(String merchantToken, CoreChannel coreChannel) throws Exception {
 		CardToken cardToken = cardTokenService
-				.findCardToken(authenticatorService.decrypt(merchantToken, channel), null, null, channel,
-						getTokenType(), CardTokenStatus.LINKED)
+				.findCardToken(coreChannel.getAuthenticator().decrypt(merchantToken), null, null,
+						coreChannel.getConfig().getChannel(), getTokenType(), CardTokenStatus.LINKED)
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy token."));
-		deleteToken(cardToken, channel);
+		deleteToken(cardToken, coreChannel);
 	}
 
 	/**
@@ -124,19 +130,19 @@ public abstract class TokenFacade {
 	public void deleteToken(String orderId, String orderKey, String tokenId) throws Exception {
 		Order order = orderService.findById(orderId);
 		orderRequestAuthenticatorService.validateRequest(order, orderKey);
-		AuthenticatedChannel authenticatedChannel = AuthenticatedChannel.getByName(order.getChannel());
+		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
 		CardToken cardToken = cardTokenService
-				.findCardToken(tokenId, null, order.getPayerId(), authenticatedChannel, getTokenType(),
+				.findCardToken(tokenId, null, order.getPayerId(), coreChannel.getConfig().getChannel(), getTokenType(),
 						CardTokenStatus.LINKED)
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy token."));
-		deleteToken(cardToken, authenticatedChannel);
+		deleteToken(cardToken, coreChannel);
 	}
 
 	/**
 	 * Hàm hủy token chính
 	 */
-	public void deleteToken(CardToken cardToken, AuthenticatedChannel authenticatedChannel) throws Exception {
-		preDeleteToken(cardToken, authenticatedChannel);
+	public void deleteToken(CardToken cardToken, CoreChannel coreChannel) throws Exception {
+		preDeleteToken(cardToken, coreChannel);
 		commandExecutorService.transactionalExecute(doUpdateCardTokenStatus(cardToken, CardTokenStatus.INACTIVE));
 	}
 
@@ -164,8 +170,7 @@ public abstract class TokenFacade {
 	/**
 	 * Sử dụng để routing token với nhiều tài khoản kết nối
 	 */
-	protected String getAuthorizationId(RetrieveTokenRequest retrieveTokenRequest,
-			AuthenticatedChannel authenticatedChannel) {
+	protected String getAuthorizationId(RetrieveTokenRequest retrieveTokenRequest, CoreChannel authenticatedChannel) {
 		return null;
 	}
 
@@ -173,7 +178,7 @@ public abstract class TokenFacade {
 
 	// --------------------- TEST ---------------------
 
-	protected void preDeleteToken(CardToken cardToken, AuthenticatedChannel authenticatedChannel) {
+	protected void preDeleteToken(CardToken cardToken, CoreChannel authenticatedChannel) {
 
 	}
 

@@ -1,4 +1,4 @@
-package vn.paytech.payment.security.channel;
+package vn.paytech.payment.security.impl;
 
 import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
@@ -12,7 +12,6 @@ import org.apache.commons.codec.digest.DigestUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
 import vn.paytech.payment.security.ChannelAuthenticator;
 
 /**
@@ -75,6 +74,14 @@ public abstract class DefaultChannelAuthenticator implements ChannelAuthenticato
 		return false;
 	}
 
+	@Override
+	public String generateResponseSignature(String data) throws Exception {
+		Signature rsa = Signature.getInstance("SHA256withRSA");
+		rsa.initSign(getMerchantPrivateKey());
+		rsa.update(data.getBytes());
+		return Base64.getEncoder().encodeToString(rsa.sign());
+	}
+
 	protected long getValidPeriod() {
 		return 60000;
 	}
@@ -86,7 +93,7 @@ public abstract class DefaultChannelAuthenticator implements ChannelAuthenticato
 	protected abstract PrivateKey getPrivateKey();
 
 	protected abstract PublicKey getMerchantPublicKey();
-
-	protected abstract AuthenticatedChannel getChannel();
+	
+	protected abstract PrivateKey getMerchantPrivateKey();
 
 }
