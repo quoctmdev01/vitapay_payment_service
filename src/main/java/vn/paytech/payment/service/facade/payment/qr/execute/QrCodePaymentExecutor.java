@@ -124,16 +124,19 @@ public class QrCodePaymentExecutor {
 			return new EmoneyIpnResponse(EmoneyIpnResponseCode.BUS, EmoneyIpnResponseCode.BUS.name());
 		}
 		// @formatter:on
-
-	// @formatter:off - Gạch nợ
+		
+		// @formatter:off - Gạch nợ
+		// Điều hướng user
+		commandExecutorService.asyncExecute(
+				doRedirectClient(PaymentResultCode.OK, "Thanh toán thành công.", order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
+		);
+		// Ipn
+		commandExecutorService.asyncExecute(doIpnOrderChannel(channelOrder));
+		
 		logger.info("[START] => PAY BILL");
 		commandExecutorService.asyncExecute(
 				invoiceCommander.doApproveInvoices(invoices, payment),
 				doApproveOrderChannel(channelOrder, order.getChannel())
-		);
-		// Điều hướng user
-		commandExecutorService.asyncExecute(
-				doRedirectClient(PaymentResultCode.OK, "Thanh toán thành công.", order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
 		);
 		// @formatter:on
 		return new EmoneyIpnResponse(EmoneyIpnResponseCode.SUC, EmoneyIpnResponseCode.SUC.name());
@@ -293,6 +296,20 @@ public class QrCodePaymentExecutor {
 			}
 			return null;
 		});
+	}
+
+	private NamedCommand<Void> doIpnOrderChannel(CoreChannel channelOrder) {
+		// @formatter:off
+		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " ipn.").command(() -> {
+			try {
+				channelOrder.doIpn();
+			} catch (Exception e) {
+				logger.error(e.getMessage(), e);
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " ipn xảy ra lỗi.");
+			}
+			return null;
+		});
+		// @formatter:on
 	}
 
 	/**
