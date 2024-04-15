@@ -1,4 +1,4 @@
-package vn.paytech.payment.service.connect.io;
+package vn.paytech.payment.service.facade.payment.napas.connect.io;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

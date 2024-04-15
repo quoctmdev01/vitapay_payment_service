@@ -16,7 +16,7 @@ import vn.paytech.payment.io.napas.NapasRefundResponse;
 import vn.paytech.payment.service.NapasPaymentService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
-import vn.paytech.payment.service.connect.NapasConnect;
+import vn.paytech.payment.service.facade.payment.napas.connect.NapasConnect;
 
 @Service
 public class NapasRefundExecutor extends DefaultRefundExecutor {
@@ -32,7 +32,7 @@ public class NapasRefundExecutor extends DefaultRefundExecutor {
 	@Override
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
 		// @formatter:off
-		return Command.withName("Request Refund Napas.").command(() -> {
+		return Command.withName("[NAPAS REFUND] Request Refund Napas.").command(() -> {
 			NapasPayment payment = null; 
 			NapasRefundResponse refundResponse = null;
 			long refundAmount = refundRequest.getAmount() + refundRequest.getUserFee();
