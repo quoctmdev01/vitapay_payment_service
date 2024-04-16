@@ -66,6 +66,18 @@ public class Payment {
     @Column(name = "method", length = 50)
     private String method;
     
+    @Column
+    private String bankAccountName;
+    
+    @Column(name = "card_number", length = 50)
+    private String cardNumber;
+	
+    @Column
+	private String cardBrand;
+    
+    @Column
+	private String cardFundingMethod;
+    
     @Column(name = "response_date")
     private Date responseDate;
     
@@ -89,9 +101,6 @@ public class Payment {
     
     @Column(name = "payer_phone", length = 12)
     private String payerPhone;
-    
-    @Column(name = "card_number", length = 50)
-    private String cardNumber;
     
     @Column(name = "token", length = 50)
     private String token;
