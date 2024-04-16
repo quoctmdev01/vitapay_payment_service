@@ -235,7 +235,7 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 		corePromotion.setPromotions(promotionVOs);
 		corePromotion.getBean().setPromotions(promotionVOs);
 		discountAmount = promotionVOs.stream().mapToLong(PromotionVO::getAmount).sum();
-		calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.CARD.name(), order.getChannel());
+		calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.INTERNATIONAL_CARD.name(), order.getChannel());
 
 		// Transaction
 		Date date = new Date();
