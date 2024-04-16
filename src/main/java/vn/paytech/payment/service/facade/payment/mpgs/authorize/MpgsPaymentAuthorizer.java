@@ -324,6 +324,15 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 			cardToken.setCardBrand(authenticatePayerResponse.getSourceOfFunds().getProvided().getCard().getBrand());
 			cardToken.setCardFundingMethod(authenticatePayerResponse.getSourceOfFunds().getProvided().getCard().getFundingMethod());
 			cardToken.setCardScheme(authenticatePayerResponse.getSourceOfFunds().getProvided().getCard().getScheme());
+			
+			payment.setCardBrand(cardToken.getCardBrand());
+			payment.setCardFundingMethod(cardToken.getCardFundingMethod());
+			payment.setCardNumber(cardToken.getCardNumber());
+			payment.setBankAccountName(cardToken.getBankAccountName());
+			
+			commandExecutorService.transactionalExecute(
+					paymentCommander.doPersistPayment(payment)
+			);
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
 			commandExecutorService.asyncExecute(
@@ -362,7 +371,7 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 		transaction.setFee(0l);
 		transaction.setDiscount(0l);
 		transaction.setType(TransactionType.FEE.name());
-		transaction.setMethod(Method.CARD.name());
+		transaction.setMethod(Method.INTERNATIONAL_CARD.name());
 		transaction.setFeeType(FeeType.FREE.name());
 		transaction.setBankCode(parentTransaction.getBankCode());
 		transaction.setTransferType(parentTransaction.getTransferType());
