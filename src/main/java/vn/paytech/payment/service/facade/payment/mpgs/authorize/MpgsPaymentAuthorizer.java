@@ -325,10 +325,11 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 			cardToken.setCardFundingMethod(authenticatePayerResponse.getSourceOfFunds().getProvided().getCard().getFundingMethod());
 			cardToken.setCardScheme(authenticatePayerResponse.getSourceOfFunds().getProvided().getCard().getScheme());
 			
-			payment.setCardBrand(cardToken.getCardBrand());
-			payment.setCardFundingMethod(cardToken.getCardFundingMethod());
-			payment.setCardNumber(cardToken.getCardNumber());
 			payment.setBankAccountName(cardToken.getBankAccountName());
+			payment.setCardNumber(cardToken.getCardNumber());
+			payment.setCardBrand(cardToken.getCardBrand());
+			payment.setCardScheme(cardToken.getCardScheme());
+			payment.setCardFundingMethod(cardToken.getCardFundingMethod());
 			
 			commandExecutorService.transactionalExecute(
 					paymentCommander.doPersistPayment(payment)
