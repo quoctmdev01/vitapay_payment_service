@@ -51,7 +51,7 @@ public class EpointChannel extends DefaultCoreChannel {
 
 	@Autowired
 	private I18nService i18n;
-	
+
 	@Value("${epoint.baseUrl}")
 	private String baseUrl;
 
@@ -66,7 +66,7 @@ public class EpointChannel extends DefaultCoreChannel {
 
 	@Autowired
 	private PaymentService paymentService;
-	
+
 	@Override
 	public void doApprove() throws Exception {
 		log.info("channel epoint approve.");
@@ -75,29 +75,30 @@ public class EpointChannel extends DefaultCoreChannel {
 
 		callbackEpoint();
 	}
-	
+
 	@Override
 	public void doIpn() throws Exception {
 		log.info("[EPOINT CHANNEL] Skip ipn.");
 	}
-	
+
 	@Override
-	public void doPushNotify(String errorCode, String errorMessage) throws JsonProcessingException, NoSuchAlgorithmException {
+	public void doPushNotify(String errorCode, String errorMessage)
+			throws JsonProcessingException, NoSuchAlgorithmException {
 		Map<String, Object> params = new HashMap<String, Object>();
 		params.put("error_code", errorCode);
 		params.put("error_message", errorMessage);
-		
+
 		CryptoSecurity cryptUtils = new CryptoSecurity();
 		params.put("checksum", cryptUtils.ComputeSha256Hash(Utils.sortByKeyData(params)));
-		
+
 		String apiEnpoint = String.format(baseUrl, "customerEvnPaymentVitapayPostbackRequest");
-		
+
 		HttpHeaders headers;
 		headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_JSON);
-		
+
 		String result = request(HttpMethod.POST, headers, HttpEntity.class, params, String.class, apiEnpoint, true);
-		
+
 	}
 
 	private void callbackMainApi() throws JsonProcessingException {
@@ -132,7 +133,8 @@ public class EpointChannel extends DefaultCoreChannel {
 		Long feeProvider = 0L;
 		Long paymentAmount = order.getAmount() + feeProvider + feeThuHo - discount;
 		String txnObj = TXN_OBJ.replace("REQUEST_ID", Utils.genUuid().replaceAll("-", ""))
-				.replace("CUSTOMER_ID", Utils.isNotEmpty(order.getPayerId()) ? order.getPayerId() : "").replace("TRANSACTION_ID", transaction.getId())
+				.replace("CUSTOMER_ID", Utils.isNotEmpty(order.getPayerId()) ? order.getPayerId() : "")
+				.replace("TRANSACTION_ID", transaction.getId())
 				.replace("TYPE", order.getEcollectTxnType() != null ? order.getEcollectTxnType() : "")
 				.replace("ISSUER_ID", order.getEcollectTxnIssuer() != null ? order.getEcollectTxnIssuer() : "")
 				.replace("AMOUNT", order.getAmount() + "").replace("QUANTITY", "1")
@@ -144,7 +146,8 @@ public class EpointChannel extends DefaultCoreChannel {
 //		log.info("request mainapi: " + mapper.writeValueAsString(map));
 
 		HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<MultiValueMap<String, String>>(map, headers);
-		String response = request(HttpMethod.POST, headers, HttpEntity.class, request, String.class, epointWebEnpoint, true);
+		String response = request(HttpMethod.POST, headers, HttpEntity.class, request, String.class, epointWebEnpoint,
+				true);
 
 //		log.info("response mainapi: " + response);
 
@@ -165,11 +168,19 @@ public class EpointChannel extends DefaultCoreChannel {
 		params.put("merchant_transaction_id", order.getRefId());
 		params.put("telco", order.getMoreInfo());
 		params.put("transaction_datetime", new SimpleDateFormat("yyyyMMddhhmmss").format(transaction.getUpdateDate()));
-		
-		if(super.token != null) {
+
+		if (super.payment != null) {
+			params.put("bank_account_name", super.payment.getBankAccountName());
+			params.put("card_number", super.payment.getCardNumber());
+			params.put("card_brand", super.payment.getCardBrand());
+			params.put("card_funding_method", super.payment.getCardFundingMethod());
+			params.put("card_scheme", super.payment.getCardScheme());
+		}
+
+		if (super.token != null) {
 			params.put("token", mapper.writeValueAsString(super.token));
 		}
-		
+
 		if (transaction.getStatus().equals(TransactionStatus.APPROVED.name())) {
 			params.put("error_code", "000");
 			params.put("error_message", i18n.msg("000"));
@@ -206,20 +217,20 @@ public class EpointChannel extends DefaultCoreChannel {
 
 //		log.info("request: " + mapper.writeValueAsString(params));
 		String path = "customerEvnPaymentVitapayPostbackRequest";
-		if(!order.getProviderCode().equalsIgnoreCase("EVN")) {
+		if (!order.getProviderCode().equalsIgnoreCase("EVN")) {
 			path = "customerPartnerPaymentVitapayPostbackRequest";
 		}
-		
+
 		String apiEpoint = String.format(baseUrl, path);
-		
+
 		HttpHeaders headers;
 		headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_JSON);
-		
+
 		String result = request(HttpMethod.POST, headers, HttpEntity.class, params, String.class, apiEpoint, true);
-		
+
 //		log.info("response: " + result);
 
 	}
-	
+
 }

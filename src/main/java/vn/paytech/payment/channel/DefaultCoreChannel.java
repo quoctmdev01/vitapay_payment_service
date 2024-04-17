@@ -35,6 +35,7 @@ import brave.Tracer;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.config.LoggingInterceptor;
 import vn.paytech.payment.entity.Merchant;
+import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.ipn.IpnRequest;
 import vn.paytech.payment.security.ChannelAuthenticator;
@@ -107,6 +108,11 @@ public class DefaultCoreChannel extends CoreChannel {
 											.amount(order.getAmount())
 											.method(transaction.getMethod())
 											.moreInfo(order.getMoreInfo())
+											.bankAccountName(Optional.ofNullable(payment).map(Payment::getBankAccountName).orElse(null))
+											.cardNumber(Optional.ofNullable(payment).map(Payment::getCardNumber).orElse(null))
+											.cardBrand(Optional.ofNullable(payment).map(Payment::getCardBrand).orElse(null))
+											.cardScheme(Optional.ofNullable(payment).map(Payment::getCardScheme).orElse(null))
+											.cardFundingMethod(Optional.ofNullable(payment).map(Payment::getCardFundingMethod).orElse(null))
 											.paymentDateTime(dateFormat.format(transaction.getUpdateDate()))
 											.bankCode(transaction.getBankCode())
 											.status("000")

@@ -140,7 +140,7 @@ public class NapasPaymentExecutor {
 			parentTransaction = transactionService.findById(payment.getId());
 			napasPayment = napasPaymentService.findById(payment.getId())
 					.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND));
-			
+
 			// @formatter:off - VERIFY
 			AssertUtil.isTrue(payment.getStatus().equals(PaymentStatus.CREATED.name()), "Trạng thái Payment không hợp lệ : " + payment.getStatus());
 			commandExecutorService.transactionalExecute(
@@ -154,6 +154,7 @@ public class NapasPaymentExecutor {
 			coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
 			coreChannel.setOrder(order);
 			coreChannel.setTransaction(parentTransaction);
+			coreChannel.setPayment(payment);
 			napasAuthenticationScheme = NapasAuthenticationScheme.valueOf(ipnRequest.getAuthenticationScheme());
 			corePromotion = coreChannel.getCorePromotion();
 			OrderVO orderVO = new OrderVO();
@@ -301,6 +302,7 @@ public class NapasPaymentExecutor {
 		coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
 		coreChannel.setOrder(order);
 		coreChannel.setTransaction(parentTransaction);
+		coreChannel.setPayment(payment);
 		corePromotion = coreChannel.getCorePromotion();
 		OrderVO orderVO = new OrderVO();
 		BeanUtils.copyProperties(order, orderVO);
@@ -401,6 +403,12 @@ public class NapasPaymentExecutor {
 					: ipnData.getPaymentResult().getError().getExplanation();
 			payment.setResponseCode(responseCode);
 			payment.setResponseMessage(responseMessage);
+			payment.setCardBrand(ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getBrand());
+			payment.setCardNumber(ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getBrand());
+			payment.setCardScheme(ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getScheme());
+			payment.setBankAccountName(
+					ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getNameOnCard());
+
 			napasPayment.setIpnRespCode(responseCode);
 		} catch (Exception e) {
 			logger.warn("Không thể lấy thông tin responseCode, responseMessage từ napas.");
@@ -457,6 +465,11 @@ public class NapasPaymentExecutor {
 					: response.getError().getExplanation();
 			payment.setResponseCode(responseCode);
 			payment.setResponseMessage(responseMessage);
+			payment.setCardBrand(response.getSourceOfFunds().getProvided().getCard().getBrand());
+			payment.setCardNumber(response.getSourceOfFunds().getProvided().getCard().getBrand());
+			payment.setCardScheme(response.getSourceOfFunds().getProvided().getCard().getScheme());
+			payment.setBankAccountName(response.getSourceOfFunds().getProvided().getCard().getNameOnCard());
+
 			napasPayment.setIpnRespCode(responseCode);
 		} catch (Exception e) {
 			logger.warn("Không thể lấy thông tin responseCode, responseMessage từ napas.");

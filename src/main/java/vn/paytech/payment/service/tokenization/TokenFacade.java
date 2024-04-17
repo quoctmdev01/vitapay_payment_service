@@ -14,10 +14,8 @@ import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JConstants.CardTokenStatus;
-import vn.paytech.payment.common.JConstants.Status;
 import vn.paytech.payment.common.JConstants.TokenType;
 import vn.paytech.payment.entity.CardToken;
-import vn.paytech.payment.entity.Merchant;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.token.RetrieveTokenRequest;
@@ -25,7 +23,6 @@ import vn.paytech.payment.io.token.SavedTokenVO;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.CardTokenService;
 import vn.paytech.payment.service.CommandExecutorService;
-import vn.paytech.payment.service.MerchantService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
@@ -40,9 +37,6 @@ public abstract class TokenFacade {
 
 	@Autowired
 	protected CardTokenService cardTokenService;
-
-	@Autowired
-	protected MerchantService merchantService;
 
 	@Autowired
 	protected OrderRequestAuthenticatorService orderRequestAuthenticatorService;
@@ -62,11 +56,9 @@ public abstract class TokenFacade {
 		// @formatter:off
 		Order order = orderService.findById(orderId);
 		orderRequestAuthenticatorService.validateRequest(order, orderKey);
-		Merchant merchant = merchantService.findMerchant(null, order.getChannel(), Status.ACTIVE)
-				.orElseThrow(() -> new RestException(CommonCode.REQUEST_INVALID));
 		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
 
-		return merchant.isDomesticCardTokenDisplay()
+		return coreChannel.getConfig().isDomesticCardTokenDisplay()
 				? getSavedToken(
 					RetrieveTokenRequest.builder()
 						.payerId(order.getPayerId())

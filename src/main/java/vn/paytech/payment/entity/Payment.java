@@ -1,6 +1,13 @@
 package vn.paytech.payment.entity;
 
-import javax.persistence.*;
+import java.util.Date;
+
+import javax.persistence.Column;
+import javax.persistence.Entity;
+import javax.persistence.Id;
+import javax.persistence.PrePersist;
+import javax.persistence.PreUpdate;
+import javax.persistence.Table;
 
 import org.springframework.beans.BeanUtils;
 
@@ -9,14 +16,11 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
-import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.vitapay.PaymentVO;
 import vn.paytech.payment.io.vitapay.VO;
 import vn.paytech.payment.utils.Utils;
-
-import java.util.Date;
 
 @Entity
 @Table(name = "payment", schema = "bank_schema")
@@ -74,6 +78,9 @@ public class Payment {
 	
     @Column
 	private String cardBrand;
+    
+    @Column
+   	private String cardScheme;
     
     @Column
 	private String cardFundingMethod;

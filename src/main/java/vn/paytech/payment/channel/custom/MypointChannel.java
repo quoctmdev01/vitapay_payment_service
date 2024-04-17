@@ -156,6 +156,13 @@ public class MypointChannel extends DefaultCoreChannel {
 			// build request
 			MyPointProductPaymentRequest request = new MyPointProductPaymentRequest(order, token, transaction);
 			request.setToken(super.token);
+			if(payment != null) {
+				request.setBankAccountName(payment.getBankAccountName());
+				request.setCardNumber(payment.getCardNumber());
+				request.setCardBrand(payment.getCardBrand());
+				request.setCardFundingMethod(payment.getCardFundingMethod());
+				request.setCardScheme(payment.getCardScheme());
+			}
 			HttpHeaders headers = new HttpHeaders();
 			headers.setContentType(MediaType.APPLICATION_JSON);
 //			if(order.getProviderCode().equalsIgnoreCase("evoucher")) {

@@ -4,6 +4,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import vn.paytech.payment.entity.Merchant;
 import vn.paytech.payment.entity.Order;
+import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.io.token.SavedTokenVO;
 import vn.paytech.payment.security.ChannelAuthenticator;
@@ -14,6 +15,7 @@ import vn.paytech.payment.service.promotion.CorePromotion;
 public abstract class CoreChannel {
 
 	protected Transaction transaction;
+	protected Payment payment;
 	protected Order order;
 	protected SavedTokenVO token;
 

@@ -20,10 +20,15 @@ public class IpnRequest {
 	private String billId;
 	private String refId;
 	private long amount;
-	private String method;
 	private String moreInfo;
 	private String paymentDateTime;
+	private String method;
 	private String bankCode;
+	private String bankAccountName;
+	private String cardNumber;
+	private String cardBrand;
+	private String cardScheme;
+	private String cardFundingMethod;
 	private String status;
 	private String message;
 	

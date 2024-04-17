@@ -4,6 +4,7 @@ import java.util.Date;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -32,6 +33,26 @@ public class MyPointProductPaymentRequest {
 	private String bank_code;
 	private String card_number_encrypted;
 	private String telco;
+	
+	@JsonInclude(Include.NON_NULL)
+	@JsonProperty("bank_account_name")
+	private String bankAccountName;
+	
+	@JsonInclude(Include.NON_NULL)
+	@JsonProperty("card_number")
+	private String cardNumber;
+	
+	@JsonInclude(Include.NON_NULL)
+	@JsonProperty("card_brand")
+	private String cardBrand;
+	
+	@JsonInclude(Include.NON_NULL)
+	@JsonProperty("card_scheme")
+	private String cardScheme;
+	
+	@JsonInclude(Include.NON_NULL)
+	@JsonProperty("card_funding_method")
+	private String cardFundingMethod;
 	
 	@JsonInclude(Include.NON_NULL)
 	private SavedTokenVO token;
