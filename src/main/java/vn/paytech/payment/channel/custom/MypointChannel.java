@@ -158,6 +158,7 @@ public class MypointChannel extends DefaultCoreChannel {
 			request.setToken(super.token);
 			if(payment != null) {
 				request.setBankAccountName(payment.getBankAccountName());
+				request.setBank_code(payment.getBankCode());
 				request.setCardNumber(payment.getCardNumber());
 				request.setCardBrand(payment.getCardBrand());
 				request.setCardFundingMethod(payment.getCardFundingMethod());
