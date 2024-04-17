@@ -144,6 +144,7 @@ public class MpgsPaymentExecutor {
 			coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
 			coreChannel.setOrder(order);
 			coreChannel.setTransaction(parentTransaction);
+			coreChannel.setPayment(payment);
 			cardToken = cardTokenService
 					.findById(Optional.ofNullable(payment.getAuthorizationId()).orElseThrow(
 							() -> new RestException(CommonCode.SYSTEM_ERROR, "Payment Authorization Id Invalid")))
@@ -318,6 +319,7 @@ public class MpgsPaymentExecutor {
 		coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
 		coreChannel.setOrder(order);
 		coreChannel.setTransaction(parentTransaction);
+		coreChannel.setPayment(payment);
 		corePromotion = coreChannel.getCorePromotion();
 		OrderVO orderVO = new OrderVO();
 		BeanUtils.copyProperties(order, orderVO);
