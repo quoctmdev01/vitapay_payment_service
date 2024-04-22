@@ -146,8 +146,7 @@ public class EpointChannel extends DefaultCoreChannel {
 
 //		log.info("request mainapi: " + mapper.writeValueAsString(map));
 
-		HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<MultiValueMap<String, String>>(map, headers);
-		String response = request(HttpMethod.POST, headers, HttpEntity.class, request, String.class, epointWebEnpoint,
+		String response = request(HttpMethod.POST, headers, HttpEntity.class, map, String.class, epointWebEnpoint,
 				true);
 
 //		log.info("response mainapi: " + response);
