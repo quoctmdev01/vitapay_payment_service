@@ -7,6 +7,7 @@ import java.security.NoSuchAlgorithmException;
 import java.text.SimpleDateFormat;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.apache.commons.codec.digest.DigestUtils;
@@ -165,6 +166,7 @@ public class EpointChannel extends DefaultCoreChannel {
 		params.put("transaction_id", transaction.getId());
 		params.put("order_id", order.getBillId());
 		params.put("amount", transaction.getAmount());
+		params.put("fee", Optional.ofNullable(transaction.getFee()).orElse(0l));
 		params.put("merchant_transaction_id", order.getRefId());
 		params.put("telco", order.getMoreInfo());
 		params.put("transaction_datetime", new SimpleDateFormat("yyyyMMddhhmmss").format(transaction.getUpdateDate()));

@@ -6,6 +6,7 @@ package vn.paytech.payment.channel.custom;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.slf4j.Logger;
@@ -156,6 +157,7 @@ public class MypointChannel extends DefaultCoreChannel {
 			// build request
 			MyPointProductPaymentRequest request = new MyPointProductPaymentRequest(order, token, transaction);
 			request.setToken(super.token);
+			request.setFee(String.valueOf(Optional.ofNullable(transaction.getFee()).orElse(0l)));
 			if(payment != null) {
 				request.setBankAccountName(payment.getBankAccountName());
 				request.setBank_code(payment.getBankCode());

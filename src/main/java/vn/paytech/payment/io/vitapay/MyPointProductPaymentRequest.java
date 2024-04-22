@@ -24,6 +24,7 @@ public class MyPointProductPaymentRequest {
 	private String transaction_id;
 	private String order_id;
 	private String amount;
+	private String fee;
 	private String bill_id;
 	private String merchant_transaction_id;
 	private String transaction_datetime;
