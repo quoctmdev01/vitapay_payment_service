@@ -138,7 +138,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		// @formatter:off - Persist
 		commandExecutorService.transactionalExecute(
 				doCheckActiveRefundRequest(transactionRefundRequest.getTransactionId()),
-				doCheckAmountRefundedRequest(transactionRefundRequest, parentTransaction, amount),
+				doCheckAmountRefundedRequest(transactionRefundRequest, parentTransaction),
 				paymentCommander.doPersistTransaction(refundFeeTransactions), 
 				doPersistTransactionRefundRequest(transactionRefundRequest)
 		);
@@ -509,11 +509,11 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 * 
 	 * @throws RestException : khi phát hiện số tiền hoàn vượt quá
 	 */
-	protected NamedCommand<Void> doCheckAmountRefundedRequest(TransactionRefundRequest refundRequest,
-			Transaction parentTransaction, long refundableAmount) {
+	protected NamedCommand<Void> doCheckAmountRefundedRequest(TransactionRefundRequest refundRequest, Transaction parentTransaction) {
 		// @formatter:off
 		return Command.withName("Check amount refunded request với transaction id : " + parentTransaction.getId()).command(() -> {
 			long refundedAmount = transactionRefundRequestService.getRefundAmountByTransactionAndStatus(parentTransaction.getId(), TransactionRefundStatus.APPROVED);
+			long refundableAmount = Math.max(parentTransaction.getAmount() - Optional.ofNullable(parentTransaction.getDiscount()).orElse(0l), 0);
 			AssertUtil.isTrue(
 					refundedAmount + refundRequest.getAmount() <= refundableAmount, 
 					CommonCode.REQUEST_INVALID,
