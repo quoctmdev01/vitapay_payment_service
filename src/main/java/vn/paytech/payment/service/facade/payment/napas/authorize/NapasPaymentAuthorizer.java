@@ -5,8 +5,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+
+import javax.validation.ConstraintViolation;
+import javax.validation.Validator;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,6 +56,7 @@ import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.io.TransactionBean;
 import vn.paytech.payment.io.napas.NapasAuthenticationScheme;
 import vn.paytech.payment.io.napas.NapasAuthorizeCredential;
+import vn.paytech.payment.io.napas.NapasAuthorizeRequestValidationDefiner.NapasAuthorizeRequestCardValidation;
 import vn.paytech.payment.io.payment.AuthorizeVO;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
 import vn.paytech.payment.io.promotion.PromotionVO;
@@ -111,6 +116,7 @@ public class NapasPaymentAuthorizer implements PaymentAuthorizer {
 	protected final OrderCommander orderCommander;
 	protected final PaymentCommander paymentCommander;
 	protected final InvoiceCommander invoiceCommander;
+	protected final Validator validator;
 	protected final RedisTemplate<String, String> redisTemplate;
 
 	@Value("${napas.min.amount:2000}")
@@ -162,6 +168,8 @@ public class NapasPaymentAuthorizer implements PaymentAuthorizer {
 		// @formatter:on
 
 		// @formatter:off - Init
+		validator.validate(request, NapasAuthorizeRequestCardValidation.class).stream().findFirst().map(c -> c.getMessage()).ifPresent(message -> { throw new RestException(CommonCode.REQUEST_INVALID, message);});
+		
 		Date date = new Date();
 		merchant = coreChannel.getConfig();
 		bankCode = request.getBankCode().toLowerCase();
