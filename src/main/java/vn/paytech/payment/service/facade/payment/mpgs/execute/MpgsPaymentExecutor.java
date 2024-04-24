@@ -225,7 +225,7 @@ public class MpgsPaymentExecutor {
 					paymentCommander.doPersistPayment(payment), 
 					paymentCommander.doProcessMoney(parentTransaction),
 					paymentCommander.doProcessMoney(childTransactions),
-					invoiceCommander.doCreateInvoiceAndTransaction(invoices, parentTransaction, order),
+					invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), parentTransaction, order),
 					doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
 			);
 			return socketServiceClient.generateRedirectUrl(
@@ -322,8 +322,10 @@ public class MpgsPaymentExecutor {
 					.ifPresent(riskCode -> {
 						switch (riskCode) {
 						case "REJECTED":
+							logger.warn("[MPGS] RISK CODE : {}", riskCode);
 							throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, "Thanh toán thất bại, hãy thử lại sau.");
 						case "REVIEW_REQUIRED":
+							logger.warn("[MPGS] RISK CODE : {}", riskCode);
 							throw new PaymentReviewException(ProviderCode.PROVIDER_PENDING_RESULT, "Giao dịch đang được xử lý.");
 						default:
 							break;
@@ -386,6 +388,24 @@ public class MpgsPaymentExecutor {
 			List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
 			try {
 				ApprovePaymentResponseDto retrivePaymentResponse = retrieveMpgsPayment(payment);
+				
+				Optional.ofNullable(retrivePaymentResponse.getRisk())
+					.map(RiskDto::getResponse)
+					.map(RiskResponseDto::getGatewayCode)
+					.filter(StringUtils::hasText)
+					.ifPresent(riskCode -> {
+						switch (riskCode) {
+						case "REJECTED":
+							logger.warn("[MPGS] RISK CODE : {}", riskCode);
+							throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, "Thanh toán thất bại, hãy thử lại sau.");
+						case "REVIEW_REQUIRED":
+							logger.warn("[MPGS] RISK CODE : {}", riskCode);
+							throw new PaymentReviewException(ProviderCode.PROVIDER_PENDING_RESULT, "Giao dịch đang được xử lý.");
+						default:
+							break;
+						}
+				});
+				
 				payment.setTransTime(formatter.parse(retrivePaymentResponse.getTimeOfLastUpdate()));
 				invoices = executePayment(order, payment, parentTransaction, childTransactions);
 			} catch (FailureResultRestException e) {
@@ -394,6 +414,16 @@ public class MpgsPaymentExecutor {
 						promotionVOs.isEmpty() ? Command.skip("Unlock voucher.") : doUnlockVoucher(corePromotion),
 						paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED),
 						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED)
+				);
+				return;
+			} catch (PaymentReviewException e) {
+				commandExecutorService.transactionalExecute(
+						orderCommander.doUpdateOrderStatus(order, OrderStatus.PENDING),
+						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING_MPGS),
+						paymentCommander.doPersistPayment(payment), 
+						paymentCommander.doProcessMoney(parentTransaction),
+						paymentCommander.doProcessMoney(childTransactions),
+						invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), parentTransaction, order)
 				);
 				return;
 			} catch (Exception e) {
