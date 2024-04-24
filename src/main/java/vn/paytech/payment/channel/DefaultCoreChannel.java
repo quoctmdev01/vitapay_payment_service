@@ -117,6 +117,7 @@ public class DefaultCoreChannel extends CoreChannel {
 											.bankCode(transaction.getBankCode())
 											.status("000")
 											.message("SUCCESS")
+											.token(token)
 											.build());
 		// @formatter:on
 		
