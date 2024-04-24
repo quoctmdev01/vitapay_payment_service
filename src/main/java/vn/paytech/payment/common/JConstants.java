@@ -125,7 +125,7 @@ public class JConstants {
 		TXN_UPDATE_PENDING_FAILED("Update Transaction sang Pending thất bại"), TXN_PENDING("Giao dịch đang chờ xử lý"),
 		ORDER_PENDING("Đơn hàng đang chờ xử lý"), AMOUNT_INVALID("Số tiền không khớp"),
 		DUPLICATE_PAYMENT("Thanh toán trùng"), IPN_ACCOUNT_NUMBER_INVALID("Số tài khoản không hợp lệ"),
-		OVERDUE("Quá hạn thanh toán"), ORDER_CANCELLED("ORDER_CANCELLED");
+		OVERDUE("Quá hạn thanh toán"), ORDER_CANCELLED("ORDER_CANCELLED"), PENDING_MPGS("PENDING_MPGS");
 
 		public final String value;
 

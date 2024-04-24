@@ -24,4 +24,5 @@ public class ApprovePaymentResponseDto {
 	TransactionDto transaction;
 	String version;
 	ApprovePaymentResponseErrorDto error;
+	RiskDto risk;
 }

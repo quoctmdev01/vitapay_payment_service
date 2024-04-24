@@ -51,6 +51,8 @@ import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.TransactionBean;
 import vn.paytech.payment.io.mpgs.ApprovePaymentResponseDto;
 import vn.paytech.payment.io.mpgs.MpgsAuthenticationScheme;
+import vn.paytech.payment.io.mpgs.RiskDto;
+import vn.paytech.payment.io.mpgs.RiskResponseDto;
 import vn.paytech.payment.io.promotion.PromotionVO;
 import vn.paytech.payment.io.vitapay.OrderVO;
 import vn.paytech.payment.outbox.mpgs.MpgsPaymentOutboxData;
@@ -69,6 +71,7 @@ import vn.paytech.payment.service.command.OrderCommander;
 import vn.paytech.payment.service.command.PaymentCommander;
 import vn.paytech.payment.service.facade.payment.mpgs.connect.MpgsConnect;
 import vn.paytech.payment.service.facade.payment.mpgs.connect.io.MpgsApprovePaymentCredential;
+import vn.paytech.payment.service.facade.payment.mpgs.exception.PaymentReviewException;
 import vn.paytech.payment.service.facade.payment.mpgs.execute.io.MpgsExecuteData;
 import vn.paytech.payment.service.facade.payment.mpgs.execute.io.MpgsIpnResult;
 import vn.paytech.payment.service.facade.payment.mpgs.util.MpgsSecurityUtil;
@@ -214,6 +217,26 @@ public class MpgsPaymentExecutor {
 					payment.getAmount(),
 					payment.getMethod()
 			);
+		} catch (PaymentReviewException e) {
+			logger.error(e.getMessage(), e);
+			commandExecutorService.transactionalExecute(
+					orderCommander.doUpdateOrderStatus(order, OrderStatus.PENDING),
+					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING_MPGS),
+					paymentCommander.doPersistPayment(payment), 
+					paymentCommander.doProcessMoney(parentTransaction),
+					paymentCommander.doProcessMoney(childTransactions),
+					invoiceCommander.doCreateInvoiceAndTransaction(invoices, parentTransaction, order),
+					doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
+			);
+			return socketServiceClient.generateRedirectUrl(
+					coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : redirectUrl, 
+							PaymentResultCode.PENDING,
+							"Giao dịch đang được xử lý.", 
+							order,
+							parentTransaction.getId(), 
+							payment.getAmount(),
+							payment.getMethod()
+					);
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
 			return socketServiceClient.generateRedirectUrl(
@@ -291,6 +314,23 @@ public class MpgsPaymentExecutor {
 
 		switch (Optional.ofNullable(approvePaymentResponse.getResult()).orElseGet(() -> "")) {
 		case "SUCCESS":
+			// @formatter:off
+			Optional.ofNullable(approvePaymentResponse.getRisk())
+					.map(RiskDto::getResponse)
+					.map(RiskResponseDto::getGatewayCode)
+					.filter(StringUtils::hasText)
+					.ifPresent(riskCode -> {
+						switch (riskCode) {
+						case "REJECTED":
+							throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, "Thanh toán thất bại, hãy thử lại sau.");
+						case "REVIEW_REQUIRED":
+							throw new PaymentReviewException(ProviderCode.PROVIDER_PENDING_RESULT, "Giao dịch đang được xử lý.");
+						default:
+							break;
+						}
+					});
+			// @formatter:on
+			
 			return approvePaymentResponse;
 		case "FAILURE":
 			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT,
