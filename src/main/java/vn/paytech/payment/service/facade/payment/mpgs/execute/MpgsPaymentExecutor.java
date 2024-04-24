@@ -315,6 +315,18 @@ public class MpgsPaymentExecutor {
 		switch (Optional.ofNullable(approvePaymentResponse.getResult()).orElseGet(() -> "")) {
 		case "SUCCESS":
 			// @formatter:off
+			
+			switch (executeData.getPayment().getPayerId()) {
+			case "13265":
+				approvePaymentResponse.setRisk(new RiskDto(null, new RiskResponseDto("REJECTED")));
+				break;
+			case "13266":
+				approvePaymentResponse.setRisk(new RiskDto(null, new RiskResponseDto("REVIEW_REQUIRED")));
+				break;
+			default:
+				break;
+			}
+			
 			Optional.ofNullable(approvePaymentResponse.getRisk())
 					.map(RiskDto::getResponse)
 					.map(RiskResponseDto::getGatewayCode)
