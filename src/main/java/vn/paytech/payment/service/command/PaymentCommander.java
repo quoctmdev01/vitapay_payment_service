@@ -61,16 +61,15 @@ public class PaymentCommander {
 	/**
 	 * Refund transaction
 	 */
-	@SuppressWarnings("deprecation")
-	@Deprecated
-	public NamedCommand<Void> doRefundTransaction(Transaction transaction) throws Exception {
+	public NamedCommand<Void> doRefundTransaction(Transaction transaction) {
+		// @formatter:off
 		return new NamedCommand<>("Process Refund Transaction[" + transaction.getId() + "]", () -> {
-			AssertUtil.isTrue(TransactionStatus.valueOf(transaction.getStatus()) == TransactionStatus.APPROVED,
-					TransactionCode.TRANSACTION_STATUS_INVALID, "Trạng thái giao dịch không hợp lệ để hủy.");
+			AssertUtil.isTrue(TransactionStatus.valueOf(transaction.getStatus()) == TransactionStatus.APPROVED, TransactionCode.TRANSACTION_STATUS_INVALID, "Trạng thái giao dịch không hợp lệ để hủy.");
 			walletService.processRefundMoney(transaction);
 			updateTransactionStatus(transaction, TransactionStatus.REFUNDED);
 			return null;
 		});
+		// @formatter:on
 	}
 
 	/**

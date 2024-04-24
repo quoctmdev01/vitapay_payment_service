@@ -41,11 +41,10 @@ public class WalletService {
 		// @formatter:on
 	}
 
-	@Deprecated
 	@Transactional
 	public void processRefundMoney(Transaction transaction) {
 		// @formatter:off
-		long amount = Math.max(transaction.getAmount() + Optional.ofNullable(transaction.getFee()).orElse(0l) - Optional.ofNullable(transaction.getDiscount()).orElse(0l), 0);
+		long amount = transaction.getAmount() + Optional.ofNullable(transaction.getFee()).orElse(0l) - Optional.ofNullable(transaction.getDiscount()).orElse(0l);
 		int affectedRow = this.updateBalanceProc(-amount, transaction.getToUserId(), transaction.getId());
 		if (affectedRow < 1) {
 			throw new RestException(WalletCode.TRANSACTION_ERROR, "Lỗi khi xử lý giao dịch!");

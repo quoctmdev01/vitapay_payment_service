@@ -509,7 +509,8 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 * 
 	 * @throws RestException : khi phát hiện số tiền hoàn vượt quá
 	 */
-	protected NamedCommand<Void> doCheckAmountRefundedRequest(TransactionRefundRequest refundRequest, Transaction parentTransaction) {
+	protected NamedCommand<Void> doCheckAmountRefundedRequest(TransactionRefundRequest refundRequest,
+			Transaction parentTransaction) {
 		// @formatter:off
 		return Command.withName("Check amount refunded request với transaction id : " + parentTransaction.getId()).command(() -> {
 			long refundedAmount = transactionRefundRequestService.getRefundAmountByTransactionAndStatus(parentTransaction.getId(), TransactionRefundStatus.APPROVED);
@@ -557,7 +558,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			switch (response.getStatus()) {
 			case "000":
 			case "804": // INVOICE_REFUNDED
-				paymentCommander.doUpdateTransactionStatus(childTransaction, TransactionStatus.REFUNDED).get();
+				commandExecutorService.transactionalExecute(paymentCommander.doRefundTransaction(childTransaction));
 				return null;
 			case "003": // NOT_FOUND
 			case "009": // FEATURE_NOT_AVAILABLE
