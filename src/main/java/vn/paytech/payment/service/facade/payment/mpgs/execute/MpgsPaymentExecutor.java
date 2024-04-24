@@ -225,7 +225,7 @@ public class MpgsPaymentExecutor {
 					paymentCommander.doPersistPayment(payment), 
 					paymentCommander.doProcessMoney(parentTransaction),
 					paymentCommander.doProcessMoney(childTransactions),
-					invoiceCommander.doCreateInvoiceAndTransaction(invoices, parentTransaction, order),
+					invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<Invoice>(), parentTransaction, order),
 					doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
 			);
 			return socketServiceClient.generateRedirectUrl(
