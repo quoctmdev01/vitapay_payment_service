@@ -135,7 +135,7 @@ public class JConstants {
 	}
 
 	public static enum TransactionType {
-		TRANSFER("Chuyển tiền"), WITHDRAW("Rút tiền"), FEE("Phí Rút tiền"), REFUND_FEE("Phí hoàn hủy"),
+		TRANSFER("Chuyển tiền"), WITHDRAW("Rút tiền"), FEE("Phí Rút tiền"), REFUND_FEE("Phí hoàn hủy"), REFUND_PARTIAL("REFUND_PARTIAL"),
 		REFUND("Hoàn tiền"), DEPOSIT("Nạp tiền"), NAPAS("NAPAS"), PAYMENT("Thanh toán"), TOPUP("Nạp tiền điện thoại"),
 		CASH("GD tiền mặt"), LINK_BANK("Liên kết"), UNLINK_BANK("Hủy liên kết"), RELEASE("Nạp toup"), CARD("GD thẻ"),
 		RECEIVE_TRANSFER("Nhận tiền"), ALL("Tất cả giao dịch"),

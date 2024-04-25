@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -180,7 +181,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			try {
 				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
-						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(refundRequest) : Command.skip("Cancel with provider")
+						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(refundRequest) : doRefundPartial(refundRequest)
 				);
 			} catch (FailureResultRestException e) {
 				logger.error(e.getMessage(), e);
@@ -333,7 +334,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	protected CalculateFeeData calculateRefundFee(TransactionAggregateData transactionAggregateData) {
 		// @formatter:off
 		logger.info("Đang tính phí hoàn.");
-		if (transactionAggregateData.getDatas().getOrDefault(TransactionStatus.APPROVED.name(), 0l) == 0l) {
+		if (transactionAggregateData.getDatas().getOrDefault(TransactionStatus.APPROVED.name(), 0l) == 0l && transactionAggregateData.getDatas().getOrDefault(TransactionStatus.REFUNDED.name(), 0l) == 0l) {
 			long merchantFee = transactionService
 					.findTransaction(null, transactionAggregateData.getParentTransaction().getId(), null, null, TransactionType.FEE, null)
 					.flatMap(t -> Optional.of(t.getAmount()))
@@ -518,7 +519,17 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			AssertUtil.isTrue(
 					refundedAmount + refundRequest.getAmount() <= refundableAmount, 
 					CommonCode.REQUEST_INVALID,
-					"Không thể tạo thêm Refund Request với số tiền hoàn vượt quá " + (parentTransaction.getAmount() - refundedAmount)
+					"Không thể tạo yêu cầu hoàn với số tiền hoàn vượt quá " + (parentTransaction.getAmount() - refundedAmount)
+			);
+			AssertUtil.isTrue(
+					refundedAmount == 0 || refundRequest.getType() != TransactionRefundType.REVERT, 
+					CommonCode.REQUEST_INVALID,
+					"Không thể tạo yêu cầu hoàn toàn phần khi đã hoàn trước đó"
+			);
+			AssertUtil.isTrue(
+					refundRequest.getType() != TransactionRefundType.REVERT || refundRequest.getAmount() == refundableAmount, 
+					CommonCode.REQUEST_INVALID,
+					"Không thể tạo yêu cầu hoàn hóa đơn khi số tiền hoàn nhỏ hơn giá trị tối đa"
 			);
 			return null;
 		});
@@ -531,7 +542,33 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy hóa đơn."));
 		return doCancelWithProvider(childTransaction);
 	}
-
+	
+	protected NamedCommand<Void> doRefundPartial(TransactionRefundRequest refundRequest) throws Exception {
+		return Command.withName("Tạo và xử lý giao dịch hoàn 1 phần.").command(() -> {
+			Date date = new Date();
+			Transaction childTransaction = transactionService
+					.findTransaction(null, refundRequest.getTransactionId(), null, null, TransactionType.PAYMENT, null)
+					.orElseThrow(() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy hóa đơn."));
+			Transaction transaction = new Transaction();
+			BeanUtils.copyProperties(childTransaction, transaction);
+			transaction.setId(null);
+			transaction.setAmount(refundRequest.getAmount());
+			transaction.setStatus(TransactionStatus.CREATED);
+			transaction.setType(TransactionType.REFUND_PARTIAL.name());
+			transaction.setToUserId(childTransaction.getFromUserId());
+			transaction.setFromUserId(childTransaction.getToUserId());
+			transaction.setCreateDate(date);
+			transaction.setUpdateDate(date);
+			// @formatter:off
+			commandExecutorService.transactionalExecute(
+					paymentCommander.doPersistTransaction(transaction),
+					paymentCommander.doProcessMoney(transaction)
+			);
+			// @formatter:on
+			return null;
+		});
+	}
+	
 	/**
 	 * Hủy hóa đơn với nhà cung cấp
 	 */
@@ -541,6 +578,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			case APPROVED:
 				break;
 			case FAILED:
+			case REFUNDED:
 				logger.info("Skip cancel with provider for transaction status : {}", childTransaction.getStatus());
 				return null;
 			default:
