@@ -177,6 +177,7 @@ public class NapasPaymentAuthorizer implements PaymentAuthorizer {
 				bankCode = lst[1];
 			}
 		}
+		
 		request.setAtmCardNo(request.getAtmCardNo().replaceAll(" ", ""));
 		encryptedCardNumber = encryptCardNumber(request.getAtmCardNo());
 		cardToken.setCustomerId(order.getPayerId());
@@ -193,6 +194,7 @@ public class NapasPaymentAuthorizer implements PaymentAuthorizer {
 		authenticationScheme = StringUtils.hasText(order.getPayerId()) && merchant.isDomesticCardToken() && (order.isSaveToken() || request.isSaveCardInfo()) ? NapasAuthenticationScheme.PURCHASE_WITH_RETURNED_TOKEN : NapasAuthenticationScheme.PURCHASE_OTP;
 		authorizeCredential = new NapasAuthorizeCredential();
 		BeanUtils.copyProperties(request, authorizeCredential);
+		authorizeCredential.setAtmCardHolder(authorizeCredential.getAtmCardHolder().toUpperCase());
 		authorizeCredential.setAuthenticationScheme(authenticationScheme);
 		authorizeCredential.setCardDate(cardToken.getCardDate());
 		authorizeCredential.setEncryptedCardNumber(encryptedCardNumber);
@@ -227,8 +229,14 @@ public class NapasPaymentAuthorizer implements PaymentAuthorizer {
 		CardToken cardToken = null;
 		Merchant merchant = null;
 
-		cardToken = cardTokenService.findById(coreChannel.getAuthenticator().decrypt(request.getToken()))
-				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
+		try {
+			cardToken = cardTokenService.findById(coreChannel.getAuthenticator().decrypt(request.getToken())).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
+		} catch (RestException e) {
+			throw e;
+		} catch (Exception e) {
+			throw new RestException(CommonCode.REQUEST_INVALID, "Token thanh toán không hợp lệ.");
+		}
+		
 		merchant = coreChannel.getConfig();
 		
 		AssertUtil.isTrue(

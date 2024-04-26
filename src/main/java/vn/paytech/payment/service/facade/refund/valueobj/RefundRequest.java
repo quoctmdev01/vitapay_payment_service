@@ -10,6 +10,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.common.JConstants.TransactionRefundScope;
 import vn.paytech.payment.common.JConstants.TransactionRefundType;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.service.facade.refund.valueobj.RefundRequestValidationDefiner.ExecuteRefundRequestValidationDefiner;
@@ -31,7 +32,7 @@ public class RefundRequest {
 
 	private String type;
 
-	private String refundType;
+	private TransactionRefundScope refundScope;
 
 	private Integer requestUserId;
 

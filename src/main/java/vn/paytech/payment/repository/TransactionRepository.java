@@ -30,6 +30,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, String
 	@Query(value = "SELECT t FROM Transaction t WHERE (:id IS NULL OR t.id = :id) AND (:parentId IS NULL OR t.parentId = :parentId) AND (:channel IS NULL OR t.channel = :channel) AND (:method IS NULL OR t.method = :method) AND (:type IS NULL OR t.type = :type) AND (:status IS NULL OR t.status = :status)")
 	Optional<Transaction> findTransaction(String id, String parentId, String channel, String method, String type,
 			String status);
+	
+	@Query(value = "SELECT t FROM Transaction t WHERE (:id IS NULL OR t.id = :id) AND (:parentId IS NULL OR t.parentId = :parentId) AND (:channel IS NULL OR t.channel = :channel) AND (:method IS NULL OR t.method = :method) AND (:type IS NULL OR t.type = :type) AND (:status IS NULL OR t.status = :status)")
+	List<Transaction> findTransactions(String id, String parentId, String channel, String method, String type, String status);
 
 	@Query(value = "SELECT COUNT(t.id) FROM Transaction t WHERE (:parentId IS NULL OR t.parentId = :parentId) AND (:type IS NULL OR t.type = :type) AND (:method IS NULL OR t.method = :method) AND (:status IS NULL OR t.status = :status)")
 	int countTransactions(String parentId, String type, String method, String status);

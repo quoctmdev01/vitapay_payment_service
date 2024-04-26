@@ -8,7 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import vn.paytech.payment.common.JCode.ProviderCode;
-import vn.paytech.payment.common.JConstants.RefundOperation;
+import vn.paytech.payment.common.JConstants.TransactionRefundOperation;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
@@ -36,7 +36,7 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 	@Override
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
 		Payment payment = paymentService.findById(refundRequest.getTransactionId());
-		return refundRequest.getRefundOperation() == RefundOperation.REFUND ? doRefundMpgs(refundRequest, payment)
+		return refundRequest.getOperation() == TransactionRefundOperation.REFUND ? doRefundMpgs(refundRequest, payment)
 				: doVoidMpgs(refundRequest, payment);
 	}
 
@@ -111,14 +111,14 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 	 * @return RefundOperation : VOID hoặc REFUND
 	 */
 	@Override
-	protected RefundOperation getRefundOperation(TransactionAggregateData transactionAggregateData) {
+	protected TransactionRefundOperation getRefundOperation(TransactionAggregateData transactionAggregateData) {
 		Payment payment = paymentService.findById(transactionAggregateData.getParentTransaction().getId());
 		if (isBeforeCutOff(payment.getUpdateDate())
 				&& transactionAggregateData.getTransactionRefundRequest().getAmount()
 						+ transactionAggregateData.getTransactionRefundRequest().getUserFee() == payment.getAmount()) {
-			return RefundOperation.VOID;
+			return TransactionRefundOperation.VOID;
 		}
-		return RefundOperation.REFUND;
+		return TransactionRefundOperation.REFUND;
 	}
 
 	/**

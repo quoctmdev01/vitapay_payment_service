@@ -291,14 +291,32 @@ public class JConstants {
 	public enum TransactionRefundType {
 
 		/**
-		 * Hoàn tiền transaction
+		 * Hoàn tiền khách hàng
 		 */
 		REFUND_ONLY,
 
 		/**
+		 * Hoàn tiền kháng hàng & Thu lại tiền hóa đơn
+		 */
+		REVERT,
+		
+		/**
+		 * Hoàn tiền kháng hàng & Thu lại một phần tiền hóa đơn
+		 */
+		PARTIAL_REVERT,
+	}
+	
+	public enum TransactionRefundScope {
+
+		/**
+		 * Hoàn tiền transaction
+		 */
+		ALL,
+
+		/**
 		 * Hoàn tiền & Hủy sang nhà cung cấp
 		 */
-		REVERT
+		PARTIAL
 
 	}
 
@@ -345,7 +363,7 @@ public class JConstants {
 		CREATED, PENDING, COMPLETED, APPROVED, CANCELLED
 	}
 	
-	public enum RefundOperation {
+	public enum TransactionRefundOperation {
 		VOID, REFUND
 	}
 	

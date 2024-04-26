@@ -1,11 +1,13 @@
 package vn.paytech.payment.service.facade.refund.validator;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import vn.paytech.payment.common.JCode.CommonCode;
-import vn.paytech.payment.common.JConstants.TransactionRefundType;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.service.TransactionService;
 import vn.paytech.payment.service.facade.refund.valueobj.TransactionAggregateData;
@@ -34,13 +36,13 @@ public class CommonRefundValidatorConfig implements RefundValidatorConfig {
 				CommonCode.REQUEST_INVALID,
 				"Giao dịch không phải là giao dịch thu tiền."
 		);
+		Set<String> statusSet = aggregateData.getDatas().keySet().stream().collect(Collectors.toSet());
+		statusSet.remove(TransactionStatus.APPROVED.name());
+		statusSet.remove(TransactionStatus.FAILED.name());
 		AssertUtil.isTrue(
-				aggregateData.getDatas().getOrDefault(TransactionStatus.PENDING.name(), 0l) == 0l,
-				"Không thể xử lý giao dịch hoàn tiền khi có hóa đơn PENDING."
-		);
-		AssertUtil.isTrue(
-				! aggregateData.getTransactionRefundRequest().getType().equals(TransactionRefundType.REVERT) || aggregateData.getTotalCount() == 1,
-				"Không hỗ trợ hủy hóa đơn nhiều kỳ với refund type REVERT."
+				statusSet.isEmpty(),
+				CommonCode.REQUEST_INVALID,
+				"Không thể xử lý yêu cầu hoàn tiền khi có hóa đơn trạng thái " + statusSet.stream().collect(Collectors.joining(", "))
 		);
 		// @formatter:on
 	}
