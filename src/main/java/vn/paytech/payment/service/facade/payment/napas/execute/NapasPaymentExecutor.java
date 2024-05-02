@@ -192,6 +192,14 @@ public class NapasPaymentExecutor {
 				transaction.setBankCode(parentTransaction.getBankCode());
 			}
 			if (napasAuthenticationScheme == NapasAuthenticationScheme.PURCHASE_WITH_RETURNED_TOKEN) {
+				try {
+					if(order.getCustomerId().equals("0911111112")) {
+						ipnData.getTokenResult().setResult("ERROR");
+					}
+				} catch (Exception e) {
+					logger.error("Giả lập thất bại.");
+					logger.error(e.getMessage(), e);
+				}
 				encryptTokenFuture = commandExecutorService.supplyAsync(doEncryptToken(cardTokenService.findById(payment.getAuthorizationId()).orElse(null), ipnData, coreChannel));
 			}
 			invoices = executePayment(order, payment, napasPayment, parentTransaction, childTransactions);
