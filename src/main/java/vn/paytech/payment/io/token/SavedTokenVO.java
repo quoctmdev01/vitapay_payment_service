@@ -2,6 +2,8 @@ package vn.paytech.payment.io.token;
 
 import java.util.Date;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -30,6 +32,13 @@ public class SavedTokenVO {
 	private String token;
 	private TokenType tokenType;
 	private Date createDate;
+	
+	@JsonIgnore
+	private boolean result;
+	
+	public SavedTokenVO(boolean result) {
+		this.result = result;
+	}
 
 	public SavedTokenVO(CardTokenProjection projection) {
 		this.id = projection.getId();

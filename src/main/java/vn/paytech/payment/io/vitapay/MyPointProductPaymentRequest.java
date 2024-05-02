@@ -58,6 +58,9 @@ public class MyPointProductPaymentRequest {
 	@JsonInclude(Include.NON_NULL)
 	private SavedTokenVO token;
 	
+	@JsonInclude(Include.NON_NULL)
+	private String tokenResult;
+	
 	public MyPointProductPaymentRequest() {
 		
 	}

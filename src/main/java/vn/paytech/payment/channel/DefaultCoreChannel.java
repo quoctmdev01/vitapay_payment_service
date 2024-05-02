@@ -38,6 +38,7 @@ import vn.paytech.payment.entity.Merchant;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.ipn.IpnRequest;
+import vn.paytech.payment.io.token.SavedTokenVO;
 import vn.paytech.payment.security.ChannelAuthenticator;
 import vn.paytech.payment.service.promotion.CorePromotion;
 import vn.paytech.payment.utils.AssertUtil;
@@ -117,7 +118,7 @@ public class DefaultCoreChannel extends CoreChannel {
 											.bankCode(transaction.getBankCode())
 											.status("000")
 											.message("SUCCESS")
-											.token(token)
+											.token(Optional.ofNullable(token).filter(SavedTokenVO::isResult).orElse(null))
 											.build());
 		// @formatter:on
 		

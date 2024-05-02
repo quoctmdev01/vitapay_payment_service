@@ -156,9 +156,17 @@ public class MypointChannel extends DefaultCoreChannel {
 		try {
 			// build request
 			MyPointProductPaymentRequest request = new MyPointProductPaymentRequest(order, token, transaction);
-			request.setToken(super.token);
+			if (super.token != null) {
+				if (super.token.isResult()) {
+					request.setTokenResult("SUCCESS");
+					request.setToken(super.token);
+				} else {
+					request.setTokenResult("ERROR");
+				}
+			}
+
 			request.setFee(String.valueOf(Optional.ofNullable(transaction.getFee()).orElse(0l)));
-			if(payment != null) {
+			if (payment != null) {
 				request.setBankAccountName(payment.getBankAccountName());
 				request.setBank_code(payment.getBankCode());
 				request.setCardNumber(payment.getCardNumber());

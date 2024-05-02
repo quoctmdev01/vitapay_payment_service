@@ -225,6 +225,7 @@ public class NapasPaymentExecutor {
 			CardToken cardToken = encryptTokenFuture.get();
 			coreChannel.setToken(cardToken != null ? new SavedTokenVO(cardToken) : null);
 		} catch (Exception e) {
+			coreChannel.setToken(new SavedTokenVO(false));
 			logger.info("Retrive napas token failed.");
 			logger.error(e.getMessage(), e);
 		}
@@ -631,7 +632,7 @@ public class NapasPaymentExecutor {
 					break;
 				default:
 					logger.warn("TokenResult[{}] => Skip save token.", ipnData.getTokenResult().getResult());
-					return null;
+					throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Napas token result : " + ipnData.getTokenResult().getResult());
 				}
 				cardToken.setToken(coreChannel.getAuthenticator().encrypt(ipnData.getTokenResult().getToken()));
 				cardToken.setMerchantToken(coreChannel.getAuthenticator().encrypt(cardToken.getId()));
@@ -644,6 +645,8 @@ public class NapasPaymentExecutor {
 				cardToken.setBankCode(cardToken.getCardBrand());
 				cardTokenService.save(cardToken);
 				return cardToken;
+			} catch (RestException e) {
+				throw e;
 			} catch (Exception e) {
 				logger.error(e.getMessage(), e);
 				throw new RestException(CommonCode.SYSTEM_ERROR, "Không thể mã hóa và save token napas.");

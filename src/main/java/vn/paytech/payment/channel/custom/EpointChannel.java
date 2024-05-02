@@ -179,7 +179,12 @@ public class EpointChannel extends DefaultCoreChannel {
 		}
 
 		if (super.token != null) {
-			params.put("token", mapper.writeValueAsString(super.token));
+			if (super.token.isResult()) {
+				params.put("token", mapper.writeValueAsString(super.token));
+				params.put("tokenResult", "SUCCESS");
+			} else {
+				params.put("tokenResult", "ERROR");
+			}
 		}
 
 		if (transaction.getStatus().equals(TransactionStatus.APPROVED.name())) {
