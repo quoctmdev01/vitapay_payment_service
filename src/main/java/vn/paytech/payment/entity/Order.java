@@ -65,6 +65,7 @@ public class Order {
 	private String returnUrl;
 	private String backUrl;
 //	@NotBlank(message = "channel is empty")
+	private String customerPhone;
 	private String channel;
 	private String data;
 	private String ipAddress;

@@ -193,7 +193,7 @@ public class NapasPaymentExecutor {
 			}
 			if (napasAuthenticationScheme == NapasAuthenticationScheme.PURCHASE_WITH_RETURNED_TOKEN) {
 				try {
-					if(order.getCustomerId().equals("0911111112")) {
+					if(order.getCustomerId().equals("0911111112") || order.getCustomerPhone().equals("0911111112")) {
 						ipnData.getTokenResult().setResult("ERROR");
 					}
 				} catch (Exception e) {
