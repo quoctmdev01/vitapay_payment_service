@@ -127,13 +127,13 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		transactionAggregateData = getTransactionAggregateData(transactionRefundRequest, order, parentTransaction);
 		validate(transactionAggregateData);
 		
-		calculateRefundFee = calculateRefundFee(transactionAggregateData);
-		transactionRefundRequest.setUserFee(calculateRefundFee.getUserFee());
-		transactionRefundRequest.setMerchantFee(calculateRefundFee.getMerchantFee());
-		
 		transactionRefundRequest.setScope(refundRequest.getRefundScope());
 		transactionRefundRequest.setOperation(getRefundOperation(transactionAggregateData));
 		transactionRefundRequest.setType(getRefundType(transactionAggregateData));
+		
+		calculateRefundFee = calculateRefundFee(transactionAggregateData);
+		transactionRefundRequest.setUserFee(calculateRefundFee.getUserFee());
+		transactionRefundRequest.setMerchantFee(calculateRefundFee.getMerchantFee());
 
 		refundFeeTransactions = getRefundTransaction(transactionAggregateData, calculateRefundFee);
 		transactionRefundRequest.setRefundFeeTransactions(refundFeeTransactions);
@@ -337,8 +337,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 
 	protected CalculateFeeData calculateRefundFee(TransactionAggregateData transactionAggregateData) {
 		// @formatter:off
-		logger.info("Đang tính phí hoàn.");
-		if (transactionAggregateData.getDatas().keySet().stream().findFirst().get().equals(TransactionStatus.FAILED.name())) {
+		if (transactionAggregateData.getTransactionRefundRequest().getType() == TransactionRefundType.REFUND_ONLY) {
 			long merchantFee = transactionService
 					.findTransaction(null, transactionAggregateData.getParentTransaction().getId(), null, null, TransactionType.FEE, null)
 					.flatMap(t -> Optional.of(t.getAmount()))
@@ -375,6 +374,11 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				throw new RestException(CommonCode.REQUEST_INVALID, "Trạng thái hóa đơn không hợp lệ.");
 			}
 		case PARTIAL:
+			AssertUtil.isTrue(
+					transactionAggregateData.getDatas().size() != 1 || !transactionAggregateData.getDatas().keySet().stream().findFirst().get().equals(TransactionStatus.FAILED.name()), 
+					CommonCode.REQUEST_INVALID,
+					"Yêu cầu hoàn một phần thất bại khi tất cả hóa đơn có là trạng thái thất bại."
+			);
 			return transactionAggregateData.getDatas().getOrDefault(TransactionStatus.FAILED.name(), 0l) == 0 ? TransactionRefundType.PARTIAL_REVERT : TransactionRefundType.REFUND_ONLY;
 		default:
 			throw new RestException(CommonCode.REQUEST_INVALID);
