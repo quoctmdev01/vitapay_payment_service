@@ -51,12 +51,14 @@ import vn.paytech.payment.io.napas.NapasOrder;
 import vn.paytech.payment.io.napas.NapasProvider;
 import vn.paytech.payment.io.napas.NapasRefundRequest;
 import vn.paytech.payment.io.napas.NapasRefundResponse;
+import vn.paytech.payment.io.napas.NapasResponse;
 import vn.paytech.payment.io.napas.NapasRetrieveResponse;
 import vn.paytech.payment.io.napas.NapasRetrieveTokenResponse;
 import vn.paytech.payment.io.napas.NapasSourceOfFunds;
 import vn.paytech.payment.io.napas.NapasSubmerchant;
 import vn.paytech.payment.io.napas.NapasTokenResult;
 import vn.paytech.payment.io.napas.NapasTransaction;
+import vn.paytech.payment.io.napas.NapasTransactionError;
 import vn.paytech.payment.io.napas.mixin.NapasCardMixIn;
 import vn.paytech.payment.io.napas.mixin.NapasSourceOfFundsMixIn;
 import vn.paytech.payment.io.napas.mixin.NapasTokenResultMixIn;
@@ -260,9 +262,12 @@ public class NapasConnect {
 		case "SUCCESS":
 			break;
 		default:
-			throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT, Optional.ofNullable(
-					response.getResponse() != null ? getNapasMessage(response.getResponse().getGatewayCode()) : null)
-					.orElse("Yêu cầu thanh toán không thành công, hãy thử lại sau."));
+			throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT,
+					Optional.ofNullable(response.getResponse()).map(NapasResponse::getGatewayCode)
+							.map(this::getNapasMessage)
+							.orElse(Optional.ofNullable(response.getError()).map(NapasTransactionError::getCause)
+									.map(this::getNapasMessage)
+									.orElse("Yêu cầu thanh toán không thành công, hãy thử lại sau.")));
 		}
 
 		String napasForm = authorizeHtmlForm;

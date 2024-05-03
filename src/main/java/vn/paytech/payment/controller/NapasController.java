@@ -1,6 +1,7 @@
 package vn.paytech.payment.controller;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
 import javax.servlet.http.HttpServletRequest;
 
@@ -21,6 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriUtils;
 
 import vn.paytech.payment.common.URI;
+import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.napas.NapasIpnRequest;
 import vn.paytech.payment.io.napas.NapasIpnResult;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
@@ -40,13 +43,13 @@ public class NapasController extends BaseController {
 	@PostMapping(value = "/authorize", produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public ResponseEntity<?> authorize(
-			@RequestHeader(name = "orderKey") String orderKey, 
+			@RequestHeader(name = "orderKey", required = false) String orderKey, 
 			@RequestBody PaymentAuthorizeRequest request,
 			HttpServletRequest httpRequest) throws Exception {
 		super.validateRequest(request);
 		logger.info("[NAPAS] Authorize Request : Order[{}]", request.getOrderId());
 		request.setIpAddress(httpRequest.getRemoteAddr());
-		request.setOrderKey(orderKey);
+		request.setOrderKey(Optional.ofNullable(orderKey).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR)));
 		return response(napasPaymentManager.authorize(request));
 	}
 	// @formatter:on
