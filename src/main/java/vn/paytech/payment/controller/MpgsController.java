@@ -1,5 +1,7 @@
 package vn.paytech.payment.controller;
 
+import java.util.Optional;
+
 import javax.servlet.http.HttpServletRequest;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +18,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.URI;
+import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.mpgs.MpgsAuthenticationScheme;
 import vn.paytech.payment.io.mpgs.SessionCreateResponseDto;
 import vn.paytech.payment.io.payment.AuthorizeVO;
@@ -48,9 +52,10 @@ public class MpgsController extends BaseController {
 	@ResponseBody
 	public ResponseEntity<?> create(
 			@RequestBody PaymentAuthorizeRequest request,
-			@RequestHeader(name = "orderKey") String orderKey,
+			@RequestHeader(name = "orderKey", required = false) String orderKey,
 			HttpServletRequest http) throws Exception {
 		super.validateRequest(request);
+		log.info("[MPGS Authorize] Request : {}", mapper.writeValueAsString(request));
 		String ipAddress = http.getHeader("X-FORWARDED-FOR");
 		if (Utils.isEmpty(ipAddress)) {
 			ipAddress = http.getRemoteAddr();
@@ -58,7 +63,7 @@ public class MpgsController extends BaseController {
 				ipAddress = "0.0.0.0";
 			}
 		}
-		request.setOrderKey(orderKey);
+		request.setOrderKey(Optional.ofNullable(orderKey).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR)));
 		request.setIpAddress(ipAddress);
 		AuthorizeVO responseDto = mpgsPaymentManager.authorize(request);
 		return response(responseDto);
