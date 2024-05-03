@@ -54,12 +54,12 @@ public class RequestFilter implements Filter {
 
 //	@Autowired
 	private final ObjectMapper mapper;
-	
+
 	public RequestFilter(TraceService traceService, Tracer tracer, ObjectMapper mapper) {
-        this.tracer = tracer;
-        this.mapper = mapper;
-        this.traceService = traceService;
-    }
+		this.tracer = tracer;
+		this.mapper = mapper;
+		this.traceService = traceService;
+	}
 
 	@Override
 	public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain)
@@ -72,17 +72,15 @@ public class RequestFilter implements Filter {
 		ContentCachingResponseWrapper resp = new ContentCachingResponseWrapper(response);
 
 //		RequestContext context = RequestContextHolder.getContext();
-		
-		
 
 		String traceId = request.getHeader("traceId");
 		boolean traceIdNotEmpty = Utils.isNotEmpty(traceId);
 		String channel = request.getHeader("channel");
 		boolean channelNotEmpty = Utils.isNotEmpty(channel);
 		String saveTraceReq = request.getHeader("saveTrace");
-		
+
 		boolean saveTrace = true;
-		if(Utils.isNotEmpty(saveTraceReq)) {
+		if (Utils.isNotEmpty(saveTraceReq)) {
 			saveTrace = Boolean.parseBoolean(saveTraceReq);
 		}
 
@@ -91,8 +89,8 @@ public class RequestFilter implements Filter {
 //		context.setRequestMethod(request.getMethod());
 //		context.setRequestContext(request.getRequestURI());
 //		context.setRequestHeaders(requestHeaders);
-		
-		if(traceIdNotEmpty && channelNotEmpty && saveTrace) {
+
+		if (traceIdNotEmpty && channelNotEmpty && saveTrace) {
 			response.addHeader(REQUEST_TRACE_ID_HEADER_NAME, traceId);
 			if (traceService.existsByRequestTraceIdAndRequestChannel(traceId, channel)) {
 				Rest<?> rest = new Rest<Void>(CommonCode.CONFLICT.getCode(), "traceId Conflict");
@@ -100,9 +98,19 @@ public class RequestFilter implements Filter {
 				response.setHeader("Content-Type", "application/json");
 				response.addHeader(INTERNAL_TRACE_ID_HEADER_NAME, tracer.currentSpan().context().traceId());
 				response.getOutputStream().write(responseToSend);
-	
+
 				return;
 			}
+		}
+
+		log.info("[REQUEST] URL    : {}", request.getRequestURL());
+		log.info("[REQUEST] Ip     : {}", request.getRemoteAddr());
+		log.info("[REQUEST] Method : {}", request.getMethod());
+		log.info("[REQUEST] Headers: ");
+		Enumeration<String> headerNames = request.getHeaderNames();
+		while (headerNames.hasMoreElements()) {
+			String headerName = headerNames.nextElement();
+			log.info("[REQUEST Header] {} : {}", headerName, request.getHeader(headerName));
 		}
 
 		filterChain.doFilter(req, resp);
@@ -113,7 +121,7 @@ public class RequestFilter implements Filter {
 
 		resp.copyBodyToResponse();
 
-		if(traceIdNotEmpty && channelNotEmpty) {
+		if (traceIdNotEmpty && channelNotEmpty) {
 			Enumeration<String> requestHeaderNames = request.getHeaderNames();
 			HttpHeaders requestHeaders = new HttpHeaders();
 
@@ -123,7 +131,7 @@ public class RequestFilter implements Filter {
 					requestHeaders.add(requestHeaderName, request.getHeader(requestHeaderName));
 				}
 			}
-			
+
 			Trace trace = new Trace(tracer.currentSpan().context().traceId(), traceId, channel);
 			trace.setContext(request.getRequestURI());
 			trace.setRequestMethod(request.getMethod());
@@ -132,17 +140,16 @@ public class RequestFilter implements Filter {
 
 			Collection<String> responseHeaderNames = resp.getHeaderNames();
 			HttpHeaders responseHeaders = new HttpHeaders();
-			for(String responseHeaderName: responseHeaderNames) {
+			for (String responseHeaderName : responseHeaderNames) {
 				responseHeaders.add(responseHeaderName, resp.getHeader(responseHeaderName));
 			}
 
 			trace.setResponseHeaders(mapper.writeValueAsString(responseHeaders));
 			trace.setResponseBody(new String(responseBody, StandardCharsets.UTF_8));
-			if(saveTrace) {
+			if (saveTrace) {
 				traceService.save(trace);
 			}
 		}
-		
 
 		// remove all for save memory
 //		RequestContextHolder.removeUserContext();
