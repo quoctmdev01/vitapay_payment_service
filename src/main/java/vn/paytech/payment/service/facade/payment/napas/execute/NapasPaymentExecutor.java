@@ -27,7 +27,6 @@ import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.client.SocketServiceClient;
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
@@ -58,7 +57,6 @@ import vn.paytech.payment.io.promotion.PromotionVO;
 import vn.paytech.payment.io.token.SavedTokenVO;
 import vn.paytech.payment.io.vitapay.OrderVO;
 import vn.paytech.payment.outbox.napas.NapasPaymentOutboxData;
-import vn.paytech.payment.security.ChannelAuthenticatorService;
 import vn.paytech.payment.service.CardTokenService;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.NapasPaymentOutboxEventService;
@@ -72,7 +70,7 @@ import vn.paytech.payment.service.command.InvoiceCommander;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.command.OrderCommander;
 import vn.paytech.payment.service.command.PaymentCommander;
-import vn.paytech.payment.service.connect.NapasConnect;
+import vn.paytech.payment.service.facade.payment.napas.connect.NapasConnect;
 import vn.paytech.payment.service.facade.payment.napas.execute.io.NapasExecuteData;
 import vn.paytech.payment.service.promotion.CorePromotion;
 import vn.paytech.payment.utils.AssertUtil;
@@ -95,7 +93,6 @@ public class NapasPaymentExecutor {
 	protected final NapasPaymentOutboxEventService napasPaymentOutboxEventService;
 	protected final CoreChannelFactory coreChannelFactory;
 	protected final ApplicationContext applicationContext;
-	protected final ChannelAuthenticatorService authenticatorService;
 	protected final CommandExecutorService commandExecutorService;
 	protected final OrderCommander orderCommander;
 	protected final PaymentCommander paymentCommander;
@@ -129,13 +126,13 @@ public class NapasPaymentExecutor {
 		Payment payment = null;
 		NapasPayment napasPayment = null;
 		Transaction parentTransaction = null;
-		CoreChannel channelOrder = null;
 		List<Invoice> invoices = null;
-		AuthenticatedChannel authenticatedChannel = null;
+		CoreChannel coreChannel = null;
 		NapasAuthenticationScheme napasAuthenticationScheme = null;
 		NapasIpnData ipnData = null;
 		CompletableFuture<NapasPaymentOutboxEvent> outboxEventFuture = null;
 		CorePromotion corePromotion = null;
+		List<PromotionVO> promotionVOs = null;
 
 		try {
 			logger.info("[START] => VERIFY PAYMENT");
@@ -143,7 +140,7 @@ public class NapasPaymentExecutor {
 			parentTransaction = transactionService.findById(payment.getId());
 			napasPayment = napasPaymentService.findById(payment.getId())
 					.orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND));
-			
+
 			// @formatter:off - VERIFY
 			AssertUtil.isTrue(payment.getStatus().equals(PaymentStatus.CREATED.name()), "Trạng thái Payment không hợp lệ : " + payment.getStatus());
 			commandExecutorService.transactionalExecute(
@@ -154,21 +151,21 @@ public class NapasPaymentExecutor {
 			outboxEventFuture = commandExecutorService.supplyAsync(doPersistNapasPaymentOutboxEvent(payment, CommonUtils.getNumericUUID()));
 			
 			order = orderService.findById(payment.getOrderId());
-			channelOrder = coreChannelFactory.createCoreChannel(order.getChannel());
-			channelOrder.setOrder(order);
-			channelOrder.setTransaction(parentTransaction);
-			authenticatedChannel = AuthenticatedChannel.getByName(ipnRequest.getChannel());
+			coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
+			coreChannel.setOrder(order);
+			coreChannel.setTransaction(parentTransaction);
+			coreChannel.setPayment(payment);
 			napasAuthenticationScheme = NapasAuthenticationScheme.valueOf(ipnRequest.getAuthenticationScheme());
-			corePromotion = applicationContext.getBean(authenticatedChannel.getPromotionClazz());
+			corePromotion = coreChannel.getCorePromotion();
 			OrderVO orderVO = new OrderVO();
 			BeanUtils.copyProperties(order, orderVO);
 			corePromotion.setBean(new TransactionBean(orderVO));
-			List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream().map(Promotion::getVO).collect(Collectors.toList());
+			promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream().map(Promotion::getVO).collect(Collectors.toList());
 			corePromotion.setPromotions(promotionVOs);
 			corePromotion.getBean().setPromotions(promotionVOs);
 			
 			AssertUtil.isTrue(
-					!enableSelfVerify || authenticatorService.isVerify(getSignatureRawData(ipnRequest.getPaymentId(), authenticatedChannel, napasAuthenticationScheme), ipnRequest.getSignature(), authenticatedChannel),
+					!enableSelfVerify || coreChannel.getAuthenticator().isVerify(getSignatureRawData(ipnRequest.getPaymentId(), coreChannel.getConfig().getChannel(), napasAuthenticationScheme), ipnRequest.getSignature()),
 					CommonCode.SIGN_INVALID,
 					"Chữ ký không hợp lệ"
 			);
@@ -177,9 +174,10 @@ public class NapasPaymentExecutor {
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
 			return socketServiceClient.generateRedirectUrl(
-					Optional.ofNullable(channelOrder).flatMap(c -> Optional.of(c.isEnableRedirect())).orElse(false)
-							? order.getBackUrl()
-							: redirectUrl,
+					Optional.ofNullable(coreChannel)
+							.flatMap(c -> Optional.of(c.getConfig().isEnablePostPaymentRedirect())).orElse(false)
+									? order.getBackUrl()
+									: redirectUrl,
 					PaymentResultCode.PENDING, "Giao dịch đang được xử lý.", order, parentTransaction.getId(),
 					payment.getAmount(), payment.getMethod());
 		}
@@ -194,7 +192,7 @@ public class NapasPaymentExecutor {
 				transaction.setBankCode(parentTransaction.getBankCode());
 			}
 			if (napasAuthenticationScheme == NapasAuthenticationScheme.PURCHASE_WITH_RETURNED_TOKEN) {
-				encryptTokenFuture = commandExecutorService.supplyAsync(doEncryptToken(cardTokenService.findById(payment.getAuthorizationId()).orElse(null), ipnData, authenticatedChannel));
+				encryptTokenFuture = commandExecutorService.supplyAsync(doEncryptToken(cardTokenService.findById(payment.getAuthorizationId()).orElse(null), ipnData, coreChannel));
 			}
 			invoices = executePayment(order, payment, napasPayment, parentTransaction, childTransactions);
 			// @formatter:on
@@ -202,6 +200,7 @@ public class NapasPaymentExecutor {
 			logger.error(e.getMessage(), e);
 			// @formatter:off - FAILED
 			commandExecutorService.transactionalAsyncExecute(
+					promotionVOs.isEmpty() ? Command.skip("Unlock voucher.") : doUnlockVoucher(corePromotion),
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
 					paymentCommander.doPersistPayment(payment),
 					doPersistNapasPayment(napasPayment),
@@ -210,39 +209,41 @@ public class NapasPaymentExecutor {
 			);
 			// @formatter:on
 			return socketServiceClient.generateRedirectUrl(
-					channelOrder.isEnableRedirect() ? order.getBackUrl() : redirectUrl, PaymentResultCode.FAILED,
-					Optional.ofNullable(ipnData.getMessage()).orElse("Giao dịch thất bại."), order,
-					parentTransaction.getId(), payment.getAmount(), payment.getMethod(),
+					coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : redirectUrl,
+					PaymentResultCode.FAILED, Optional.ofNullable(ipnData.getMessage()).orElse("Giao dịch thất bại."),
+					order, parentTransaction.getId(), payment.getAmount(), payment.getMethod(),
 					StringUtils.hasText(ipnData.getMessage()));
-		} catch (RestException e) {
+		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
 			return socketServiceClient.generateRedirectUrl(
-					channelOrder.isEnableRedirect() ? order.getBackUrl() : redirectUrl, PaymentResultCode.PENDING,
-					"Giao dịch đang được xử lý.", order, parentTransaction.getId(), payment.getAmount(),
-					payment.getMethod());
+					coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : redirectUrl,
+					PaymentResultCode.PENDING, "Giao dịch đang được xử lý.", order, parentTransaction.getId(),
+					payment.getAmount(), payment.getMethod());
 		}
 
 		try {
 			CardToken cardToken = encryptTokenFuture.get();
-			channelOrder.setToken(cardToken != null ? new SavedTokenVO(cardToken) : null);
+			coreChannel.setToken(cardToken != null ? new SavedTokenVO(cardToken) : null);
 		} catch (Exception e) {
+			coreChannel.setToken(new SavedTokenVO(false));
 			logger.info("Retrive napas token failed.");
 			logger.error(e.getMessage(), e);
 		}
 
 		// @formatter:off
 		commandExecutorService.transactionalAsyncExecute(
-				doIpnOrderChannel(channelOrder),
+				doIpnOrderChannel(coreChannel),
 				doDeleteNapasPaymentOutboxEvent(outboxEventFuture)
 		);
 		// @formatter:on
 
 		// PAY BILL
-		payBill(payment, invoices, corePromotion, channelOrder);
+		payBill(payment, invoices, corePromotion, coreChannel);
 
 		return socketServiceClient.generateRedirectUrl(
-				channelOrder.isEnableRedirect() ? order.getReturnUrl() : redirectUrl, PaymentResultCode.OK,
-				"Giao dịch thành công.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
+				coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getReturnUrl() : redirectUrl,
+				PaymentResultCode.OK, "Giao dịch thành công.", order, parentTransaction.getId(), payment.getAmount(),
+				payment.getMethod());
 	}
 
 	/**
@@ -290,8 +291,7 @@ public class NapasPaymentExecutor {
 		Transaction parentTransaction = null;
 		Payment payment = null;
 		NapasPayment napasPayment = null;
-		AuthenticatedChannel authenticatedChannel = null;
-		CoreChannel channelOrder = null;
+		CoreChannel coreChannel = null;
 		CorePromotion corePromotion = null;
 		// @formatter:on
 
@@ -300,11 +300,11 @@ public class NapasPaymentExecutor {
 		napasPayment = napasPaymentService.findById(payment.getId()).orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND, "Không tìm thấy thông tin giao dịch Napas."));
 		parentTransaction = transactionService.findById(payment.getId());
 		order = orderService.findById(payment.getOrderId());
-		authenticatedChannel = AuthenticatedChannel.getByName(order.getChannel());
-		channelOrder = coreChannelFactory.createCoreChannel(order.getChannel());
-		channelOrder.setOrder(order);
-		channelOrder.setTransaction(parentTransaction);
-		corePromotion = applicationContext.getBean(authenticatedChannel.getPromotionClazz());
+		coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
+		coreChannel.setOrder(order);
+		coreChannel.setTransaction(parentTransaction);
+		coreChannel.setPayment(payment);
+		corePromotion = coreChannel.getCorePromotion();
 		OrderVO orderVO = new OrderVO();
 		BeanUtils.copyProperties(order, orderVO);
 		corePromotion.setBean(new TransactionBean(orderVO));
@@ -340,9 +340,9 @@ public class NapasPaymentExecutor {
 			// EXECUTE PAYMENT
 			List<Invoice> invoices = executePayment(order, payment, napasPayment, parentTransaction, childTransactions);
 			// PAY BILL
-			payBill(payment, invoices, corePromotion, channelOrder);
+			payBill(payment, invoices, corePromotion, coreChannel);
 		case APPROVED:
-			commandExecutorService.execute(doIpnOrderChannel(channelOrder));
+			commandExecutorService.execute(doIpnOrderChannel(coreChannel));
 		default:
 			logger.info("Payment[{}] status [{}] -> Done.", payment.getId(), payment.getStatus());
 		}
@@ -404,6 +404,12 @@ public class NapasPaymentExecutor {
 					: ipnData.getPaymentResult().getError().getExplanation();
 			payment.setResponseCode(responseCode);
 			payment.setResponseMessage(responseMessage);
+			payment.setCardBrand(ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getBrand());
+			payment.setCardNumber(ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getBrand());
+			payment.setCardScheme(ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getScheme());
+			payment.setBankAccountName(
+					ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getNameOnCard());
+
 			napasPayment.setIpnRespCode(responseCode);
 		} catch (Exception e) {
 			logger.warn("Không thể lấy thông tin responseCode, responseMessage từ napas.");
@@ -460,6 +466,11 @@ public class NapasPaymentExecutor {
 					: response.getError().getExplanation();
 			payment.setResponseCode(responseCode);
 			payment.setResponseMessage(responseMessage);
+			payment.setCardBrand(response.getSourceOfFunds().getProvided().getCard().getBrand());
+			payment.setCardNumber(response.getSourceOfFunds().getProvided().getCard().getBrand());
+			payment.setCardScheme(response.getSourceOfFunds().getProvided().getCard().getScheme());
+			payment.setBankAccountName(response.getSourceOfFunds().getProvided().getCard().getNameOnCard());
+
 			napasPayment.setIpnRespCode(responseCode);
 		} catch (Exception e) {
 			logger.warn("Không thể lấy thông tin responseCode, responseMessage từ napas.");
@@ -507,9 +518,9 @@ public class NapasPaymentExecutor {
 
 	// -------------------- UTILS --------------------
 
-	protected String getSignatureRawData(String paymentId, AuthenticatedChannel authenticatedChannel,
+	protected String getSignatureRawData(String paymentId, String channel,
 			NapasAuthenticationScheme authenticationScheme) throws Exception {
-		return paymentId + authenticatedChannel.name() + authenticationScheme.name();
+		return paymentId + channel + authenticationScheme.name();
 	}
 
 	// ------------------- COMMANDS ------------------
@@ -597,11 +608,12 @@ public class NapasPaymentExecutor {
 
 	protected NamedCommand<Void> doIpnOrderChannel(CoreChannel channelOrder) {
 		// @formatter:off
-		return Command.withName("Channel " + channelOrder.getName() + " ipn.").command(() -> {
+		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " ipn.").command(() -> {
 			try {
 				channelOrder.doIpn();
 			} catch (Exception e) {
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getName() + " ipn xảy ra lỗi.");
+				logger.error(e.getMessage(), e);
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " ipn xảy ra lỗi.");
 			}
 			return null;
 		});
@@ -612,7 +624,7 @@ public class NapasPaymentExecutor {
 	// @formatter:off
 			CardToken cardToken, 
 			NapasIpnData ipnData, 
-			AuthenticatedChannel authenticatedChannel) {
+			CoreChannel coreChannel) {
 		return Command.withName("Encypt and save token napas").command(() -> {
 			try {
 				switch (ipnData.getTokenResult().getResult()) {
@@ -620,10 +632,10 @@ public class NapasPaymentExecutor {
 					break;
 				default:
 					logger.warn("TokenResult[{}] => Skip save token.", ipnData.getTokenResult().getResult());
-					return null;
+					throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Napas token result : " + ipnData.getTokenResult().getResult());
 				}
-				cardToken.setToken(authenticatorService.encrypt(ipnData.getTokenResult().getToken(), authenticatedChannel));
-				cardToken.setMerchantToken(authenticatorService.encrypt(cardToken.getId(), authenticatedChannel));
+				cardToken.setToken(coreChannel.getAuthenticator().encrypt(ipnData.getTokenResult().getToken()));
+				cardToken.setMerchantToken(coreChannel.getAuthenticator().encrypt(cardToken.getId()));
 				cardToken.setStatus(CardTokenStatus.LINKED);
 				cardToken.setUpdateDate(new Date());
 				cardToken.setCardNumber(ipnData.getTokenResult().getCard().getNumber());
@@ -633,6 +645,8 @@ public class NapasPaymentExecutor {
 				cardToken.setBankCode(cardToken.getCardBrand());
 				cardTokenService.save(cardToken);
 				return cardToken;
+			} catch (RestException e) {
+				throw e;
 			} catch (Exception e) {
 				logger.error(e.getMessage(), e);
 				throw new RestException(CommonCode.SYSTEM_ERROR, "Không thể mã hóa và save token napas.");
@@ -643,12 +657,12 @@ public class NapasPaymentExecutor {
 
 	protected NamedCommand<Void> doApproveOrderChannel(CoreChannel channelOrder) {
 		// @formatter:off
-		return Command.withName("Channel " + channelOrder.getName() + " approve.").command(() -> {
+		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " approve.").command(() -> {
 			try {
 				channelOrder.doApprove();
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getName() + " approve xảy ra lỗi.");
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " approve xảy ra lỗi.");
 			}
 			return null;
 		});

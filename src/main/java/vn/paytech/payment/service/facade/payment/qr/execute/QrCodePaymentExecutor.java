@@ -14,7 +14,6 @@ import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.client.EMoneyServiceClient;
 import vn.paytech.payment.client.SocketServiceClient;
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
@@ -106,7 +105,7 @@ public class QrCodePaymentExecutor {
 			invoices = approvePayment(request, order, payment, parentTransaction, qrCodeResource, channelOrder);
 		} catch (EmoneyQrCodeMistakenPaymentException e) {
 			logger.error(e.getMessage(), e);
-			recordMistakenPayment(request, order, payment, parentTransaction, e.getPaymentStatus(), e.getMessage());
+			recordMistakenPayment(request, order, payment, parentTransaction, e.getPaymentStatus(), channelOrder, e.getMessage());
 			commandExecutorService.asyncExecute(
 					doRedirectClient(e.getPaymentResultCode(), e.getMessage(), order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
 			);
@@ -125,16 +124,19 @@ public class QrCodePaymentExecutor {
 			return new EmoneyIpnResponse(EmoneyIpnResponseCode.BUS, EmoneyIpnResponseCode.BUS.name());
 		}
 		// @formatter:on
-
-	// @formatter:off - Gạch nợ
+		
+		// @formatter:off - Gạch nợ
+		// Điều hướng user
+		commandExecutorService.asyncExecute(
+				doRedirectClient(PaymentResultCode.OK, "Thanh toán thành công.", order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
+		);
+		// Ipn
+		commandExecutorService.asyncExecute(doIpnOrderChannel(channelOrder));
+		
 		logger.info("[START] => PAY BILL");
 		commandExecutorService.asyncExecute(
 				invoiceCommander.doApproveInvoices(invoices, payment),
 				doApproveOrderChannel(channelOrder, order.getChannel())
-		);
-		// Điều hướng user
-		commandExecutorService.asyncExecute(
-				doRedirectClient(PaymentResultCode.OK, "Thanh toán thành công.", order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
 		);
 		// @formatter:on
 		return new EmoneyIpnResponse(EmoneyIpnResponseCode.SUC, EmoneyIpnResponseCode.SUC.name());
@@ -208,7 +210,7 @@ public class QrCodePaymentExecutor {
 	}
 
 	protected void recordMistakenPayment(QRCodeVAIPNRequest request, Order order, Payment payment,
-			Transaction parentTransaction, PaymentStatus paymentStatus, String reason) {
+			Transaction parentTransaction, PaymentStatus paymentStatus, CoreChannel coreChannel, String reason) {
 		try {
 			logger.warn("Đang process mistaken transaction [{}].", paymentStatus);
 			// @formatter:off - Init Payment & Transaction
@@ -244,7 +246,7 @@ public class QrCodePaymentExecutor {
 					doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
 			);
 			commandExecutorService.asyncExecute(
-					doCreateRequestRefund(invalidPayment, order, reason)
+					doCreateRequestRefund(invalidPayment, order, coreChannel)
 			);
 			// @formatter:on
 		} catch (FailureResultRestException e) {
@@ -296,6 +298,20 @@ public class QrCodePaymentExecutor {
 		});
 	}
 
+	private NamedCommand<Void> doIpnOrderChannel(CoreChannel channelOrder) {
+		// @formatter:off
+		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " ipn.").command(() -> {
+			try {
+				channelOrder.doIpn();
+			} catch (Exception e) {
+				logger.error(e.getMessage(), e);
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " ipn xảy ra lỗi.");
+			}
+			return null;
+		});
+		// @formatter:on
+	}
+
 	/**
 	 * Chuyển hướng user
 	 */
@@ -312,12 +328,12 @@ public class QrCodePaymentExecutor {
 	/**
 	 * Tạo refund request
 	 */
-	private NamedCommand<Void> doCreateRequestRefund(Payment payment, Order order, String message) {
+	private NamedCommand<Void> doCreateRequestRefund(Payment payment, Order order, CoreChannel coreChannel) {
 		// @formatter:off
 		return Command.withName("Request Refund Tự Động.").command(() -> {
 			try {
-				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, message), AuthenticatedChannel.getByName(order.getChannel()));
-//				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), AuthenticatedChannel.getByName(order.getChannel()));
+				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), coreChannel);
+				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), coreChannel);
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
 			}

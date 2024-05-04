@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,8 @@ import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
 import vn.paytech.payment.common.JCode.WalletCode;
 import vn.paytech.payment.common.JConstants.FeeType;
+import vn.paytech.payment.common.JConstants.TransactionRefundOperation;
+import vn.paytech.payment.common.JConstants.TransactionRefundScope;
 import vn.paytech.payment.common.JConstants.TransactionRefundStatus;
 import vn.paytech.payment.common.JConstants.TransactionRefundType;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
@@ -89,8 +92,17 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	@Override
 	public TransactionRefundRequest requestRefundTransaction(RefundRequest refundRequest) throws Exception {
 		logger.info("[REFUND => REQUEST] Request Refund Transaction[{}]", refundRequest.getTransactionId());
-		Transaction parentTransaction = transactionService.findById(refundRequest.getTransactionId());
-		Order order = orderService.findById(parentTransaction.getRefId());
+		// @formatter:off - Define
+		Transaction parentTransaction = null;
+		Order order = null;
+		TransactionAggregateData transactionAggregateData = null;
+		CalculateFeeData calculateRefundFee = null;
+		List<Transaction> refundFeeTransactions = null;
+		// @formatter:on
+
+		// @formatter:off - Init
+		parentTransaction = transactionService.findById(refundRequest.getTransactionId());
+		order = orderService.findById(parentTransaction.getRefId());
 		long amount = calculateRefundAmount(refundRequest, parentTransaction, order);
 
 		Date date = new Date();
@@ -101,31 +113,37 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		transactionRefundRequest.setStatus(TransactionRefundStatus.CREATED);
 		transactionRefundRequest.setOrderId(parentTransaction.getRefId());
 		transactionRefundRequest.setMethod(parentTransaction.getMethod());
+		transactionRefundRequest.setBankCode(parentTransaction.getBankCode());
 		transactionRefundRequest.setChannel(parentTransaction.getChannel());
 		transactionRefundRequest.setAmount(amount);
-		transactionRefundRequest.setType(refundRequest.getTransactionRefundType());
-		transactionRefundRequest.setRefundType(refundRequest.getRefundType());
 		transactionRefundRequest.setAccountId(refundRequest.getAccountNumber());
 		transactionRefundRequest.setNote(refundRequest.getNote());
 		transactionRefundRequest.setRequestUserId(refundRequest.getRequestUserId());
 		transactionRefundRequest.setRequestUserName(refundRequest.getRequestUserName());
 		transactionRefundRequest.setCreatedTime(date);
 		transactionRefundRequest.setUpdatedTime(date);
-
-		TransactionAggregateData transactionAggregateData = getTransactionAggregateData(transactionRefundRequest, order,
-				parentTransaction, amount);
+		
+		// Calculate Fee & Validate
+		transactionAggregateData = getTransactionAggregateData(transactionRefundRequest, order, parentTransaction);
 		validate(transactionAggregateData);
-		CalculateFeeData calculateRefundFee = calculateRefundFee(transactionAggregateData);
+		
+		transactionRefundRequest.setScope(refundRequest.getRefundScope());
+		transactionRefundRequest.setType(getRefundType(transactionAggregateData));
+		
+		calculateRefundFee = calculateRefundFee(transactionAggregateData);
 		transactionRefundRequest.setUserFee(calculateRefundFee.getUserFee());
 		transactionRefundRequest.setMerchantFee(calculateRefundFee.getMerchantFee());
+		
+		transactionRefundRequest.setOperation(getRefundOperation(transactionAggregateData));
 
-		List<Transaction> refundFeeTransactions = getRefundTransaction(transactionAggregateData, calculateRefundFee);
+		refundFeeTransactions = getRefundTransaction(transactionAggregateData, calculateRefundFee);
 		transactionRefundRequest.setRefundFeeTransactions(refundFeeTransactions);
+		// @formatter:on
 
-		// @formatter:off
+		// @formatter:off - Persist
 		commandExecutorService.transactionalExecute(
 				doCheckActiveRefundRequest(transactionRefundRequest.getTransactionId()),
-				doCheckAmountRefundedRequest(transactionRefundRequest, parentTransaction, amount),
+				doCheckAmountRefundedRequest(transactionRefundRequest, parentTransaction),
 				paymentCommander.doPersistTransaction(refundFeeTransactions), 
 				doPersistTransactionRefundRequest(transactionRefundRequest)
 		);
@@ -166,8 +184,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			// @formatter:off - Hủy hóa đơn sang nhà cung cấp
 			try {
 				commandExecutorService.transactionalExecute(
-						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
-						refundRequest.getType() == TransactionRefundType.REVERT ? doCancelWithProvider(refundRequest) : Command.skip("Cancel with provider")
+						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING)
 				);
 			} catch (FailureResultRestException e) {
 				logger.error(e.getMessage(), e);
@@ -217,6 +234,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			);
 			commandExecutorService.transactionalExecute(
 					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.APPROVED),
+					doRefundBills(refundRequest),
 					paymentCommander.doProcessMoney(refundFeeTransactions)
 			);
 			// Post Approve
@@ -275,16 +293,24 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	// --------------------- FUNCTION ---------------------
 
 	/**
-	 * Amount = Request.amount orElse parentTransaction.amount
+	 * Lấy Amount và Refund Scope
 	 */
 	protected long calculateRefundAmount(RefundRequest refundRequest, Transaction parentTransaction, Order order) {
-		long refundableAmount = Math.max(
-				parentTransaction.getAmount() - Optional.ofNullable(parentTransaction.getDiscount()).orElse(0l), 0);
+		// @formatter:off
+		long refundableAmount = Math.max(parentTransaction.getAmount() - Optional.ofNullable(parentTransaction.getDiscount()).orElse(0l), 0);
 		long amount = Optional.ofNullable(refundRequest.getAmount()).orElse(refundableAmount).longValue();
-		AssertUtil.isTrue(refundableAmount > 0, CommonCode.REQUEST_INVALID,
-				"Số tiền không hợp lệ, giao dịch không đủ điều kiện refund.");
-		AssertUtil.isTrue(amount > 0 && amount <= refundableAmount, CommonCode.REQUEST_INVALID,
-				"Số tiền không hợp lệ.");
+		AssertUtil.isTrue(
+				refundableAmount > 0, 
+				CommonCode.REQUEST_INVALID,
+				"Giao dịch không đủ điều kiện refund."
+		);
+		AssertUtil.isTrue(
+				amount > 0 && amount <= refundableAmount, 
+				CommonCode.REQUEST_INVALID,
+				"Số tiền không hợp lệ"
+		);
+		refundRequest.setRefundScope(amount == refundableAmount ? TransactionRefundScope.ALL : TransactionRefundScope.PARTIAL);
+		// @formatter:on
 		return amount;
 	}
 
@@ -292,7 +318,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 * Lấy dữ liệu tổng hợp
 	 */
 	protected TransactionAggregateData getTransactionAggregateData(TransactionRefundRequest refundRequest, Order order,
-			Transaction parentTransaction, long refundAmount) {
+			Transaction parentTransaction) {
 		List<TransactionAggregateProjection> transactionAggregateProjections = transactionService
 				.findTransactionAggregateProjection(parentTransaction.getRefId(), parentTransaction.getId(),
 						TransactionType.PAYMENT, null, parentTransaction.getChannel());
@@ -302,7 +328,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			datas.put(projection.getStatus(), projection.getCount());
 			count += projection.getCount();
 		}
-		return new TransactionAggregateData(refundRequest, order, parentTransaction, refundAmount, datas, count);
+		return new TransactionAggregateData(refundRequest, order, parentTransaction, datas, count);
 	}
 
 	protected void validate(TransactionAggregateData transactionAggregateData) {
@@ -312,9 +338,15 @@ public class DefaultRefundExecutor implements RefundExecutor {
 
 	protected CalculateFeeData calculateRefundFee(TransactionAggregateData transactionAggregateData) {
 		// @formatter:off
-		logger.info("Đang tính phí hoàn.");
-		if (transactionAggregateData.getDatas().getOrDefault(TransactionStatus.APPROVED.name(), 0l) == 0l) {
-			return new CalculateFeeData();
+		if (transactionAggregateData.getTransactionRefundRequest().getType() == TransactionRefundType.REFUND_ONLY) {
+			long merchantFee = transactionService
+					.findTransaction(null, transactionAggregateData.getParentTransaction().getId(), null, null, TransactionType.FEE, null)
+					.flatMap(t -> Optional.of(t.getAmount()))
+					.orElse(0l);
+			return CalculateFeeData.builder()
+					.userFee(transactionAggregateData.getParentTransaction().getFee())
+					.merchantFee(merchantFee)
+					.build();
 		}
 		return refundFeeCalculator.calculateFee(
 				transactionAggregateData.getTransactionRefundRequest().getAmount(), 
@@ -323,6 +355,40 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				transactionAggregateData.getTransactionRefundRequest().getChannel()
 		);
 		// @formatter:on
+	}
+
+	protected TransactionRefundType getRefundType(TransactionAggregateData transactionAggregateData) {
+		// @formatter:off
+		switch (transactionAggregateData.getTransactionRefundRequest().getScope()) {
+		case ALL:
+			AssertUtil.isTrue(
+					transactionAggregateData.getDatas().size() == 1, 
+					CommonCode.REQUEST_INVALID,
+					"Yêu cầu hoàn toàn phần thất bại khi có nhiều trạng thái hóa đơn."
+			);
+			switch (transactionAggregateData.getDatas().keySet().stream().findFirst().orElse("")) {
+			case "APPROVED":
+				return TransactionRefundType.REVERT;
+			case "FAILED":
+				return TransactionRefundType.REFUND_ONLY;
+			default:
+				throw new RestException(CommonCode.REQUEST_INVALID, "Trạng thái hóa đơn không hợp lệ.");
+			}
+		case PARTIAL:
+			AssertUtil.isTrue(
+					transactionAggregateData.getDatas().size() != 1 || !transactionAggregateData.getDatas().keySet().stream().findFirst().get().equals(TransactionStatus.FAILED.name()), 
+					CommonCode.REQUEST_INVALID,
+					"Yêu cầu hoàn một phần thất bại khi tất cả hóa đơn có là trạng thái thất bại."
+			);
+			return transactionAggregateData.getDatas().getOrDefault(TransactionStatus.FAILED.name(), 0l) == 0 ? TransactionRefundType.PARTIAL_REVERT : TransactionRefundType.REFUND_ONLY;
+		default:
+			throw new RestException(CommonCode.REQUEST_INVALID);
+		}
+		// @formatter:on
+	}
+
+	protected TransactionRefundOperation getRefundOperation(TransactionAggregateData transactionAggregateData) {
+		return TransactionRefundOperation.REFUND;
 	}
 
 	/**
@@ -479,20 +545,65 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 * @throws RestException : khi phát hiện số tiền hoàn vượt quá
 	 */
 	protected NamedCommand<Void> doCheckAmountRefundedRequest(TransactionRefundRequest refundRequest,
-			Transaction parentTransaction, long refundableAmount) {
+			Transaction parentTransaction) {
 		// @formatter:off
 		return Command.withName("Check amount refunded request với transaction id : " + parentTransaction.getId()).command(() -> {
 			long refundedAmount = transactionRefundRequestService.getRefundAmountByTransactionAndStatus(parentTransaction.getId(), TransactionRefundStatus.APPROVED);
+			long refundableAmount = Math.max(parentTransaction.getAmount() - Optional.ofNullable(parentTransaction.getDiscount()).orElse(0l), 0);
 			AssertUtil.isTrue(
 					refundedAmount + refundRequest.getAmount() <= refundableAmount, 
 					CommonCode.REQUEST_INVALID,
-					"Không thể tạo thêm Refund Request với số tiền hoàn vượt quá " + (parentTransaction.getAmount() - refundedAmount)
+					"Không thể tạo yêu cầu hoàn với số tiền hoàn vượt quá " + (parentTransaction.getAmount() - refundedAmount)
 			);
+			refundRequest.setScope(refundRequest.getAmount() == refundableAmount ? TransactionRefundScope.ALL : TransactionRefundScope.PARTIAL);
 			return null;
 		});
 		// @formatter:on
 	}
 
+	protected NamedCommand<Void> doRefundBills(TransactionRefundRequest refundRequest) {
+		return Command.withName("Hoàn hóa đơn [" + refundRequest.getType().name() + "]").command(() -> {
+			List<Transaction> transactions = transactionService.findTransactions(null, refundRequest.getTransactionId(),
+					refundRequest.getChannel(), null, TransactionType.PAYMENT, null);
+			AssertUtil.notEmpty(transactions, CommonCode.SYSTEM_ERROR, "Không tìm thấy hóa đơn.");
+
+			// @formatter:off
+			switch (refundRequest.getType()) {
+			case PARTIAL_REVERT:
+				Date date = new Date();
+				Transaction transaction = new Transaction();
+				BeanUtils.copyProperties(transactions.get(0), transaction);
+				transaction.setId(null);
+				transaction.setAmount(refundRequest.getAmount());
+				transaction.setStatus(TransactionStatus.CREATED);
+				transaction.setType(TransactionType.REFUND_PARTIAL.name());
+				transaction.setToUserId(transactions.get(0).getFromUserId());
+				transaction.setFromUserId(transactions.get(0).getToUserId());
+				transaction.setCreateDate(date);
+				transaction.setUpdateDate(date);
+				
+				commandExecutorService.transactionalExecute(
+						paymentCommander.doPersistTransaction(transaction),
+						paymentCommander.doProcessMoney(transaction)
+				);
+				return null;
+			case REVERT:
+				for (Transaction trans : transactions) {
+					commandExecutorService.transactionalExecute(
+							paymentCommander.doRefundTransaction(trans)
+					);
+				}
+				return null;
+			case REFUND_ONLY:
+				return null;
+			default:
+				throw new RestException(CommonCode.REQUEST_INVALID, "Loại hoàn tiền không hợp lệ.");
+			}
+			// @formatter:on
+		});
+	}
+
+	@Deprecated
 	protected NamedCommand<Void> doCancelWithProvider(TransactionRefundRequest refundRequest) throws Exception {
 		Transaction childTransaction = transactionService
 				.findTransaction(null, refundRequest.getTransactionId(), null, null, TransactionType.PAYMENT, null)
@@ -503,12 +614,14 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	/**
 	 * Hủy hóa đơn với nhà cung cấp
 	 */
+	@Deprecated
 	protected NamedCommand<Void> doCancelWithProvider(Transaction childTransaction) throws Exception {
 		return Command.withName("Hủy sang nhà cung cấp Transaction[" + childTransaction.getId() + "]").command(() -> {
 			switch (TransactionStatus.valueOf(childTransaction.getStatus())) {
 			case APPROVED:
 				break;
 			case FAILED:
+			case REFUNDED:
 				logger.info("Skip cancel with provider for transaction status : {}", childTransaction.getStatus());
 				return null;
 			default:
@@ -526,7 +639,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			switch (response.getStatus()) {
 			case "000":
 			case "804": // INVOICE_REFUNDED
-				paymentCommander.doUpdateTransactionStatus(childTransaction, TransactionStatus.REFUNDED).get();
+				commandExecutorService.transactionalExecute(paymentCommander.doRefundTransaction(childTransaction));
 				return null;
 			case "003": // NOT_FOUND
 			case "009": // FEATURE_NOT_AVAILABLE
@@ -552,11 +665,38 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		});
 	}
 
+	protected NamedCommand<Void> doRefundPartial(TransactionRefundRequest refundRequest) throws Exception {
+		return Command.withName("Tạo và xử lý giao dịch hoàn 1 phần.").command(() -> {
+			Date date = new Date();
+			Transaction childTransaction = transactionService
+					.findTransaction(null, refundRequest.getTransactionId(), null, null, TransactionType.PAYMENT, null)
+					.orElseThrow(
+							() -> new RestException(TransactionCode.TRANSACTION_NOT_FOUND, "Không tìm thấy hóa đơn."));
+			Transaction transaction = new Transaction();
+			BeanUtils.copyProperties(childTransaction, transaction);
+			transaction.setId(null);
+			transaction.setAmount(refundRequest.getAmount());
+			transaction.setStatus(TransactionStatus.CREATED);
+			transaction.setType(TransactionType.REFUND_PARTIAL.name());
+			transaction.setToUserId(childTransaction.getFromUserId());
+			transaction.setFromUserId(childTransaction.getToUserId());
+			transaction.setCreateDate(date);
+			transaction.setUpdateDate(date);
+			// @formatter:off
+			commandExecutorService.transactionalExecute(
+					paymentCommander.doPersistTransaction(transaction),
+					paymentCommander.doProcessMoney(transaction)
+			);
+			// @formatter:on
+			return null;
+		});
+	}
+
 	/**
 	 * Hoàn hủy giao dịch với bank
 	 */
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
-		return Command.skip("Cancel With Bank.");
+		return Command.skip("Cancel With Bank [UNIMPLEMENTED].");
 	}
 
 	/**

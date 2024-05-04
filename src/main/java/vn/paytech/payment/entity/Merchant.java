@@ -4,6 +4,8 @@ import java.io.Serializable;
 import java.util.Date;
 
 import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
@@ -14,6 +16,7 @@ import javax.persistence.TemporalType;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import vn.paytech.payment.common.JConstants.MerchantInitType;
 
 /**
  * The persistent class for the tenant database table.
@@ -71,6 +74,17 @@ public class Merchant implements Serializable {
 	private String country;
 	private String street;
 	private String channel;
+
+	private String privateKey;
+	private String publicKey;
+	private String merchantPublicKey;
+	private String merchantPrivateKey;
+	private String secretKey;
+	private String ipnEndpoint;
+	private boolean enablePostPaymentRedirect;
+	private boolean enableVoucher;
 	
+	@Enumerated(EnumType.STRING)
+	private MerchantInitType initType;
 	
 }

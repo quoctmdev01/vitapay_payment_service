@@ -18,7 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import vn.paytech.payment.entity.NapasPaymentOutboxEvent;
 import vn.paytech.payment.outbox.napas.NapasPaymentOutboxData;
-import vn.paytech.payment.service.facade.payment.napas.NapasPaymentFacade;
+import vn.paytech.payment.service.facade.payment.napas.NapasPaymentManager;
 
 @ConditionalOnProperty(value = "outbox.napas.enable", havingValue = "true")
 @Component
@@ -27,7 +27,7 @@ public class NapasPaymentOutboxEventConsumer {
 	private static final Logger logger = LoggerFactory.getLogger(NapasPaymentOutboxEventConsumer.class);
 
 	@Autowired
-	private NapasPaymentFacade napasPaymentFacade;
+	private NapasPaymentManager napasPaymentFacade;
 
 	@Autowired
 	private ObjectMapper mapper;

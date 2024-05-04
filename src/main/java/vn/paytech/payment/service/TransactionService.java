@@ -66,6 +66,10 @@ public class TransactionService {
 				type == null ? null : type.name(), status == null ? null : status.name());
 	}
 
+	public List<Transaction> findTransactions(String id, String parentId, String channel, Method method, TransactionType type, TransactionStatus status) {
+		return transactionRepository.findTransactions(id, parentId, channel, method == null ? null : method.name(), type == null ? null : type.name(), status == null ? null : status.name());
+	}
+
 	@Transactional
 	public int updateTransactionStatus(String id, TransactionStatus status, Date updateDate) {
 		return transactionRepository.updateTransactionStatus(id, status.name(), updateDate);

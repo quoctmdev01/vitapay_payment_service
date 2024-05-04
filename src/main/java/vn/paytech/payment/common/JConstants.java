@@ -1,6 +1,7 @@
 package vn.paytech.payment.common;
 
 import lombok.Getter;
+import vn.paytech.payment.service.tokenization.InternationCardTokenFacade;
 import vn.paytech.payment.service.tokenization.NapasTokenFacade;
 import vn.paytech.payment.service.tokenization.TokenFacade;
 
@@ -24,6 +25,9 @@ public class JConstants {
 	public static final String TEST = "TEST";
 
 	public static final String NAPAS = "NAPAS";
+	public static final String MPGS = "mpgs";
+	
+	public static final Long PAYTECH_USER_ID = 99l;
 
 	public static int HOUR_LOCAL = 7;
 
@@ -121,7 +125,7 @@ public class JConstants {
 		TXN_UPDATE_PENDING_FAILED("Update Transaction sang Pending thất bại"), TXN_PENDING("Giao dịch đang chờ xử lý"),
 		ORDER_PENDING("Đơn hàng đang chờ xử lý"), AMOUNT_INVALID("Số tiền không khớp"),
 		DUPLICATE_PAYMENT("Thanh toán trùng"), IPN_ACCOUNT_NUMBER_INVALID("Số tài khoản không hợp lệ"),
-		OVERDUE("Quá hạn thanh toán"), ORDER_CANCELLED("ORDER_CANCELLED");
+		OVERDUE("Quá hạn thanh toán"), ORDER_CANCELLED("ORDER_CANCELLED"), PENDING_MPGS("PENDING_MPGS");
 
 		public final String value;
 
@@ -131,7 +135,7 @@ public class JConstants {
 	}
 
 	public static enum TransactionType {
-		TRANSFER("Chuyển tiền"), WITHDRAW("Rút tiền"), FEE("Phí Rút tiền"), REFUND_FEE("Phí hoàn hủy"),
+		TRANSFER("Chuyển tiền"), WITHDRAW("Rút tiền"), FEE("Phí Rút tiền"), REFUND_FEE("Phí hoàn hủy"), REFUND_PARTIAL("REFUND_PARTIAL"),
 		REFUND("Hoàn tiền"), DEPOSIT("Nạp tiền"), NAPAS("NAPAS"), PAYMENT("Thanh toán"), TOPUP("Nạp tiền điện thoại"),
 		CASH("GD tiền mặt"), LINK_BANK("Liên kết"), UNLINK_BANK("Hủy liên kết"), RELEASE("Nạp toup"), CARD("GD thẻ"),
 		RECEIVE_TRANSFER("Nhận tiền"), ALL("Tất cả giao dịch"),
@@ -287,14 +291,32 @@ public class JConstants {
 	public enum TransactionRefundType {
 
 		/**
-		 * Hoàn tiền transaction
+		 * Hoàn tiền khách hàng
 		 */
 		REFUND_ONLY,
 
 		/**
+		 * Hoàn tiền kháng hàng & Thu lại tiền hóa đơn
+		 */
+		REVERT,
+		
+		/**
+		 * Hoàn tiền kháng hàng & Thu lại một phần tiền hóa đơn
+		 */
+		PARTIAL_REVERT,
+	}
+	
+	public enum TransactionRefundScope {
+
+		/**
+		 * Hoàn tiền transaction
+		 */
+		ALL,
+
+		/**
 		 * Hoàn tiền & Hủy sang nhà cung cấp
 		 */
-		REVERT
+		PARTIAL
 
 	}
 
@@ -320,7 +342,7 @@ public class JConstants {
 
 	public enum TokenType {
 
-		DOMESTIC_CARD_TOKEN(NapasTokenFacade.class), INTERNATIONAL_CARD_TOKEN(null);
+		DOMESTIC_CARD_TOKEN(NapasTokenFacade.class), INTERNATIONAL_CARD_TOKEN(InternationCardTokenFacade.class);
 
 		private final Class<? extends TokenFacade> facadeClass;
 
@@ -339,6 +361,14 @@ public class JConstants {
 
 	public enum OutboxEventStatus {
 		CREATED, PENDING, COMPLETED, APPROVED, CANCELLED
+	}
+	
+	public enum TransactionRefundOperation {
+		VOID, REFUND
+	}
+	
+	public enum MerchantInitType {
+		DEFAULT, CUSTOM
 	}
 
 	public enum ProviderPromotionStatus {

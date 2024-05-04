@@ -149,14 +149,30 @@ public class SocketServiceClient extends BaseServiceClient {
 	}
 	
 	public String generateRedirectUrl(String url, PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method, boolean forceMessage) {
-		return UriComponentsBuilder.fromHttpUrl(url).queryParam("code", resultCode.getCode())
-				.queryParam("message", message).queryParam("transaction_id", transactionId)
-				.queryParam("order_id", order.getId()).queryParam("transaction_amount", amount)
+		return UriComponentsBuilder.fromHttpUrl(url)
+				.queryParam("code", resultCode.getCode())
+				.queryParam("message", message)
+				.queryParam("transaction_id", transactionId)
+				.queryParam("order_id", order.getId())
+				.queryParam("transaction_amount", amount)
 				.queryParam("payment_method", method)
 				.queryParam("returnUrl", order.getReturnUrl())
 				.queryParam("backUrl", order.getBackUrl())
 				.queryParam("force_message", forceMessage)
-				.queryParam("checksum", generateChecksum("order_id=" + order.getId() + "&transaction_amount=" + amount + "&payment_method=" + method + key))
+				.queryParam("checksum", generateChecksum(
+							String.format("code=%s_message=%s_transaction_id=%s_order_id=%s_transaction_amount=%s_payment_method=%s_returnUrl=%s_backUrl=%s_force_message=%s_key=%s", 
+								resultCode.getCode(),
+								message,
+								transactionId,
+								order.getId(),
+								amount,
+								method,
+								order.getReturnUrl(),
+								order.getBackUrl(),
+								forceMessage,
+								key
+							))
+				)
 				.toUriString();
 	}
 	// @formatter:on

@@ -1,6 +1,7 @@
 package vn.paytech.payment.controller;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
 import javax.servlet.http.HttpServletRequest;
 
@@ -21,10 +22,12 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriUtils;
 
 import vn.paytech.payment.common.URI;
-import vn.paytech.payment.io.napas.NapasAuthorizeRequest;
+import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.napas.NapasIpnRequest;
 import vn.paytech.payment.io.napas.NapasIpnResult;
-import vn.paytech.payment.service.facade.payment.napas.NapasPaymentFacade;
+import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
+import vn.paytech.payment.service.facade.payment.napas.NapasPaymentManager;
 
 @RestController
 @RequestMapping(value = URI.PAYMENT_SERVICE + URI.API + URI.V1 + "/napas")
@@ -33,20 +36,21 @@ public class NapasController extends BaseController {
 	private static final Logger logger = LoggerFactory.getLogger(NapasController.class);
 
 	@Autowired
-	private NapasPaymentFacade napasPaymentFacade;
+	private NapasPaymentManager napasPaymentManager;
 
 	// @formatter:off
 	@CrossOrigin(origins = "*")
 	@PostMapping(value = "/authorize", produces = MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public ResponseEntity<?> authorize(
-			@RequestHeader(name = "orderKey") String orderKey, 
-			@RequestBody NapasAuthorizeRequest request,
+			@RequestHeader(name = "orderKey", required = false) String orderKey, 
+			@RequestBody PaymentAuthorizeRequest request,
 			HttpServletRequest httpRequest) throws Exception {
 		super.validateRequest(request);
 		logger.info("[NAPAS] Authorize Request : Order[{}]", request.getOrderId());
 		request.setIpAddress(httpRequest.getRemoteAddr());
-		return response(napasPaymentFacade.authorize(request, orderKey));
+		request.setOrderKey(Optional.ofNullable(orderKey).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR)));
+		return response(napasPaymentManager.authorize(request));
 	}
 	// @formatter:on
 
@@ -63,7 +67,7 @@ public class NapasController extends BaseController {
 		logger.info("[NAPAS] Approve Payment Request : Payment[{}], AuthenticationScheme[{}], Data : {}", paymentId, authenticationScheme, napasResult);
 		return ResponseEntity.status(HttpStatus.FOUND)
 				.location(new java.net.URI(
-						napasPaymentFacade.approve(new NapasIpnRequest(paymentId, channel, authenticationScheme, UriUtils.decode(signature, StandardCharsets.UTF_8), mapper.readValue(napasResult, NapasIpnResult.class))
+						napasPaymentManager.approve(new NapasIpnRequest(paymentId, channel, authenticationScheme, UriUtils.decode(signature, StandardCharsets.UTF_8), mapper.readValue(napasResult, NapasIpnResult.class))
 						)))
 				.build();
 	}

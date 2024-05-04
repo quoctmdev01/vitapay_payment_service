@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import javax.validation.Validator;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -23,7 +25,6 @@ import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.client.SocketServiceClient;
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
@@ -35,7 +36,6 @@ import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
 import vn.paytech.payment.common.JConstants.PromotionStatus;
-import vn.paytech.payment.common.JConstants.Status;
 import vn.paytech.payment.common.JConstants.TokenType;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.common.JConstants.TransactionType;
@@ -51,14 +51,14 @@ import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailureResultRestException;
-import vn.paytech.payment.io.AuthorizeVO;
 import vn.paytech.payment.io.TransactionBean;
 import vn.paytech.payment.io.napas.NapasAuthenticationScheme;
 import vn.paytech.payment.io.napas.NapasAuthorizeCredential;
-import vn.paytech.payment.io.napas.NapasAuthorizeRequest;
+import vn.paytech.payment.io.napas.NapasAuthorizeRequestValidationDefiner.NapasAuthorizeRequestCardValidation;
+import vn.paytech.payment.io.payment.AuthorizeVO;
+import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
 import vn.paytech.payment.io.promotion.PromotionVO;
 import vn.paytech.payment.io.vitapay.OrderVO;
-import vn.paytech.payment.security.ChannelAuthenticatorService;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.CardTokenService;
 import vn.paytech.payment.service.CommandExecutorService;
@@ -76,9 +76,10 @@ import vn.paytech.payment.service.command.InvoiceCommander;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.command.OrderCommander;
 import vn.paytech.payment.service.command.PaymentCommander;
-import vn.paytech.payment.service.connect.NapasConnect;
 import vn.paytech.payment.service.facade.fee.PaymentFeeFacade;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
+import vn.paytech.payment.service.facade.payment.PaymentAuthorizer;
+import vn.paytech.payment.service.facade.payment.napas.connect.NapasConnect;
 import vn.paytech.payment.service.facade.payment.napas.execute.NapasPaymentExecutor;
 import vn.paytech.payment.service.facade.payment.napas.execute.io.NapasExecuteData;
 import vn.paytech.payment.service.promotion.CorePromotion;
@@ -87,7 +88,7 @@ import vn.paytech.payment.utils.Utils;
 
 @RequiredArgsConstructor
 @Component
-public class NapasPaymentAuthorizer {
+public class NapasPaymentAuthorizer implements PaymentAuthorizer {
 
 	private static final Logger logger = LoggerFactory.getLogger(NapasPaymentAuthorizer.class);
 
@@ -109,11 +110,11 @@ public class NapasPaymentAuthorizer {
 	protected final PaymentFeeFacade paymentFeeFacade;
 	protected final CoreChannelFactory coreChannelFactory;
 	protected final ApplicationContext applicationContext;
-	protected final ChannelAuthenticatorService authenticatorService;
 	protected final CommandExecutorService commandExecutorService;
 	protected final OrderCommander orderCommander;
 	protected final PaymentCommander paymentCommander;
 	protected final InvoiceCommander invoiceCommander;
+	protected final Validator validator;
 	protected final RedisTemplate<String, String> redisTemplate;
 
 	@Value("${napas.min.amount:2000}")
@@ -130,31 +131,31 @@ public class NapasPaymentAuthorizer {
 
 	@Value("${napas.authorize.htmlForm.prefix:napas_html_form_}")
 	protected String htmlFormRedirectUrlPrefix;
-	
+
 	@Value("${socket-service.redirectUrl}")
 	protected String redirectUrl;
 
 	// ------------------ AUTHORIZE ------------------
 
-	public AuthorizeVO authorize(NapasAuthorizeRequest request, String orderKey) throws Exception {
+	@Override
+	public AuthorizeVO authorize(PaymentAuthorizeRequest request) throws Exception {
 		Order order = null;
-		AuthenticatedChannel authenticatedChannel = null;
+		CoreChannel coreChannel = null;
 		NapasRouting napasRouting = null;
 
 		order = orderService.findById(request.getOrderId());
-		authenticatedChannel = AuthenticatedChannel.getByName(order.getChannel());
-		orderRequestAuthenticatorService.validateRequest(order, orderKey);
+		coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
+		orderRequestAuthenticatorService.validateRequest(order, request.getOrderKey());
 		napasRouting = napasRoutingService
 				.findNapasRouting(order.getChannel().toUpperCase(), order.getProviderCode().toUpperCase())
 				.orElseThrow(() -> new RestException(CommonCode.FEATURE_NOT_AVAILABLE));
 
-		return StringUtils.hasText(request.getToken())
-				? tokenAuthorize(order, authenticatedChannel, napasRouting, request)
-				: cardAuthorize(order, authenticatedChannel, napasRouting, request);
+		return StringUtils.hasText(request.getToken()) ? tokenAuthorize(order, coreChannel, napasRouting, request)
+				: cardAuthorize(order, coreChannel, napasRouting, request);
 	}
 
-	protected AuthorizeVO cardAuthorize(Order order, AuthenticatedChannel authenticatedChannel,
-			NapasRouting napasRouting, NapasAuthorizeRequest request) throws Exception {
+	protected AuthorizeVO cardAuthorize(Order order, CoreChannel coreChannel, NapasRouting napasRouting,
+			PaymentAuthorizeRequest request) throws Exception {
 		// @formatter:off - Define
 		CardToken cardToken = new CardToken();
 		Merchant merchant = null;
@@ -165,8 +166,10 @@ public class NapasPaymentAuthorizer {
 		// @formatter:on
 
 		// @formatter:off - Init
+		validator.validate(request, NapasAuthorizeRequestCardValidation.class).stream().findFirst().map(c -> c.getMessage()).ifPresent(message -> { throw new RestException(CommonCode.REQUEST_INVALID, message);});
+		
 		Date date = new Date();
-		merchant = merchantService.findMerchant(null, authenticatedChannel.name(), Status.ACTIVE).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
+		merchant = coreChannel.getConfig();
 		bankCode = request.getBankCode().toLowerCase();
 		if (bankCode.contains("_")) {
 			String[] lst = bankCode.split("\\_");
@@ -174,6 +177,7 @@ public class NapasPaymentAuthorizer {
 				bankCode = lst[1];
 			}
 		}
+		
 		request.setAtmCardNo(request.getAtmCardNo().replaceAll(" ", ""));
 		encryptedCardNumber = encryptCardNumber(request.getAtmCardNo());
 		cardToken.setCustomerId(order.getPayerId());
@@ -190,6 +194,7 @@ public class NapasPaymentAuthorizer {
 		authenticationScheme = StringUtils.hasText(order.getPayerId()) && merchant.isDomesticCardToken() && (order.isSaveToken() || request.isSaveCardInfo()) ? NapasAuthenticationScheme.PURCHASE_WITH_RETURNED_TOKEN : NapasAuthenticationScheme.PURCHASE_OTP;
 		authorizeCredential = new NapasAuthorizeCredential();
 		BeanUtils.copyProperties(request, authorizeCredential);
+		authorizeCredential.setAtmCardHolder(authorizeCredential.getAtmCardHolder().toUpperCase());
 		authorizeCredential.setAuthenticationScheme(authenticationScheme);
 		authorizeCredential.setCardDate(cardToken.getCardDate());
 		authorizeCredential.setEncryptedCardNumber(encryptedCardNumber);
@@ -205,7 +210,7 @@ public class NapasPaymentAuthorizer {
 				})
 		);
 		
-		AuthorizeVO authorizeVO = authorize(order, cardToken, authenticatedChannel, authorizeCredential);
+		AuthorizeVO authorizeVO = authorize(order, cardToken, coreChannel, authorizeCredential);
 		cardToken.setPaymentId(authorizeVO.getId());
 		
 		commandExecutorService.transactionalExecute(
@@ -218,16 +223,21 @@ public class NapasPaymentAuthorizer {
 		return authorizeVO;
 	}
 
-	protected AuthorizeVO tokenAuthorize(Order order, AuthenticatedChannel authenticatedChannel,
-			NapasRouting napasRouting, NapasAuthorizeRequest request) throws Exception {
+	protected AuthorizeVO tokenAuthorize(Order order, CoreChannel coreChannel, NapasRouting napasRouting,
+			PaymentAuthorizeRequest request) throws Exception {
 		// @formatter:off
 		CardToken cardToken = null;
 		Merchant merchant = null;
 
-		cardToken = cardTokenService.findById(authenticatorService.decrypt(request.getToken(), authenticatedChannel))
-				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
-		merchant = merchantService.findMerchant(null, authenticatedChannel.name(), Status.ACTIVE)
-				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
+		try {
+			cardToken = cardTokenService.findById(coreChannel.getAuthenticator().decrypt(request.getToken())).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
+		} catch (RestException e) {
+			throw e;
+		} catch (Exception e) {
+			throw new RestException(CommonCode.REQUEST_INVALID, "Token thanh toán không hợp lệ.");
+		}
+		
+		merchant = coreChannel.getConfig();
 		
 		AssertUtil.isTrue(
 				cardToken.getCustomerId().equals(order.getPayerId()), 
@@ -250,22 +260,22 @@ public class NapasPaymentAuthorizer {
 				CommonCode.FEATURE_NOT_AVAILABLE
 		);
 		AssertUtil.isTrue(
-				AuthenticatedChannel.getByName(cardToken.getChannel()) == authenticatedChannel, 
+				cardToken.getChannel().equals(coreChannel.getConfig().getChannel()), 
 				CommonCode.REQUEST_INVALID
 		);
 		
 		NapasAuthorizeCredential authorizeCredential = new NapasAuthorizeCredential();
 		BeanUtils.copyProperties(request, authorizeCredential);
-		authorizeCredential.setDecryptedToken(authenticatorService.decrypt(cardToken.getToken(), authenticatedChannel));
+		authorizeCredential.setDecryptedToken(coreChannel.getAuthenticator().decrypt(cardToken.getToken()));
 		authorizeCredential.setAuthenticationScheme(NapasAuthenticationScheme.PURCHASE_OTP);
 		authorizeCredential.setAuthorizationId(cardToken.getAuthorizationId());
 		authorizeCredential.setAuthorizationRouteId(napasRouting.getId());
 		authorizeCredential.setAuthorizationType(napasRouting.getType());
-		return authorize(order, cardToken, authenticatedChannel, authorizeCredential);
+		return authorize(order, cardToken, coreChannel, authorizeCredential);
 		// @formatter:on
 	}
 
-	protected AuthorizeVO authorize(Order order, CardToken cardToken, AuthenticatedChannel authenticatedChannel,
+	protected AuthorizeVO authorize(Order order, CardToken cardToken, CoreChannel coreChannel,
 			NapasAuthorizeCredential authorizeCredential) throws Exception {
 		// @formatter:off - Define
 		Transaction parentTransaction = new Transaction();
@@ -274,7 +284,6 @@ public class NapasPaymentAuthorizer {
 		User napasAccount = null;
 		CorePromotion corePromotion = null;
 		List<PromotionVO> promotionVOs = null;
-		CoreChannel channelOrder = null;
 		// @formatter:on
 
 		// @formatter:off - Validate
@@ -287,11 +296,10 @@ public class NapasPaymentAuthorizer {
 		// @formatter:off - Init
 		authorizeCredential.setDeviceId(order.getCustomerId());
 		authorizeCredential.setEnviroment("WebApp");
-		channelOrder = coreChannelFactory.createCoreChannel(order.getChannel());
-		channelOrder.setOrder(order);
-		channelOrder.setTransaction(parentTransaction);
+		coreChannel.setOrder(order);
+		coreChannel.setTransaction(parentTransaction);
 		napasAccount = userService.findByUserName(JConstants.NAPAS.toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
-		corePromotion = applicationContext.getBean(authenticatedChannel.getPromotionClazz());
+		corePromotion = coreChannel.getCorePromotion();
 		OrderVO orderVO = new OrderVO();
 		BeanUtils.copyProperties(order, orderVO);
 		corePromotion.setBean(new TransactionBean(orderVO));
@@ -387,9 +395,9 @@ public class NapasPaymentAuthorizer {
 				napasForm = napasForm.replaceFirst(":ACTION",
 						UriComponentsBuilder.fromHttpUrl(ipnEndpoint)
 								.queryParam("paymentId", payment.getId())
-								.queryParam("channel", authenticatedChannel.name())
+								.queryParam("channel", coreChannel.getConfig().getChannel())
 								.queryParam("authenticationScheme", authorizeCredential.getAuthenticationScheme().name())
-								.queryParam("signature", UriUtils.encode(authenticatorService.generateSignature(getSignatureRawData(payment.getId(), authenticatedChannel, authorizeCredential.getAuthenticationScheme()), authenticatedChannel), StandardCharsets.UTF_8))
+								.queryParam("signature", UriUtils.encode(coreChannel.getAuthenticator().generateSignature(getSignatureRawData(payment.getId(), coreChannel.getConfig().getChannel(), authorizeCredential.getAuthenticationScheme())), StandardCharsets.UTF_8))
 								.build().toUriString());
 				redisTemplate.opsForValue().set(redirectHtml, Base64.getEncoder().encodeToString(napasForm.getBytes()), 1800, TimeUnit.SECONDS);
 				redirectUrl = UriComponentsBuilder.fromHttpUrl(htmlFormRedirectUrl).queryParam("form", redirectHtml).build().toUriString();
@@ -413,13 +421,13 @@ public class NapasPaymentAuthorizer {
 						.parentTransaction(parentTransaction)
 						.payment(payment)
 						.napasPayment(napasPayment)
-						.coreChannel(channelOrder)
+						.coreChannel(coreChannel)
 						.corePromotion(corePromotion)
 						.promotionVOs(promotionVOs)
 						.build()
 				);
 				redirectUrl = socketServiceClient.generateRedirectUrl(
-						channelOrder.isEnableRedirect() ? order.getReturnUrl() : this.redirectUrl, PaymentResultCode.OK,
+						coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getReturnUrl() : this.redirectUrl, PaymentResultCode.OK,
 						"Giao dịch thành công.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
 			} catch (FailureResultRestException e) {
 				logger.warn(e.getMessage(), e);
@@ -429,7 +437,7 @@ public class NapasPaymentAuthorizer {
 				);
 			} catch (RestException e) {
 				logger.warn(e.getMessage(), e);
-				redirectUrl = channelOrder.isEnableRedirect() ? order.getBackUrl() : socketServiceClient.generateRedirectUrl(PaymentResultCode.PENDING, "Giao dịch đang được xử lý.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
+				redirectUrl = coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : socketServiceClient.generateRedirectUrl(PaymentResultCode.PENDING, "Giao dịch đang được xử lý.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
 			}
 		} else {
 			throw new RestException(CommonCode.REQUEST_INVALID, "Giá trị giao dịch không đủ điều kiện với phương thức thanh toán.");
@@ -481,14 +489,15 @@ public class NapasPaymentAuthorizer {
 
 	// -------------------- UTILS --------------------
 
-	protected String getSignatureRawData(String paymentId, AuthenticatedChannel authenticatedChannel,
+	protected String getSignatureRawData(String paymentId, String channel,
 			NapasAuthenticationScheme authenticationScheme) throws Exception {
-		return paymentId + authenticatedChannel.name() + authenticationScheme.name();
+		return paymentId + channel + authenticationScheme.name();
 	}
 
 	protected String encryptCardNumber(String cardNumber) throws IOException {
-		return String.format("%s%s%s", cardNumber.substring(0, 6), getMaskedString(cardNumber.length() - 10),
-				cardNumber.substring(cardNumber.length() - 4));
+		return cardNumber.length() > 10 ? String.format("%s%s%s", cardNumber.substring(0, 6),
+				getMaskedString(cardNumber.length() - 10), cardNumber.substring(cardNumber.length() - 4))
+				: getMaskedString(cardNumber.length());
 	}
 
 	private String getMaskedString(int length) {
@@ -531,11 +540,11 @@ public class NapasPaymentAuthorizer {
 
 	protected NamedCommand<Void> doIpnOrderChannel(CoreChannel channelOrder) {
 		// @formatter:off
-		return Command.withName("Channel " + channelOrder.getName() + " ipn.").command(() -> {
+		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " ipn.").command(() -> {
 			try {
 				channelOrder.doIpn();
 			} catch (Exception e) {
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getName() + " ipn xảy ra lỗi.");
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " ipn xảy ra lỗi.");
 			}
 			return null;
 		});

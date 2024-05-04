@@ -21,14 +21,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import vn.paytech.payment.common.ChannelConstants.AuthenticatedChannel;
+import vn.paytech.payment.channel.CoreChannel;
+import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JConstants.TokenType;
 import vn.paytech.payment.common.URI;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.token.DeleteTokenRequest;
 import vn.paytech.payment.io.token.RetrieveTokenRequest;
-import vn.paytech.payment.security.ChannelAuthenticatorService;
 import vn.paytech.payment.service.tokenization.TokenFacade;
 import vn.paytech.payment.utils.AssertUtil;
 
@@ -37,11 +37,11 @@ import vn.paytech.payment.utils.AssertUtil;
 public class TokenController extends BaseController {
 
 	@Autowired
-	private ApplicationContext applicationContext;
-
+	private CoreChannelFactory coreChannelFactory;
+	
 	@Autowired
-	private ChannelAuthenticatorService channelAuthenticatorService;
-
+	private ApplicationContext applicationContext;
+	
 	@Autowired
 	private Validator validator;
 
@@ -64,9 +64,9 @@ public class TokenController extends BaseController {
 			@RequestHeader(name = "signature", required = true) String signature,
 			@RequestBody String retrieveTokenRequestDto) throws Exception {
 		RetrieveTokenRequest retrieveTokenRequest = validateRequest(retrieveTokenRequestDto, RetrieveTokenRequest.class);
-		AuthenticatedChannel authenticatedChannel = AuthenticatedChannel.getByName(channel);
+		CoreChannel authenticatedChannel = coreChannelFactory.createCoreChannel(channel);
 		AssertUtil.isTrue(
-				channelAuthenticatorService.isVerifyRequest(retrieveTokenRequestDto, signature, authenticatedChannel),
+				authenticatedChannel.getAuthenticator().isVerifyRequest(retrieveTokenRequestDto, signature),
 				CommonCode.SIGN_INVALID, 
 				"Chữ ký không hợp lệ"
 		);
@@ -95,9 +95,9 @@ public class TokenController extends BaseController {
 			@RequestHeader(name = "signature", required = true) String signature, 
 			@RequestBody String deleteTokenRequestDto) throws Exception {
 		DeleteTokenRequest deleteTokenRequest = validateRequest(deleteTokenRequestDto, DeleteTokenRequest.class);
-		AuthenticatedChannel authenticatedChannel = AuthenticatedChannel.getByName(channel);
+		CoreChannel authenticatedChannel = coreChannelFactory.createCoreChannel(channel);
 		AssertUtil.isTrue(
-				channelAuthenticatorService.isVerifyRequest(deleteTokenRequestDto, signature, authenticatedChannel),
+				authenticatedChannel.getAuthenticator().isVerifyRequest(deleteTokenRequestDto, signature),
 				CommonCode.SIGN_INVALID, 
 				"Chữ ký không hợp lệ"
 		);
