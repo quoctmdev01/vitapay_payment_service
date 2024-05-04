@@ -183,8 +183,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			// @formatter:off - Hủy hóa đơn sang nhà cung cấp
 			try {
 				commandExecutorService.transactionalExecute(
-						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
-						doRefundBills(refundRequest)
+						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING)
 				);
 			} catch (FailureResultRestException e) {
 				logger.error(e.getMessage(), e);
@@ -234,6 +233,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			);
 			commandExecutorService.transactionalExecute(
 					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.APPROVED),
+					doRefundBills(refundRequest),
 					paymentCommander.doProcessMoney(refundFeeTransactions)
 			);
 			// Post Approve
