@@ -4,6 +4,8 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
+import javax.validation.Validator;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +45,9 @@ public abstract class TokenFacade {
 
 	@Autowired
 	protected CommandExecutorService commandExecutorService;
+	
+	@Autowired
+	protected Validator validator;
 
 	@Autowired
 	protected CoreChannelFactory coreChannelFactory;
@@ -57,16 +62,13 @@ public abstract class TokenFacade {
 		Order order = orderService.findById(orderId);
 		orderRequestAuthenticatorService.validateRequest(order, orderKey);
 		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
-
-		return coreChannel.getConfig().isDomesticCardTokenDisplay()
-				? getSavedToken(
-					RetrieveTokenRequest.builder()
-						.payerId(order.getPayerId())
-						.providerCode(order.getProviderCode())
-						.tokenType(getTokenType())
-						.build(),
-					coreChannel
-				) : Collections.emptyList();
+		RetrieveTokenRequest retrieveTokenRequest = RetrieveTokenRequest.builder()
+				.payerId(order.getPayerId())
+				.providerCode(order.getProviderCode())
+				.tokenType(getTokenType())
+				.build();
+		return coreChannel.getConfig().isDomesticCardTokenDisplay() && coreChannel.getConfig().isDomesticCardToken() && validator.validate(retrieveTokenRequest).isEmpty()
+				? getSavedToken(retrieveTokenRequest, coreChannel) : Collections.emptyList();
 		// @formatter:on
 	}
 
