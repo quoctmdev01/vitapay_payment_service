@@ -161,6 +161,7 @@ public class MpgsPaymentExecutor {
 			corePromotion.setPromotions(promotionVOs);
 			corePromotion.getBean().setPromotions(promotionVOs);
 			
+			AssertUtil.isTrue(payment.getStatus().equals(PaymentStatus.CREATED.name()), "Trạng thái Payment không hợp lệ : " + payment.getStatus());
 			commandExecutorService.transactionalExecute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING),
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.PENDING)
