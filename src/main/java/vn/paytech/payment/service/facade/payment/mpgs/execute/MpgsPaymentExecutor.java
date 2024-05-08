@@ -7,15 +7,12 @@ import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 import javax.annotation.PostConstruct;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -24,18 +21,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import brave.Tracer;
 import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.channel.CoreChannel;
-import vn.paytech.payment.channel.CoreChannelFactory;
-import vn.paytech.payment.client.SocketServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
-import vn.paytech.payment.common.JConstants;
+import vn.paytech.payment.common.JConstants.BankIssue;
 import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
-import vn.paytech.payment.common.JConstants.PromotionStatus;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.entity.CardToken;
 import vn.paytech.payment.entity.Invoice;
@@ -43,32 +37,19 @@ import vn.paytech.payment.entity.Merchant;
 import vn.paytech.payment.entity.MpgsPaymentOutboxEvent;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
-import vn.paytech.payment.entity.Promotion;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
-import vn.paytech.payment.io.TransactionBean;
 import vn.paytech.payment.io.mpgs.ApprovePaymentResponseDto;
 import vn.paytech.payment.io.mpgs.MpgsAuthenticationScheme;
 import vn.paytech.payment.io.mpgs.RiskDto;
 import vn.paytech.payment.io.mpgs.RiskResponseDto;
-import vn.paytech.payment.io.promotion.PromotionVO;
-import vn.paytech.payment.io.vitapay.OrderVO;
 import vn.paytech.payment.outbox.mpgs.MpgsPaymentOutboxData;
-import vn.paytech.payment.service.CardTokenService;
-import vn.paytech.payment.service.CommandExecutorService;
-import vn.paytech.payment.service.MerchantService;
 import vn.paytech.payment.service.MpgsPaymentOutboxEventService;
-import vn.paytech.payment.service.OrderService;
-import vn.paytech.payment.service.PaymentService;
-import vn.paytech.payment.service.PromotionService;
-import vn.paytech.payment.service.TransactionService;
 import vn.paytech.payment.service.command.Command;
-import vn.paytech.payment.service.command.InvoiceCommander;
 import vn.paytech.payment.service.command.NamedCommand;
-import vn.paytech.payment.service.command.OrderCommander;
-import vn.paytech.payment.service.command.PaymentCommander;
+import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
 import vn.paytech.payment.service.facade.payment.mpgs.connect.MpgsConnect;
 import vn.paytech.payment.service.facade.payment.mpgs.connect.io.MpgsApprovePaymentCredential;
 import vn.paytech.payment.service.facade.payment.mpgs.exception.PaymentReviewException;
@@ -76,40 +57,23 @@ import vn.paytech.payment.service.facade.payment.mpgs.execute.io.MpgsExecuteData
 import vn.paytech.payment.service.facade.payment.mpgs.execute.io.MpgsIpnResult;
 import vn.paytech.payment.service.facade.payment.mpgs.util.MpgsSecurityUtil;
 import vn.paytech.payment.service.facade.payment.mpgs.util.io.MpgsSecureData;
-import vn.paytech.payment.service.promotion.CorePromotion;
 import vn.paytech.payment.utils.AssertUtil;
 import vn.paytech.payment.utils.CommonUtils;
 
 @Component
 @RequiredArgsConstructor
-public class MpgsPaymentExecutor {
+public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 
 	private static final Logger logger = LoggerFactory.getLogger(MpgsPaymentExecutor.class);
 
-	protected final OrderService orderService;
-	protected final PaymentService paymentService;
-	protected final TransactionService transactionService;
-	protected final MerchantService merchantService;
-	protected final CardTokenService cardTokenService;
-	protected final PromotionService promotionService;
-	protected final MpgsPaymentOutboxEventService mpgsPaymentOutboxEventService;
-	protected final CoreChannelFactory coreChannelFactory;
-	protected final ApplicationContext applicationContext;
-	protected final SocketServiceClient socketServiceClient;
-	protected final OrderCommander orderCommander;
-	protected final PaymentCommander paymentCommander;
-	protected final InvoiceCommander invoiceCommander;
-	protected final CommandExecutorService commandExecutorService;
-
 	protected final MpgsConnect mpgsConnect;
+	protected final MpgsPaymentOutboxEventService mpgsPaymentOutboxEventService;
+	
 	protected final Tracer tracer;
 	protected final ObjectMapper mapper;
 
 	@Value("${socket-service.redirectUrl}")
 	protected String redirectUrl;
-
-	@Value("${payment.module.approvePromotions:false}")
-	protected boolean approvePromotions;
 
 	@Value("${mpgs.auth.subMerchant.enable:true}")
 	protected boolean enableSubmerchant;
@@ -131,8 +95,6 @@ public class MpgsPaymentExecutor {
 		CardToken cardToken = null;
 		Merchant merchant = null;
 		CoreChannel coreChannel = null;
-		CorePromotion corePromotion = null;
-		List<PromotionVO> promotionVOs = null;
 		CompletableFuture<MpgsPaymentOutboxEvent> outboxEventFuture = null;
 		List<Transaction> childTransactions = null;
 		List<Invoice> invoices = null;
@@ -144,23 +106,13 @@ public class MpgsPaymentExecutor {
 			payment = paymentService.findById(ipnResult.getTransactionId());
 			parentTransaction = transactionService.findById(ipnResult.getTransactionId());
 			childTransactions = transactionService.findByParentId(parentTransaction.getId());
-			coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
-			coreChannel.setOrder(order);
+			coreChannel = coreChannelFactory.createCoreChannel(order);
 			coreChannel.setTransaction(parentTransaction);
 			coreChannel.setPayment(payment);
 			cardToken = cardTokenService
 					.findById(Optional.ofNullable(payment.getAuthorizationId()).orElseThrow(
 							() -> new RestException(CommonCode.SYSTEM_ERROR, "Payment Authorization Id Invalid")))
 					.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
-			merchant = enableSubmerchant ? coreChannel.getConfig() : null;
-			corePromotion = coreChannel.getCorePromotion();
-			OrderVO orderVO = new OrderVO();
-			BeanUtils.copyProperties(order, orderVO);
-			corePromotion.setBean(new TransactionBean(orderVO));
-			promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream().map(Promotion::getVO).collect(Collectors.toList());
-			corePromotion.setPromotions(promotionVOs);
-			corePromotion.getBean().setPromotions(promotionVOs);
-			
 			AssertUtil.isTrue(payment.getStatus().equals(PaymentStatus.CREATED.name()), "Trạng thái Payment không hợp lệ : " + payment.getStatus());
 			commandExecutorService.transactionalExecute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING),
@@ -203,7 +155,7 @@ public class MpgsPaymentExecutor {
 		} catch (FailureResultRestException e) {
 			logger.error(e.getMessage(), e);
 			commandExecutorService.transactionalAsyncExecute(
-					promotionVOs.isEmpty() ? Command.skip("Unlock voucher.") : doUnlockVoucher(corePromotion),
+					doUnlockVoucher(coreChannel),
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
 					paymentCommander.doPersistPayment(payment),
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED),
@@ -254,23 +206,25 @@ public class MpgsPaymentExecutor {
 
 		// @formatter:off - Pay Bill
 		commandExecutorService.transactionalAsyncExecute(
-				doIpnOrderChannel(coreChannel),
+				doIpn(coreChannel),
 				doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
 		);
 
-		payBill(payment, invoices, corePromotion, coreChannel);
+		payBill(payment, invoices, coreChannel);
 		// @formatter:on
 
 		// @formatter:on
 		return socketServiceClient.generateRedirectUrl(
-				coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getReturnUrl() : redirectUrl, PaymentResultCode.OK,
-				"Giao dịch thành công.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
+				coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getReturnUrl() : redirectUrl,
+				PaymentResultCode.OK, "Giao dịch thành công.", order, parentTransaction.getId(), payment.getAmount(),
+				payment.getMethod());
 	}
 
 	/**
 	 * Approve & Xử lý kết quả từ MPGS
 	 */
-	protected ApprovePaymentResponseDto approveMpgsPayment(MpgsExecuteData executeData, CoreChannel coreChannel) throws Exception {
+	protected ApprovePaymentResponseDto approveMpgsPayment(MpgsExecuteData executeData, CoreChannel coreChannel)
+			throws Exception {
 		// @formatter:off
 		AssertUtil.isTrue(
 				coreChannel.getAuthenticator().isVerify(
@@ -333,7 +287,7 @@ public class MpgsPaymentExecutor {
 						}
 					});
 			// @formatter:on
-			
+
 			return approvePaymentResponse;
 		case "FAILURE":
 			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT,
@@ -350,8 +304,6 @@ public class MpgsPaymentExecutor {
 		Order order = null;
 		Transaction parentTransaction = null;
 		CoreChannel coreChannel = null;
-		CorePromotion corePromotion = null;
-		List<PromotionVO> promotionVOs = null;
 		List<Invoice> invoices = null;
 		// @formatter:on
 
@@ -359,17 +311,9 @@ public class MpgsPaymentExecutor {
 		payment = paymentService.findById(outboxData.getId());
 		order = orderService.findById(payment.getOrderId());
 		parentTransaction = transactionService.findById(outboxData.getId());
-		coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
-		coreChannel.setOrder(order);
-		coreChannel.setTransaction(parentTransaction);
+		coreChannel = coreChannelFactory.createCoreChannel(order);
+ 		coreChannel.setTransaction(parentTransaction);
 		coreChannel.setPayment(payment);
-		corePromotion = coreChannel.getCorePromotion();
-		OrderVO orderVO = new OrderVO();
-		BeanUtils.copyProperties(order, orderVO);
-		corePromotion.setBean(new TransactionBean(orderVO));
-		promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream().map(Promotion::getVO).collect(Collectors.toList());
-		corePromotion.setPromotions(promotionVOs);
-		corePromotion.getBean().setPromotions(promotionVOs);
 		// @formatter:on
 
 		// @formatter:off - Validate
@@ -378,7 +322,7 @@ public class MpgsPaymentExecutor {
 				"Payment method không hợp lệ : " + payment.getMethod()
 		);
 		AssertUtil.isTrue(
-				payment.getBankCode().equals(JConstants.MPGS.toLowerCase()),
+				payment.getBankCode().equalsIgnoreCase(BankIssue.MPGS.name()),
 				"Payment bankCode không hợp lệ : " + payment.getBankCode()
 		);
 		// @formatter:on
@@ -412,7 +356,7 @@ public class MpgsPaymentExecutor {
 			} catch (FailureResultRestException e) {
 				logger.error(e.getMessage(), e);
 				commandExecutorService.transactionalAsyncExecute(
-						promotionVOs.isEmpty() ? Command.skip("Unlock voucher.") : doUnlockVoucher(corePromotion),
+						doUnlockVoucher(coreChannel),
 						paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED),
 						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED)
 				);
@@ -432,10 +376,10 @@ public class MpgsPaymentExecutor {
 				throw e;
 			}
 			
-			payBill(payment, invoices, corePromotion, coreChannel);
+			payBill(payment, invoices, coreChannel);
 			// @formatter:on
 		case APPROVED:
-			commandExecutorService.execute(doIpnOrderChannel(coreChannel));
+			commandExecutorService.execute(doIpn(coreChannel));
 			break;
 		default:
 			throw new RestException(PaymentCode.PAYMENT_STATUS_INVALID, "Trạng thái của payment không hợp lệ : {}",
@@ -494,21 +438,6 @@ public class MpgsPaymentExecutor {
 		);
 		// @formatter:on
 		return invoices;
-	}
-
-	/**
-	 * Gạch hóa đơn và callback cho merchant
-	 */
-	protected void payBill(Payment payment, List<Invoice> invoices, CorePromotion corePromotion,
-			CoreChannel channelOrder) {
-		logger.info("[START] => PAY BILL");
-		// @formatter:off
-		commandExecutorService.asyncExecute(
-				approvePromotions && !corePromotion.getPromotions().isEmpty() ? doApproveVoucher(corePromotion) : Command.skip("Approve voucher."),
-				invoiceCommander.doApproveInvoices(invoices, payment),
-				doApproveOrderChannel(channelOrder)
-		);
-		// @formatter:on
 	}
 
 	/**
@@ -576,58 +505,6 @@ public class MpgsPaymentExecutor {
 			return null;
 		});
 		// @formatter:on
-	}
-
-	protected NamedCommand<Void> doIpnOrderChannel(CoreChannel channelOrder) {
-		// @formatter:off
-		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " ipn.").command(() -> {
-			try {
-				channelOrder.doIpn();
-			} catch (Exception e) {
-				logger.info(e.getMessage(), e);
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " ipn xảy ra lỗi.");
-			}
-			return null;
-		});
-		// @formatter:on
-	}
-
-	protected NamedCommand<Void> doApproveOrderChannel(CoreChannel channelOrder) {
-		// @formatter:off
-		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " approve.").command(() -> {
-			try {
-				channelOrder.doApprove();
-			} catch (Exception e) {
-				logger.info(e.getMessage(), e);
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " approve xảy ra lỗi.");
-			}
-			return null;
-		});
-		// @formatter:on
-	}
-
-	protected NamedCommand<?> doApproveVoucher(CorePromotion corePromotion) {
-		return Command.withName("Approve Vouchers : Size[" + corePromotion.getPromotions().size() + "]").command(() -> {
-			try {
-				corePromotion.doApprove();
-			} catch (Exception e) {
-				logger.error(e.getMessage(), e);
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Có lỗi xảy ra khi approve promotion.");
-			}
-			return null;
-		});
-	}
-
-	protected NamedCommand<?> doUnlockVoucher(CorePromotion corePromotion) {
-		return Command.withName("Unlock Vouchers : Size[" + corePromotion.getPromotions().size() + "]").command(() -> {
-			try {
-				corePromotion.doUnlock();
-			} catch (Exception e) {
-				logger.error(e.getMessage(), e);
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Có lỗi xảy ra khi unlock promotion.");
-			}
-			return null;
-		});
 	}
 
 }

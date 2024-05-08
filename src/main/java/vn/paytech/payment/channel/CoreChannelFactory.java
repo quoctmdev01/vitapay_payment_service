@@ -14,6 +14,7 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.entity.Merchant;
+import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.security.ChannelAuthenticator;
 import vn.paytech.payment.security.impl.CommonChannelAuthenticator;
@@ -40,7 +41,18 @@ public class CoreChannelFactory {
 		// @formatter:on
 	}
 
-	public CoreChannel createCoreChannel(String channel) {
+	public CoreChannel createCoreChannel(Order order) {
+		DefaultCoreChannel coreChannel = createCoreChannel(order.getChannel());
+		coreChannel.setOrder(order);
+		if (coreChannel.getConfig().isEnableVoucher()) {
+			coreChannel.initCorePromotion(applicationContext.getBean(EpointPromotion.class));
+		} else {
+			coreChannel.setCorePromotion(applicationContext.getBean(NotAllowedPromotion.class));
+		}
+		return coreChannel;
+	}
+
+	public DefaultCoreChannel createCoreChannel(String channel) {
 		DefaultCoreChannel coreChannel = null;
 		MerchantConfig merchantConfig = null;
 
@@ -56,13 +68,6 @@ public class CoreChannelFactory {
 		}
 		coreChannel.setConfig(merchantConfig.getMerchant());
 		coreChannel.setAuthenticator(merchantConfig.getAuthenticator());
-		
-		if (coreChannel.getConfig().isEnableVoucher()) {
-			coreChannel.setCorePromotion(applicationContext.getBean(EpointPromotion.class));
-		} else {
-			coreChannel.setCorePromotion(applicationContext.getBean(NotAllowedPromotion.class));
-		}
-		
 		return coreChannel;
 	}
 

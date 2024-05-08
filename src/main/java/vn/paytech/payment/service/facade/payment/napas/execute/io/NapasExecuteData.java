@@ -1,7 +1,5 @@
 package vn.paytech.payment.service.facade.payment.napas.execute.io;
 
-import java.util.List;
-
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -11,8 +9,6 @@ import vn.paytech.payment.entity.NapasPayment;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.Transaction;
-import vn.paytech.payment.io.promotion.PromotionVO;
-import vn.paytech.payment.service.promotion.CorePromotion;
 
 @Data
 @Builder
@@ -26,7 +22,5 @@ public class NapasExecuteData {
 	private Payment payment;
 	private NapasPayment napasPayment;
 	private CoreChannel coreChannel;
-	private CorePromotion corePromotion;
-	private List<PromotionVO> promotionVOs;
 
 }

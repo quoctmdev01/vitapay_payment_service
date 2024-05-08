@@ -24,9 +24,6 @@ public class JConstants {
 	public static final String TELLER_V2 = "TELLER_V2";
 	public static final String TEST = "TEST";
 
-	public static final String NAPAS = "NAPAS";
-	public static final String MPGS = "mpgs";
-	
 	public static final Long PAYTECH_USER_ID = 99l;
 
 	public static int HOUR_LOCAL = 7;
@@ -103,7 +100,8 @@ public class JConstants {
 
 	public static enum OrderStatus {
 		CREATED("KHỞI TẠO"), PENDING("KHỞI TẠO"), APPROVED("CHẤP NHẬN"), COMPLETED("HOÀN THÀNH"), FAILED("FAILED"),
-		NOT_FOUND("Không tìm thấy order"), TIMEOUT("TIMEOUT"), QRCODE_TIMEOUT("QRCODE_TIMEOUT"), CANCEL_BY_WEBVIEW_USER("CANCEL_BY_WEBVIEW_USER");
+		NOT_FOUND("Không tìm thấy order"), TIMEOUT("TIMEOUT"), QRCODE_TIMEOUT("QRCODE_TIMEOUT"),
+		CANCEL_BY_WEBVIEW_USER("CANCEL_BY_WEBVIEW_USER");
 
 		public final String value;
 
@@ -135,11 +133,11 @@ public class JConstants {
 	}
 
 	public static enum TransactionType {
-		TRANSFER("Chuyển tiền"), WITHDRAW("Rút tiền"), FEE("Phí Rút tiền"), REFUND_FEE("Phí hoàn hủy"), REFUND_PARTIAL("REFUND_PARTIAL"),
-		REFUND("Hoàn tiền"), DEPOSIT("Nạp tiền"), NAPAS("NAPAS"), PAYMENT("Thanh toán"), TOPUP("Nạp tiền điện thoại"),
-		CASH("GD tiền mặt"), LINK_BANK("Liên kết"), UNLINK_BANK("Hủy liên kết"), RELEASE("Nạp toup"), CARD("GD thẻ"),
-		RECEIVE_TRANSFER("Nhận tiền"), ALL("Tất cả giao dịch"),
-		REGISTER_PAYMENT_ONLINE("Đăng ký thanh toán trực tuyến"); // danh cho
+		TRANSFER("Chuyển tiền"), WITHDRAW("Rút tiền"), FEE("Phí Rút tiền"), REFUND_FEE("Phí hoàn hủy"),
+		REFUND_PARTIAL("REFUND_PARTIAL"), REFUND("Hoàn tiền"), DEPOSIT("Nạp tiền"), NAPAS("NAPAS"),
+		PAYMENT("Thanh toán"), TOPUP("Nạp tiền điện thoại"), CASH("GD tiền mặt"), LINK_BANK("Liên kết"),
+		UNLINK_BANK("Hủy liên kết"), RELEASE("Nạp toup"), CARD("GD thẻ"), RECEIVE_TRANSFER("Nhận tiền"),
+		ALL("Tất cả giao dịch"), REGISTER_PAYMENT_ONLINE("Đăng ký thanh toán trực tuyến"); // danh cho
 		// kiểm tra
 		// điều kiện
 		// thanh toán
@@ -221,7 +219,7 @@ public class JConstants {
 	}
 
 	public static enum TransactionRefundStatus {
-		
+
 		/**
 		 * Khởi tạo
 		 */
@@ -266,12 +264,12 @@ public class JConstants {
 		 * Kq hủy gd qua bank thất bại
 		 */
 		REFUSE;
-		
+
 	}
 
 	public static enum Method {
 		FORM("Form input"), WEB("WebPay"), WALLET("Wallet"), CARD("CARD"), QRCODE_VA("QRCODE_VA"),
-		INTERNATIONAL_CARD("INTERNATIONAL_CARD");
+		INTERNATIONAL_CARD("INTERNATIONAL_CARD"), ZALOPAY("ZALOPAY");
 
 		public final String value;
 
@@ -299,13 +297,13 @@ public class JConstants {
 		 * Hoàn tiền kháng hàng & Thu lại tiền hóa đơn
 		 */
 		REVERT,
-		
+
 		/**
 		 * Hoàn tiền kháng hàng & Thu lại một phần tiền hóa đơn
 		 */
 		PARTIAL_REVERT,
 	}
-	
+
 	public enum TransactionRefundScope {
 
 		/**
@@ -337,7 +335,7 @@ public class JConstants {
 	}
 
 	public enum BankIssue {
-		NAPAS, MPGS
+		NAPAS, MPGS, ZALOPAY;
 	}
 
 	public enum TokenType {
@@ -362,11 +360,11 @@ public class JConstants {
 	public enum OutboxEventStatus {
 		CREATED, PENDING, COMPLETED, APPROVED, CANCELLED
 	}
-	
+
 	public enum TransactionRefundOperation {
 		VOID, REFUND
 	}
-	
+
 	public enum MerchantInitType {
 		DEFAULT, CUSTOM
 	}

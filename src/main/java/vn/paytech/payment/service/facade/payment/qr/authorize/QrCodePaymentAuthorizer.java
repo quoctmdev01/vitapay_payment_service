@@ -31,36 +31,24 @@ import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.TemplateSettingVO;
 import vn.paytech.payment.io.emoney.QRCodeEMoneyResponse;
 import vn.paytech.payment.io.emoney.QRCodeRequest;
-import vn.paytech.payment.service.CommandExecutorService;
-import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.QRCodeResourceService;
-import vn.paytech.payment.service.UserService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
-import vn.paytech.payment.service.command.OrderCommander;
-import vn.paytech.payment.service.command.PaymentCommander;
-import vn.paytech.payment.service.facade.fee.PaymentFeeFacade;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
+import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
 import vn.paytech.payment.utils.AssertUtil;
 import vn.paytech.payment.utils.Utils;
 
 @RequiredArgsConstructor
 @Component
-public class QrCodePaymentAuthorizer {
+public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 
 	private static final Logger logger = LoggerFactory.getLogger(QrCodePaymentAuthorizer.class);
 
-	protected final OrderService orderService;
-	protected final UserService userService;
 	protected final QRCodeResourceService qrCodeResourceService;
 
 	protected final EMoneyServiceClient emoneyServiceClient;
 	protected final PaymentServiceClient paymentServiceClient;
-
-	protected final PaymentFeeFacade paymentFeeFacade;
-	protected final CommandExecutorService commandExecutorService;
-	protected final PaymentCommander paymentCommander;
-	protected final OrderCommander orderCommander;
 
 	@Value("${vitapay-wallet-service.emoney-user}")
 	protected Long emoneyUserId;

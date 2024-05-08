@@ -19,6 +19,11 @@ import vn.paytech.payment.exception.RestException;
 @Component
 @Scope("prototype")
 public class NotAllowedPromotion extends CorePromotion {
+	
+	@Override
+	public long calculatePromotionAmount() {
+		return 0;
+	}
 
 	@Override
 	public void check() throws JsonProcessingException, IOException, GeneralSecurityException {

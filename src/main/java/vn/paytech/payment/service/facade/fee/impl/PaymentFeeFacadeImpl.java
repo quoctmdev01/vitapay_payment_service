@@ -1,20 +1,15 @@
 package vn.paytech.payment.service.facade.fee.impl;
 
-import java.util.List;
-import java.util.stream.Collectors;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import vn.paytech.payment.channel.CoreChannel;
+import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.common.JConstants.Method;
-import vn.paytech.payment.common.JConstants.PromotionStatus;
 import vn.paytech.payment.entity.Order;
-import vn.paytech.payment.entity.Promotion;
 import vn.paytech.payment.io.fee.CalculatePaymentFeeRequest;
-import vn.paytech.payment.io.promotion.PromotionVO;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.OrderService;
-import vn.paytech.payment.service.PromotionService;
 import vn.paytech.payment.service.facade.fee.FeeCalculator;
 import vn.paytech.payment.service.facade.fee.PaymentFeeFacade;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
@@ -26,10 +21,9 @@ public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
 	protected OrderService orderService;
 	
 	@Autowired
-	protected PromotionService promotionService;
-	
-	@Autowired
 	protected OrderRequestAuthenticatorService orderRequestAuthenticatorService;
+	
+	protected CoreChannelFactory coreChannelFactory;
 
 	@Autowired
 	private CommonPaymentFeeCalculator commonPaymentFeeCalculator;
@@ -39,9 +33,8 @@ public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
 		// @formatter:off
 		Order order = orderService.findById(request.getOrderId());
 		orderRequestAuthenticatorService.validateRequest(order, request.getOrderKey());
-		List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.AUTHORIZED).stream().map(Promotion::getVO).collect(Collectors.toList());
-		long discountAmount = promotionVOs.stream().mapToLong(PromotionVO::getAmount).sum();
-		return getPaymentFeeCalculator(request.getPaymentMethod()).calculateFee(order.getAmount(), discountAmount, request.getMethod(), order.getChannel());
+		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(order);
+		return getPaymentFeeCalculator(request.getPaymentMethod()).calculateFee(order.getAmount(), coreChannel.getCorePromotion().calculatePromotionAmount(), request.getMethod(), order.getChannel());
 		// @formatter:on
 	}
 

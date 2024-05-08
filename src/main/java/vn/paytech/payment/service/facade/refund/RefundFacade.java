@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
-import vn.paytech.payment.common.JConstants;
+import vn.paytech.payment.common.JConstants.BankIssue;
 import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.entity.Transaction;
@@ -201,9 +201,11 @@ public class RefundFacade {
 		case CARD:
 			return napasRefundExecutor;
 		case INTERNATIONAL_CARD:
-			switch (bankCode) {
-			case JConstants.MPGS:
+			switch (BankIssue.valueOf(bankCode)) {
+			case MPGS:
 				return mpgsRefundExecutor;
+			default:
+				break;
 			}
 		default:
 			break;

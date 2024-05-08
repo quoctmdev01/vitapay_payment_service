@@ -5,11 +5,13 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import javax.annotation.PostConstruct;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Primary;
@@ -33,13 +35,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import brave.Tracer;
 import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.common.JConstants.PromotionStatus;
 import vn.paytech.payment.config.LoggingInterceptor;
 import vn.paytech.payment.entity.Merchant;
 import vn.paytech.payment.entity.Payment;
+import vn.paytech.payment.entity.Promotion;
 import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.io.TransactionBean;
 import vn.paytech.payment.io.ipn.IpnRequest;
+import vn.paytech.payment.io.promotion.PromotionVO;
 import vn.paytech.payment.io.token.SavedTokenVO;
+import vn.paytech.payment.io.vitapay.OrderVO;
 import vn.paytech.payment.security.ChannelAuthenticator;
+import vn.paytech.payment.service.PromotionService;
 import vn.paytech.payment.service.promotion.CorePromotion;
 import vn.paytech.payment.utils.AssertUtil;
 
@@ -58,6 +66,9 @@ public class DefaultCoreChannel extends CoreChannel {
 
 	@Autowired
 	protected Tracer tracer;
+	
+	@Autowired
+	protected PromotionService promotionService;
 	
 	protected Merchant config;
 	protected ChannelAuthenticator authenticator;
@@ -86,6 +97,19 @@ public class DefaultCoreChannel extends CoreChannel {
 	@Override
 	public CorePromotion getCorePromotion() {
 		return corePromotion;
+	}
+	
+	/**
+	 * Tìm và khởi tạo CorePromotion
+	 */
+	public void initCorePromotion(CorePromotion corePromotion) {
+		OrderVO orderVO = new OrderVO();
+		BeanUtils.copyProperties(order, orderVO);
+		corePromotion.setBean(new TransactionBean(orderVO));
+		List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream().map(Promotion::getVO).collect(Collectors.toList());
+		corePromotion.setPromotions(promotionVOs);
+		corePromotion.getBean().setPromotions(promotionVOs);
+		this.corePromotion = corePromotion;
 	}
 
 	@Override

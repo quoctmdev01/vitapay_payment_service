@@ -92,6 +92,8 @@ public abstract class CorePromotion {
 	public int retryUnlockNum;
 	public int retryRevertNum;
 	public boolean repay;
+	
+	public abstract long calculatePromotionAmount();
 
 	public abstract void check() throws JsonProcessingException, IOException, GeneralSecurityException;
 
