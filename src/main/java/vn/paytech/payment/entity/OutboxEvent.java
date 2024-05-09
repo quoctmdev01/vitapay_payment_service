@@ -13,8 +13,10 @@ import javax.persistence.TemporalType;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
 import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 
+@SuperBuilder
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
