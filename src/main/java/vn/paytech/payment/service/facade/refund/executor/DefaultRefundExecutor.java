@@ -114,7 +114,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		transactionRefundRequest.setOrderId(parentTransaction.getRefId());
 		transactionRefundRequest.setMethod(parentTransaction.getMethod());
 		transactionRefundRequest.setBankCode(parentTransaction.getBankCode());
-		transactionRefundRequest.setChannel(parentTransaction.getChannel());
+		transactionRefundRequest.setChannel(parentTransaction.getChannel().trim());
 		transactionRefundRequest.setAmount(amount);
 		transactionRefundRequest.setAccountId(refundRequest.getAccountNumber());
 		transactionRefundRequest.setNote(refundRequest.getNote());
