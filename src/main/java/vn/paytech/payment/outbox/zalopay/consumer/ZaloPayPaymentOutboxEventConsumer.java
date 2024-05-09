@@ -45,7 +45,7 @@ public class ZaloPayPaymentOutboxEventConsumer {
 	)
 	@KafkaListener(topics = "${outbox.zalopay.consumer.topic}", concurrency = "3")
 	public void consumer(ZaloPayPaymentOutboxEvent event, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic, Acknowledgment ack) throws Exception {
-		logger.info("[ZALOPAY RETRIEVE CONSUMER] : Topic[{}] - Original Trace[{}] - Payment[{}]", topic, event.getTraceId(), event.getData());
+		logger.info("[ZALOPAY RETRIEVE EVENT CONSUMER] : Topic[{}] - Original Trace[{}] - Payment[{}]", topic, event.getTraceId(), event.getData());
 		zaloPayPaymentManager.retrieve(mapper.readValue(event.getData(), ZaloPayPaymentOutboxData.class));
 		ack.acknowledge();
 	}
@@ -54,7 +54,7 @@ public class ZaloPayPaymentOutboxEventConsumer {
 	// @formatter:off
 	@DltHandler
 	public void dlt(NapasPaymentOutboxEvent in, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic, Acknowledgment ack) {
-		logger.info("[ZALOPAY RETRIEVE DLT] {} : {}", topic, in);
+		logger.info("[ZALOPAY RETRIEVE EVENT DLT] {} : {}", topic, in);
 		ack.acknowledge();
 	}
 	// @formatter:on

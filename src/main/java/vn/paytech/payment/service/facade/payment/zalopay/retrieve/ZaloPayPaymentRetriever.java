@@ -42,6 +42,7 @@ public class ZaloPayPaymentRetriever extends DefaultPaymentProcessor {
 		// @formatter:off - Init
 		payment = paymentService.findById(outboxData.getId());
 		parentTransaction = transactionService.findById(payment.getId());
+		childTransactions = transactionService.findByParentId(parentTransaction.getId());
 		order = orderService.findById(payment.getOrderId());
 		coreChannel = coreChannelFactory.createCoreChannel(order);
 		coreChannel.setTransaction(parentTransaction);

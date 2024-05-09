@@ -60,7 +60,7 @@ public class ZaloPayConnect {
 	@Value("${zalopay.order.create.endpoint}")
 	private String CREATE_ORDER_ENDPOINT;
 
-	@Value("${zalopay.order.create.endpoint}")
+	@Value("${zalopay.order.retrieve.endpoint}")
 	private String RETRIEVE_ORDER_ENDPOINT;
 
 	@Value("${zalopay.bankcode}")
@@ -190,7 +190,7 @@ public class ZaloPayConnect {
 	}
 
 	public ZaloPayRetrieveResponse retrieve(Payment payment) throws Exception {
-		String url = CREATE_ORDER_ENDPOINT;
+		String url = RETRIEVE_ORDER_ENDPOINT;
 		ZaloPayRetrieveRequest requestDto = ZaloPayRetrieveRequest.builder().appId(APP_ID)
 				.appTransId(payment.getRefId()).build();
 		requestDto.setMac(getMac(requestDto));
@@ -254,9 +254,9 @@ public class ZaloPayConnect {
 
 		// @formatter:off
 		AssertUtil.notNull(response, ProviderCode.PROVIDER_CONNECT_TIMEOUT);
-		AssertUtil.isTrue(response.getAmount() == payment.getAmount(), "[ZaloPay] Số tiền không khớp, vui lòng kiểm tra lại.");
 		switch (Optional.ofNullable(response).map(ZaloPayRetrieveResponse::getReturnCode).orElse(-1)) {
 		case 1:
+			AssertUtil.isTrue(response.getAmount() == payment.getAmount(), "[ZaloPay] Số tiền không khớp, vui lòng kiểm tra lại.");
 			break;
 		case 2:
 			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT);

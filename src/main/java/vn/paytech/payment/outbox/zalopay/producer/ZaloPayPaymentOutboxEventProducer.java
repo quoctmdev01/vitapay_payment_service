@@ -63,12 +63,12 @@ public class ZaloPayPaymentOutboxEventProducer {
 	@Async
 	public void publishEvent(ZaloPayPaymentOutboxEvent outboxEvent) throws Exception {
 		logger.info(
-				"[NAPAS PAYMENT INQUIRY PRODUCER] : NapasPaymentOutboxEvent[{}] - Original Trace[{}] - Payment[{}] - Reload[{}]",
+				"[ZALOPAY RETRIEVE EVENT PRODUCER] : ZaloPayPaymentOutboxEvent[{}] - Original Trace[{}] - Payment[{}] - Reload[{}]",
 				outboxEvent.getId(), outboxEvent.getTraceId(), outboxEvent.getData(), outboxEvent.getReload());
 		// @formatter:off
 		commandExecutorService.transactionalExecute(
 				doUpdateOutboxEventStatus(outboxEvent, OutboxEventStatus.APPROVED),
-				Command.withName("Publish NapasPaymentOutboxEvent[" + outboxEvent.getId() + "] to Topic[" + outboxEventTopic + "]").command(() -> {
+				Command.withName("Publish ZaloPayPaymentOutboxEvent[" + outboxEvent.getId() + "] to Topic[" + outboxEventTopic + "]").command(() -> {
 					kafkaTemplate.send(outboxEventTopic, outboxEvent);
 					return null;
 				})
@@ -81,16 +81,13 @@ public class ZaloPayPaymentOutboxEventProducer {
 				projection.getData(), projection.getReload(), projection.getCreatedTime(), projection.getUpdatedTime());
 	}
 
-	/**
-	 * Update ZaloPayPaymentOutboxEvent status
-	 */
 	public NamedCommand<Void> doUpdateOutboxEventStatus(ZaloPayPaymentOutboxEvent outboxEvent, OutboxEventStatus status) {
 		// @formatter:off
-		return Command.withName("Update NapasPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
+		return Command.withName("Update ZaloPayPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
 			outboxEvent.setUpdatedTime(new Date());
 			if (zaloPayPaymentOutboxEventService.updateOutboxEventStatus(outboxEvent.getId(), status, outboxEvent.getStatus(), outboxEvent.getUpdatedTime()) != 1) {
-				logger.error("Update NapasPaymentOutboxEvent[{}] status failed. Current Status : {}, Incoming Status : {}", outboxEvent.getId(), outboxEvent.getStatus(), status.name());
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Cập nhật trạng thái NapasPaymentOutboxEvent thất bại.");
+				logger.error("Update ZaloPayPaymentOutboxEvent[{}] status failed. Current Status : {}, Incoming Status : {}", outboxEvent.getId(), outboxEvent.getStatus(), status.name());
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Cập nhật trạng thái ZaloPayPaymentOutboxEvent thất bại.");
 			}
 			outboxEvent.setStatus(status);
 			return null;
