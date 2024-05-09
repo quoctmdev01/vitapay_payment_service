@@ -23,6 +23,7 @@ public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
 	@Autowired
 	protected OrderRequestAuthenticatorService orderRequestAuthenticatorService;
 	
+	@Autowired
 	protected CoreChannelFactory coreChannelFactory;
 
 	@Autowired
