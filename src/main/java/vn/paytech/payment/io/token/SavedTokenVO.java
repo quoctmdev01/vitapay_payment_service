@@ -32,10 +32,10 @@ public class SavedTokenVO {
 	private String token;
 	private TokenType tokenType;
 	private Date createDate;
-	
+
 	@JsonIgnore
 	private boolean result;
-	
+
 	public SavedTokenVO(boolean result) {
 		this.result = result;
 	}
@@ -74,6 +74,7 @@ public class SavedTokenVO {
 		this.token = cardToken.getMerchantToken();
 		this.tokenType = cardToken.getTokenType();
 		this.createDate = cardToken.getCreateDate();
+		this.result = true;
 	}
 
 }
