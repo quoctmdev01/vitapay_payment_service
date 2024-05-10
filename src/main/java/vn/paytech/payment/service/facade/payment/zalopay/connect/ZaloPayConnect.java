@@ -352,9 +352,9 @@ public class ZaloPayConnect {
 		case 1:
 			break;
 		case 2:
-			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hoàn tiền với nhà cung cấp thất bại.");
+			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, "Giao dịch thất bại, vui lòng thử lại sau.");
 		default:
-			throw new RestException(ProviderCode.PROVIDER_PENDING_RESULT, "Yêu cầu thanh toán thất bại, vui lòng thử lại sau.");
+			throw new RestException(ProviderCode.PROVIDER_PENDING_RESULT, "Giao dịch đang xử lý, vui lòng thử lại sau.");
 		}
 		// @formatter:on
 
