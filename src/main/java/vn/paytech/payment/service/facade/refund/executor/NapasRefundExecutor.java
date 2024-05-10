@@ -39,7 +39,7 @@ public class NapasRefundExecutor extends DefaultRefundExecutor {
 			
 			payment = napasPaymentService.findById(refundRequest.getTransactionId()).orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND, "Không tìm thấy thông tin giao dịch Napas."));
 			try {
-				refundResponse = napasConnect.refund(payment, refundRequest.getId(), refundAmount);
+				refundResponse = napasConnect.refund(payment, refundRequest.getRefundRequestId(), refundAmount);
 			} catch (Exception e) {
 				logger.error(e.getMessage(), e);
 			}

@@ -125,7 +125,7 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 		ZaloPayPaymentOutboxEvent outboxEvent = ZaloPayPaymentOutboxEvent.builder()
 				.id(CommonUtils.getNumericUUID())
 				.traceId(tracer.currentSpan().context().traceIdString())
-				.status(OutboxEventStatus.CREATED)
+				.status(OutboxEventStatus.PENDING)
 				.createdTime(date)
 				.updatedTime(date)
 				.build();

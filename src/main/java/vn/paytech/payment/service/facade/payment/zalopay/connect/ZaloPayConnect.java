@@ -39,6 +39,10 @@ import vn.paytech.payment.io.payment.AuthorizeVO;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayEmbedData;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayOrderRequest;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayOrderResponse;
+import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayRefundRequest;
+import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayRefundResponse;
+import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayRetrieveRefundRequest;
+import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayRetrieveRefundResponse;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayRetrieveRequest;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayRetrieveResponse;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.util.HMACUtil;
@@ -62,6 +66,12 @@ public class ZaloPayConnect {
 
 	@Value("${zalopay.order.retrieve.endpoint}")
 	private String RETRIEVE_ORDER_ENDPOINT;
+
+	@Value("${zalopay.refund.execute.endpoint}")
+	private String REFUND_ENDPOINT;
+
+	@Value("${zalopay.refund.retrieve.endpoint}")
+	private String RETRIEVE_REFUND_ENDPOINT;
 
 	@Value("${zalopay.bankcode}")
 	private String BANK_CODE;
@@ -267,6 +277,171 @@ public class ZaloPayConnect {
 		return response;
 	}
 
+	public ZaloPayRefundResponse refund(Payment payment, String id, long amount) throws Exception {
+		String url = REFUND_ENDPOINT;
+		ZaloPayRefundRequest requestDto = new ZaloPayRefundRequest();
+
+		requestDto.setAppId(APP_ID);
+		requestDto.setRefundId(id);
+		requestDto.setTransactionId(payment.getParentId());
+		requestDto.setAmount(amount);
+		requestDto.setTimestamp(new Date().getTime());
+		requestDto.setDescription(String.format("Hoan tien giao dich %s Vitapay.", payment.getId()));
+		requestDto.setMac(getMac(requestDto));
+
+		try {
+			logger.info("[ZaloPay Refund Request] Request Url  : {}", url);
+			logger.info("[ZaloPay Refund Request] Request Body : {}", objectMapper.writeValueAsString(requestDto));
+		} catch (JsonProcessingException e) {
+			logger.warn("Lỗi khi log json");
+			logger.error(e.getMessage(), e);
+		}
+
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.APPLICATION_JSON);
+		HttpEntity<ZaloPayRefundRequest> requestEntity = new HttpEntity<>(requestDto, headers);
+		ZaloPayRefundResponse response = null;
+		String responseStr = null;
+
+		try {
+			ResponseEntity<ZaloPayRefundResponse> responseEntity = restTemplate.exchange(url, HttpMethod.POST,
+					requestEntity, ZaloPayRefundResponse.class);
+			// Get response
+			response = responseEntity.getBody();
+		} catch (HttpClientErrorException e) {
+			responseStr = e.getResponseBodyAsString();
+			// Handle HTTP client error
+			logger.error("HTTP client error: {}", e.getMessage());
+		} catch (HttpServerErrorException e) {
+			responseStr = e.getResponseBodyAsString();
+			// Handle HTTP server error
+			logger.error("HTTP server error: {}", e.getMessage());
+		} catch (ResourceAccessException e) {
+			// Handle resource access error
+			response = null;
+			logger.error("Resource access error: {}", e.getMessage());
+		} catch (HttpMessageNotReadableException e) {
+			// Handle message not readable error
+			response = null;
+			logger.error("Message not readable error: {}", e.getMessage());
+		} catch (Exception e) {
+			response = null;
+			// Handle error
+			logger.error(e.getMessage(), e);
+		}
+
+		if (responseStr != null) {
+			try {
+				response = objectMapper.readValue(responseStr, ZaloPayRefundResponse.class);
+			} catch (JsonProcessingException e) {
+				response = null;
+				logger.error(e.getMessage(), e);
+			}
+		}
+
+		try {
+			logger.info("[ZaloPay Refund Request] Response Body : {}", objectMapper.writeValueAsString(response));
+		} catch (JsonProcessingException e) {
+			logger.warn("Lỗi khi log json");
+			logger.error(e.getMessage(), e);
+		}
+
+		// @formatter:off - Retrieve Response
+		AssertUtil.notNull(response, ProviderCode.PROVIDER_CONNECT_TIMEOUT);
+		switch (Optional.ofNullable(response).map(ZaloPayRefundResponse::getReturnCode).orElseThrow(() -> new RestException(ProviderCode.PROVIDER_RESPONSE_ERROR))) {
+		case 1:
+			break;
+		case 2:
+			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hoàn tiền với nhà cung cấp thất bại.");
+		default:
+			throw new RestException(ProviderCode.PROVIDER_PENDING_RESULT, "Yêu cầu thanh toán thất bại, vui lòng thử lại sau.");
+		}
+		// @formatter:on
+
+		return response;
+	}
+
+	public ZaloPayRetrieveRefundResponse retrieveRefund(String id) throws Exception {
+		String url = RETRIEVE_REFUND_ENDPOINT;
+		ZaloPayRetrieveRefundRequest requestDto = new ZaloPayRetrieveRefundRequest();
+
+		requestDto.setAppId(APP_ID);
+		requestDto.setRefundId(id);
+		requestDto.setTimestamp(new Date().getTime());
+		requestDto.setMac(getMac(requestDto));
+
+		try {
+			logger.info("[ZaloPay Retrieve Refund] Request Url  : {}", url);
+			logger.info("[ZaloPay Retrieve Refund] Request Body : {}", objectMapper.writeValueAsString(requestDto));
+		} catch (JsonProcessingException e) {
+			logger.warn("Lỗi khi log json");
+			logger.error(e.getMessage(), e);
+		}
+
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.APPLICATION_JSON);
+		HttpEntity<ZaloPayRetrieveRefundRequest> requestEntity = new HttpEntity<>(requestDto, headers);
+		ZaloPayRetrieveRefundResponse response = null;
+		String responseStr = null;
+
+		try {
+			ResponseEntity<ZaloPayRetrieveRefundResponse> responseEntity = restTemplate.exchange(url, HttpMethod.POST,
+					requestEntity, ZaloPayRetrieveRefundResponse.class);
+			// Get response
+			response = responseEntity.getBody();
+		} catch (HttpClientErrorException e) {
+			responseStr = e.getResponseBodyAsString();
+			// Handle HTTP client error
+			logger.error("HTTP client error: {}", e.getMessage());
+		} catch (HttpServerErrorException e) {
+			responseStr = e.getResponseBodyAsString();
+			// Handle HTTP server error
+			logger.error("HTTP server error: {}", e.getMessage());
+		} catch (ResourceAccessException e) {
+			// Handle resource access error
+			response = null;
+			logger.error("Resource access error: {}", e.getMessage());
+		} catch (HttpMessageNotReadableException e) {
+			// Handle message not readable error
+			response = null;
+			logger.error("Message not readable error: {}", e.getMessage());
+		} catch (Exception e) {
+			response = null;
+			// Handle error
+			logger.error(e.getMessage(), e);
+		}
+
+		if (responseStr != null) {
+			try {
+				response = objectMapper.readValue(responseStr, ZaloPayRetrieveRefundResponse.class);
+			} catch (JsonProcessingException e) {
+				response = null;
+				logger.error(e.getMessage(), e);
+			}
+		}
+
+		try {
+			logger.info("[ZaloPay Retrieve Refund] Response Body : {}", objectMapper.writeValueAsString(response));
+		} catch (JsonProcessingException e) {
+			logger.warn("Lỗi khi log json");
+			logger.error(e.getMessage(), e);
+		}
+
+		// @formatter:off - Retrieve Response
+		AssertUtil.notNull(response, ProviderCode.PROVIDER_CONNECT_TIMEOUT);
+		switch (Optional.ofNullable(response).map(ZaloPayRetrieveRefundResponse::getReturnCode).orElseThrow(() -> new RestException(ProviderCode.PROVIDER_RESPONSE_ERROR))) {
+		case 1:
+			break;
+		case 2:
+			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hoàn tiền với nhà cung cấp thất bại.");
+		default:
+			throw new RestException(ProviderCode.PROVIDER_PENDING_RESULT, "Yêu cầu thanh toán thất bại, vui lòng thử lại sau.");
+		}
+		// @formatter:on
+
+		return response;
+	}
+
 	public boolean verifyIpnRequest(ZaloPayIpnRequest request) {
 		try {
 			byte[] hashBytes = ipnHmacSHA256.doFinal(request.getData().getBytes());
@@ -279,6 +454,10 @@ public class ZaloPayConnect {
 
 	public String getRefId(Payment payment) {
 		return formatter.format(new Date()) + "_" + payment.getId();
+	}
+
+	public String generateRefundRequestId(String id) {
+		return String.format("%s_%s_%s", formatter.format(new Date()), APP_ID, id);
 	}
 
 	protected String getMac(ZaloPayOrderRequest requestDto) {
@@ -305,6 +484,32 @@ public class ZaloPayConnect {
 						requestDto.getAppTransId(),
 						AUTHORIZE_KEY
 					)
+				);
+		// @formatter:on
+	}
+
+	protected String getMac(ZaloPayRefundRequest requestDto) {
+		// @formatter:off
+		return HMACUtil.HMacHexStringEncode(HMACUtil.HMACSHA256, AUTHORIZE_KEY, 
+				String.format("%s|%s|%s|%s|%s", 
+						requestDto.getAppId(),
+						requestDto.getTransactionId(),
+						requestDto.getAmount(),
+						requestDto.getDescription(),
+						requestDto.getTimestamp()
+					)
+				);
+		// @formatter:on
+	}
+
+	protected String getMac(ZaloPayRetrieveRefundRequest requestDto) {
+		// @formatter:off
+		return HMACUtil.HMacHexStringEncode(HMACUtil.HMACSHA256, AUTHORIZE_KEY, 
+				String.format("%s|%s|%s", 
+						requestDto.getAppId(),
+						requestDto.getRefundId(),
+						requestDto.getTimestamp()
+						)
 				);
 		// @formatter:on
 	}

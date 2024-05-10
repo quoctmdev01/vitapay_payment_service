@@ -14,6 +14,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
+import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.entity.Invoice;
@@ -148,7 +149,8 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 									.map(s -> s[0])
 								)
 								.flatMap(zaloPayPaymentOutboxEventService::findById);
-			Optional.of(ipnData).map(ZaloPayIpnData::getAppTime).map(Date::new).ifPresent(payment::setTransTime);
+			payment.setParentId(Optional.of(ipnData).map(ZaloPayIpnData::getZpTransId).map(String::valueOf).orElseThrow(() -> new RestException(ProviderCode.PROVIDER_RESPONSE_ERROR, "Không thể thấy zpTransId ZaloPay")));
+			payment.setTransTime(Optional.of(ipnData).map(ZaloPayIpnData::getAppTime).map(Date::new).orElseThrow(() -> new RestException(ProviderCode.PROVIDER_RESPONSE_ERROR, "Không thể thấy Trans Time ZaloPay")));
 			AssertUtil.isTrue(ipnData.getAmount() == payment.getAmount(), "[ZaloPay] Số tiền không khớp, vui lòng kiểm tra lại.");
 			invoices = executePayment(order, payment, parentTransaction, childTransactions);
 		} catch (Exception e) {

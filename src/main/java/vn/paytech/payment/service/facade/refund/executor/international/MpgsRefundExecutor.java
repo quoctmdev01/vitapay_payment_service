@@ -44,7 +44,7 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 	protected NamedCommand<Void> doRetrieveCancelResultWithBank(TransactionRefundRequest refundRequest) {
 		return Command.withName("[MPGS REFUND] Retrieve Refund Result.").command(() -> {
 			Payment payment = paymentService.findById(refundRequest.getTransactionId());
-			ApprovePaymentResponseDto response = mpgsConnect.retrieveTransaction(payment, refundRequest.getId());
+			ApprovePaymentResponseDto response = mpgsConnect.retrieveTransaction(payment, refundRequest.getRefundRequestId());
 			AssertUtil.notNull(response, ProviderCode.PROVIDER_CONNECT_TIMEOUT);
 			// @formatter:off
 			switch (response.getResult()) {
@@ -71,7 +71,7 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 	private NamedCommand<Void> doRefundMpgs(TransactionRefundRequest refundRequest, Payment payment) {
 		// @formatter:off
 		return Command.withName("[MPGS REFUND] Refund Mpgs Transaction[" + payment.getId() + "] : Order[" + refundRequest.getOrderId() + "] with Refund[" + refundRequest.getId() + "], Amount[" + refundRequest.getAmount() + "]").command(() -> {
-			TransactionRefundResponseDto response = mpgsConnect.refundPayment(payment, refundRequest.getId(), refundRequest.getAmount() + refundRequest.getUserFee());
+			TransactionRefundResponseDto response = mpgsConnect.refundPayment(payment, refundRequest.getRefundRequestId(), refundRequest.getAmount() + refundRequest.getUserFee());
 			switch (Optional.ofNullable(response.getResult()).orElse("")) {
 			case "SUCCESS":
 				break;
@@ -91,7 +91,7 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 	private NamedCommand<Void> doVoidMpgs(TransactionRefundRequest refundRequest, Payment payment) {
 		// @formatter:off
 		return Command.withName("[MPGS REFUND] Void Mpgs Transaction[" + payment.getId() + "] : Order[" + refundRequest.getOrderId() + "] with Void[" + refundRequest.getId() + "]").command(() -> {
-			TransactionRefundResponseDto response = mpgsConnect.voidPayment(payment, refundRequest.getId());
+			TransactionRefundResponseDto response = mpgsConnect.voidPayment(payment, refundRequest.getRefundRequestId());
 			switch (Optional.ofNullable(response.getResult()).orElse("")) {
 			case "SUCCESS":
 				break;

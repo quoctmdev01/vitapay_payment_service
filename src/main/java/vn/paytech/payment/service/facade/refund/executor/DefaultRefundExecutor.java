@@ -182,17 +182,11 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		case CONFIRMED:
 			logger.info("[CONFIRMED] TransactionRefundRequest[{}]", refundRequest.getId());
 			// @formatter:off - Hủy hóa đơn sang nhà cung cấp
-			try {
-				commandExecutorService.transactionalExecute(
-						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING)
-				);
-			} catch (FailureResultRestException e) {
-				logger.error(e.getMessage(), e);
-				commandExecutorService.transactionalExecute(
-						doRejectRefundTransaction(refundRequest, TransactionRefundStatus.FAILED)
-				);
-				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy sang nhà cung cấp thất bại, " + e.getMessage());
-			}
+			refundRequest.setRefundRequestId(generateRefundRequestId(refundRequest));
+			commandExecutorService.transactionalExecute(
+					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
+					doPersistTransactionRefundRequest(refundRequest)
+			);
 			
 			try {
 				commandExecutorService.execute(
@@ -202,7 +196,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				commandExecutorService.transactionalExecute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.REJECTING)
 				);
-				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy qua bank thất bại, " + e.getMessage());
+				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy qua Bank thất bại, " + e.getMessage());
 			}
 			
 			commandExecutorService.transactionalExecute(
@@ -293,7 +287,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	// --------------------- FUNCTION ---------------------
 
 	/**
-	 * Lấy Amount và Refund Scope
+	 * Lấy Amount và {@link TransactionRefundScope}
 	 */
 	protected long calculateRefundAmount(RefundRequest refundRequest, Transaction parentTransaction, Order order) {
 		// @formatter:off
@@ -331,11 +325,17 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		return new TransactionAggregateData(refundRequest, order, parentTransaction, datas, count);
 	}
 
+	/**
+	 * Validate
+	 */
 	protected void validate(TransactionAggregateData transactionAggregateData) {
 		productRefundConfigFactory.getRefundValidatorConfig(transactionAggregateData.getOrder().getProviderCode())
 				.validate(transactionAggregateData);
 	}
 
+	/**
+	 * Tính phí hoàn
+	 */
 	protected CalculateFeeData calculateRefundFee(TransactionAggregateData transactionAggregateData) {
 		// @formatter:off
 		if (transactionAggregateData.getTransactionRefundRequest().getType() == TransactionRefundType.REFUND_ONLY) {
@@ -481,6 +481,13 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		// @formatter:on
 	}
 
+	/**
+	 * Khởi tạo Refund Request Id sang Bank
+	 */
+	protected String generateRefundRequestId(TransactionRefundRequest refundRequest) {
+		return refundRequest.getId();
+	}
+	
 	// --------------------- COMMAND ---------------------
 
 	/**
@@ -696,7 +703,10 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 * Hoàn hủy giao dịch với bank
 	 */
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
-		return Command.skip("Cancel With Bank [UNIMPLEMENTED].");
+		return Command.withName("Cancel With Bank FAILED [UNIMPLEMENTED].").command(() -> {
+			throw new FailureResultRestException(CommonCode.FEATURE_NOT_AVAILABLE,
+					"Phương thức thanh toán chưa hỗ trợ hoàn tiền.");
+		});
 	}
 
 	/**

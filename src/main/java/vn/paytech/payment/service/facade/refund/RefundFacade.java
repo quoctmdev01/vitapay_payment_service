@@ -22,6 +22,7 @@ import vn.paytech.payment.service.TransactionService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.facade.refund.executor.NapasRefundExecutor;
 import vn.paytech.payment.service.facade.refund.executor.QrCodeRefundExecutor;
+import vn.paytech.payment.service.facade.refund.executor.ZaloPayRefundExecutor;
 import vn.paytech.payment.service.facade.refund.executor.international.MpgsRefundExecutor;
 import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
 
@@ -36,6 +37,7 @@ public class RefundFacade {
 	private final QrCodeRefundExecutor qrCodeRefundExecutor;
 	private final NapasRefundExecutor napasRefundExecutor;
 	private final MpgsRefundExecutor mpgsRefundExecutor;
+	private final ZaloPayRefundExecutor zaloPayRefundExecutor;
 	private final CommandExecutorService commandExecutorService;
 
 	public TransactionRefundRequest requestRefundTransaction(RefundRequest refundRequest, CoreChannel coreChannel)
@@ -207,6 +209,8 @@ public class RefundFacade {
 			default:
 				break;
 			}
+		case ZALOPAY:
+			return zaloPayRefundExecutor;
 		default:
 			break;
 		}
