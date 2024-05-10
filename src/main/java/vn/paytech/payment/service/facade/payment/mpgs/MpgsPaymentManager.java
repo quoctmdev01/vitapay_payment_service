@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.io.mpgs.SessionCreateResponseDto;
-import vn.paytech.payment.io.payment.AuthorizeVO;
+import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
 import vn.paytech.payment.outbox.mpgs.MpgsPaymentOutboxData;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
@@ -55,7 +55,7 @@ public class MpgsPaymentManager {
 		return sessionCreateResponse;
 	}
 
-	public AuthorizeVO authorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
+	public PaymentAuthorizeResponse authorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
 		logger.info("[MPGS] Authorize Request : {}", authorizeRequest);
 		return mpgsPaymentAuthorizer.authorize(authorizeRequest);
 	}

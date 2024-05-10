@@ -29,7 +29,7 @@ import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.User;
 import vn.paytech.payment.entity.ZaloPayPaymentOutboxEvent;
 import vn.paytech.payment.exception.RestException;
-import vn.paytech.payment.io.payment.AuthorizeVO;
+import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
 import vn.paytech.payment.outbox.zalopay.ZaloPayPaymentOutboxData;
 import vn.paytech.payment.service.UserService;
@@ -54,7 +54,7 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 	protected final ZaloPayPaymentOutboxEventService zaloPayPaymentOutboxEventService;
 
 	@Override
-	public AuthorizeVO authorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
+	public PaymentAuthorizeResponse authorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
 		logger.info("Zalo Authorize Request : {}", authorizeRequest);
 
 		// @formatter:off - Define

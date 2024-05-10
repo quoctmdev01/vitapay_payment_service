@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class AuthorizeVO implements Serializable {
+public class PaymentAuthorizeResponse implements Serializable {
 	private String id;
 	private String redirectUrl;
 	private String redirectHtml;

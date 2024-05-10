@@ -35,7 +35,7 @@ import vn.paytech.payment.entity.OutboxEvent;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailureResultRestException;
-import vn.paytech.payment.io.payment.AuthorizeVO;
+import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayEmbedData;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayOrderRequest;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayOrderResponse;
@@ -103,7 +103,7 @@ public class ZaloPayConnect {
 		formatter = new SimpleDateFormat("yyMMdd");
 	}
 
-	public AuthorizeVO authorize(Payment payment, OutboxEvent outboxEvent) throws Exception {
+	public PaymentAuthorizeResponse authorize(Payment payment, OutboxEvent outboxEvent) throws Exception {
 		String url = CREATE_ORDER_ENDPOINT;
 		ZaloPayOrderRequest requestDto = new ZaloPayOrderRequest();
 
@@ -188,7 +188,7 @@ public class ZaloPayConnect {
 		}
 		// @formatter:on
 
-		AuthorizeVO authorizeVO = new AuthorizeVO();
+		PaymentAuthorizeResponse authorizeVO = new PaymentAuthorizeResponse();
 		authorizeVO.setId(payment.getId());
 		authorizeVO.setBankCode(payment.getBankCode());
 		authorizeVO.setAmount(payment.getAmount());

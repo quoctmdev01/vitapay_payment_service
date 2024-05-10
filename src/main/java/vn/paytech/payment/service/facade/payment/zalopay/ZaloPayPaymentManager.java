@@ -3,7 +3,7 @@ package vn.paytech.payment.service.facade.payment.zalopay;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
-import vn.paytech.payment.io.payment.AuthorizeVO;
+import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
 import vn.paytech.payment.outbox.zalopay.ZaloPayPaymentOutboxData;
 import vn.paytech.payment.service.facade.payment.PaymentAuthorizer;
@@ -23,7 +23,7 @@ public class ZaloPayPaymentManager implements PaymentAuthorizer {
 	protected final ZaloPayPaymentRetriever zaloPayPaymentRetriever;
 
 	@Override
-	public AuthorizeVO authorize(PaymentAuthorizeRequest request) throws Exception {
+	public PaymentAuthorizeResponse authorize(PaymentAuthorizeRequest request) throws Exception {
 		return zaloPayPaymentAuthorizer.authorize(request);
 	}
 

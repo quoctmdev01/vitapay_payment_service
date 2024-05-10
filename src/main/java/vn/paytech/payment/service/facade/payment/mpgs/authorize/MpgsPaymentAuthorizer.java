@@ -39,7 +39,7 @@ import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.mpgs.AuthenticatePayerResponseDto;
 import vn.paytech.payment.io.mpgs.MpgsAuthenticationScheme;
-import vn.paytech.payment.io.payment.AuthorizeVO;
+import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
@@ -78,14 +78,14 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 	// ------------------ INPUT ------------------
 
 	@Override
-	public AuthorizeVO authorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
+	public PaymentAuthorizeResponse authorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
 		return StringUtils.hasText(authorizeRequest.getToken()) ? tokenAuthorize(authorizeRequest)
 				: cardAuthorize(authorizeRequest);
 	}
 
 	// ------------------ CLASSIFY ------------------
 
-	protected AuthorizeVO cardAuthorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
+	protected PaymentAuthorizeResponse cardAuthorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
 		Order order = null;
 		CoreChannel coreChannel = null;
 		CardToken cardToken = new CardToken();
@@ -120,14 +120,14 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 				.credential(authorizeRequest.getSessionId()).authenticationScheme(MpgsAuthenticationScheme.SESSION)
 				.requireCsc(false).build();
 
-		AuthorizeVO authorizeVO = execute(order, cardToken, coreChannel, mpgsAuthorizeCredential);
+		PaymentAuthorizeResponse authorizeVO = execute(order, cardToken, coreChannel, mpgsAuthorizeCredential);
 
 		commandExecutorService.transactionalExecute(doPersistCardToken(cardToken));
 
 		return authorizeVO;
 	}
 
-	protected AuthorizeVO tokenAuthorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
+	protected PaymentAuthorizeResponse tokenAuthorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
 		// @formatter:off
 		AssertUtil.isTrue(
 				enableMpgsTokenization, 
@@ -173,7 +173,7 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 
 	// ------------------ MAIN EXECUTE ------------------
 
-	public AuthorizeVO execute(Order order, CardToken cardToken, CoreChannel coreChannel,
+	public PaymentAuthorizeResponse execute(Order order, CardToken cardToken, CoreChannel coreChannel,
 			MpgsAuthorizeCredential authorizeCredential) throws Exception {
 		logger.info("[MPGS] Authorize Request : Order[{}] - Channel[{}] - AuthenticationScheme[{}]", order.getId(),
 				coreChannel.getConfig().getChannel(), authorizeCredential.getAuthenticationScheme());
@@ -305,7 +305,7 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 		}
 		// @formatter:on
 
-		AuthorizeVO authorizeVO = new AuthorizeVO();
+		PaymentAuthorizeResponse authorizeVO = new PaymentAuthorizeResponse();
 		authorizeVO.setId(payment.getId());
 		authorizeVO.setBankCode(payment.getBankCode());
 		authorizeVO.setAmount(parentTransaction.getAmount());

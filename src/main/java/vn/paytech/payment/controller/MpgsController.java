@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.paytech.payment.common.URI;
 import vn.paytech.payment.io.mpgs.MpgsAuthenticationScheme;
 import vn.paytech.payment.io.mpgs.SessionCreateResponseDto;
-import vn.paytech.payment.io.payment.AuthorizeVO;
+import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
 import vn.paytech.payment.service.facade.payment.mpgs.MpgsPaymentManager;
 import vn.paytech.payment.service.facade.payment.mpgs.execute.io.MpgsIpnResult;
@@ -60,7 +60,7 @@ public class MpgsController extends BaseController {
 		}
 		request.setOrderKey(orderKey);
 		request.setIpAddress(ipAddress);
-		AuthorizeVO responseDto = mpgsPaymentManager.authorize(request);
+		PaymentAuthorizeResponse responseDto = mpgsPaymentManager.authorize(request);
 		return response(responseDto);
 	}
 	// @formatter:on

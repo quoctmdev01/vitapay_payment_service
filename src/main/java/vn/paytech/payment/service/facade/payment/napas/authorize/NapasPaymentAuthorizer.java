@@ -44,7 +44,7 @@ import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.io.napas.NapasAuthenticationScheme;
 import vn.paytech.payment.io.napas.NapasAuthorizeCredential;
 import vn.paytech.payment.io.napas.NapasAuthorizeRequestValidationDefiner.NapasAuthorizeRequestCardValidation;
-import vn.paytech.payment.io.payment.AuthorizeVO;
+import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
 import vn.paytech.payment.service.InMemoryNapasRoutingService;
 import vn.paytech.payment.service.NapasPaymentService;
@@ -93,7 +93,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 	// ------------------ AUTHORIZE ------------------
 
 	@Override
-	public AuthorizeVO authorize(PaymentAuthorizeRequest request) throws Exception {
+	public PaymentAuthorizeResponse authorize(PaymentAuthorizeRequest request) throws Exception {
 		Order order = null;
 		CoreChannel coreChannel = null;
 		NapasRouting napasRouting = null;
@@ -109,7 +109,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 				: cardAuthorize(order, coreChannel, napasRouting, request);
 	}
 
-	protected AuthorizeVO cardAuthorize(Order order, CoreChannel coreChannel, NapasRouting napasRouting,
+	protected PaymentAuthorizeResponse cardAuthorize(Order order, CoreChannel coreChannel, NapasRouting napasRouting,
 			PaymentAuthorizeRequest request) throws Exception {
 		// @formatter:off - Define
 		CardToken cardToken = new CardToken();
@@ -165,7 +165,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 				})
 		);
 		
-		AuthorizeVO authorizeVO = authorize(order, cardToken, coreChannel, authorizeCredential);
+		PaymentAuthorizeResponse authorizeVO = authorize(order, cardToken, coreChannel, authorizeCredential);
 		cardToken.setPaymentId(authorizeVO.getId());
 		
 		commandExecutorService.transactionalExecute(
@@ -178,7 +178,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		return authorizeVO;
 	}
 
-	protected AuthorizeVO tokenAuthorize(Order order, CoreChannel coreChannel, NapasRouting napasRouting,
+	protected PaymentAuthorizeResponse tokenAuthorize(Order order, CoreChannel coreChannel, NapasRouting napasRouting,
 			PaymentAuthorizeRequest request) throws Exception {
 		// @formatter:off
 		CardToken cardToken = null;
@@ -227,7 +227,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		// @formatter:on
 	}
 
-	protected AuthorizeVO authorize(Order order, CardToken cardToken, CoreChannel coreChannel,
+	protected PaymentAuthorizeResponse authorize(Order order, CardToken cardToken, CoreChannel coreChannel,
 			NapasAuthorizeCredential authorizeCredential) throws Exception {
 		// @formatter:off - Define
 		Transaction parentTransaction = new Transaction();
@@ -385,7 +385,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		}
 		// @formatter:on
 
-		AuthorizeVO authorizeVO = new AuthorizeVO();
+		PaymentAuthorizeResponse authorizeVO = new PaymentAuthorizeResponse();
 		authorizeVO.setId(payment.getId());
 		authorizeVO.setBankCode(payment.getBankCode());
 		authorizeVO.setAmount(parentTransaction.getAmount());
