@@ -74,6 +74,7 @@ public class SavedTokenVO {
 		this.token = cardToken.getMerchantToken();
 		this.tokenType = cardToken.getTokenType();
 		this.createDate = cardToken.getCreateDate();
+		this.result = true;
 	}
 
 }
