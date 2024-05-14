@@ -1,6 +1,7 @@
 package vn.paytech.payment.entity;
 
 import java.util.Date;
+import java.util.Optional;
 
 import javax.persistence.Column;
 import javax.persistence.Entity;
@@ -127,11 +128,11 @@ public class Transaction {
 	}
 
 	public String getChannel() {
-		return this.channel.trim();
+		return Optional.ofNullable(channel).map(String::trim).orElse(null);
 	}
 	
 	public String getParentId() {
-		return this.parentId.trim();
+		return Optional.ofNullable(parentId).map(String::trim).orElse(null);
 	}
 	
 }
