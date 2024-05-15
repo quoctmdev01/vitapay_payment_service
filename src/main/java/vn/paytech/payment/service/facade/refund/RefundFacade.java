@@ -16,6 +16,7 @@ import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.outbox.refund.RetrieveRefundOutboxData;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.TransactionRefundRequestService;
 import vn.paytech.payment.service.TransactionService;
@@ -173,6 +174,34 @@ public class RefundFacade {
 		// @formatter:off
 		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
 				.findTransactionRefundRequest(null, refundRequest.getRequestId(), coreChannel.isAdmin() ? null : coreChannel.getConfig().getChannel(), null, null)
+				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND));
+		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod(), transactionRefundRequest.getBankCode());
+		try {
+			return executor.retrieveRefundTransaction(transactionRefundRequest);
+		} catch (RestException e) {
+			logger.warn("Có lỗi xảy ra khi retrieveRefundTransaction.");
+			transactionRefundRequest.setReason(e.getMessage());
+			commandExecutorService.transactionalAsyncExecute(
+					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
+							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
+						}
+						return null;
+					})
+			);
+			throw e;
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+			throw e;
+		}
+		// @formatter:on
+	}
+
+	public TransactionRefundRequest retrieveRefundTransaction(RetrieveRefundOutboxData outboxData) throws Exception {
+		// @formatter:off
+		logger.info("[REFUND REQUEST] RefundRequest[{}]", outboxData.getId());
+		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
+				.findById(outboxData.getId())
 				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND));
 		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod(), transactionRefundRequest.getBankCode());
 		try {

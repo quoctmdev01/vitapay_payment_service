@@ -1,11 +1,18 @@
 package vn.paytech.payment.service.facade.payment.zalopay.execute;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
+import java.util.Properties;
+
+import javax.annotation.PostConstruct;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.EncodedResource;
+import org.springframework.core.io.support.PropertiesLoaderUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -44,6 +51,14 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 	protected final ZaloPayConnect zaloPayConnect;
 	protected final ZaloPayPaymentOutboxEventService zaloPayPaymentOutboxEventService;
 
+	protected Properties zalopayGatewayCodeProps;
+
+	@PostConstruct
+	protected void init() throws Exception {
+		zalopayGatewayCodeProps = PropertiesLoaderUtils.loadProperties(new EncodedResource(
+				new ClassPathResource("connect/zalopay/zalopay-gateway-code.properties"), StandardCharsets.UTF_8));
+	}
+
 	// ------------------- APPROVE -------------------
 
 	public String result(ZaloPayResultData resultData) throws Exception {
@@ -77,13 +92,21 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 							.map(Order::getBackUrl)
 							.orElse(DEFAULT_REDIRECT_URL),
 					PaymentResultCode.OK, "Giao dịch thành công.", order, payment.getId(), payment.getAmount(), payment.getMethod());
+		case -49:
+			return socketServiceClient.generateRedirectUrl(
+					Optional.ofNullable(coreChannel)
+							.filter(c -> c.getConfig().isEnablePostPaymentRedirect())
+							.map(CoreChannel::getOrder)
+							.map(Order::getReturnUrl)
+							.orElse(DEFAULT_REDIRECT_URL),
+					PaymentResultCode.FAILED, Optional.ofNullable(getMessage(resultData.getStatus())).orElse( "Giao dịch thất bại."), order, payment.getId(), payment.getAmount(), payment.getMethod(), true);
 		// PENDING
 		default:
 			return socketServiceClient.generateRedirectUrl(
 					Optional.ofNullable(coreChannel)
 							.filter(c -> c.getConfig().isEnablePostPaymentRedirect())
 							.map(CoreChannel::getOrder)
-							.map(Order::getBackUrl)
+							.map(Order::getReturnUrl)
 							.orElse(DEFAULT_REDIRECT_URL),
 					PaymentResultCode.PENDING, "Giao dịch đang được xử lý.", order, payment.getId(), payment.getAmount(), payment.getMethod());
 		}
@@ -135,6 +158,7 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING),
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.PENDING)
 			);
+			AssertUtil.isTrue(zaloPayConnect.verifyIpnData(ipnData, order, payment), "ZaloPay Ipn Data không hợp lệ.");
 			outboxEvent = Optional.ofNullable(ipnData)
 								.flatMap(data -> 
 									Optional.of(data).map(ZaloPayIpnData::getItem).map(i -> {
@@ -151,7 +175,6 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 								.flatMap(zaloPayPaymentOutboxEventService::findById);
 			payment.setParentId(Optional.of(ipnData).map(ZaloPayIpnData::getZpTransId).map(String::valueOf).orElseThrow(() -> new RestException(ProviderCode.PROVIDER_RESPONSE_ERROR, "Không thể thấy zpTransId ZaloPay")));
 			payment.setTransTime(Optional.of(ipnData).map(ZaloPayIpnData::getAppTime).map(Date::new).orElseThrow(() -> new RestException(ProviderCode.PROVIDER_RESPONSE_ERROR, "Không thể thấy Trans Time ZaloPay")));
-			AssertUtil.isTrue(ipnData.getAmount() == payment.getAmount(), "[ZaloPay] Số tiền không khớp, vui lòng kiểm tra lại.");
 			invoices = executePayment(order, payment, parentTransaction, childTransactions);
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
@@ -164,8 +187,20 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 				doIpn(coreChannel)
 		);
 		
+		commandExecutorService.asyncExecute(
+				doRedirectUser(order, payment)
+		);
+		
 		payBill(payment, invoices, coreChannel);
 		// @formatter:on
+	}
+
+	protected String getMessage(Number gatewayCode) {
+		return getMessage(String.valueOf(gatewayCode));
+	}
+
+	protected String getMessage(String gatewayCode) {
+		return zalopayGatewayCodeProps.getProperty(gatewayCode);
 	}
 
 	protected NamedCommand<?> doApproveZaloIpnData(String id, ZaloPayIpnData ipnData) {
@@ -183,6 +218,13 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 	protected NamedCommand<Void> doDeleteZaloPayPaymentOutboxEvent(ZaloPayPaymentOutboxEvent outboxEvent) {
 		return Command.withName("Delete ZaloPayPaymentOutboxEven[" + outboxEvent.getId() + "]").command(() -> {
 			zaloPayPaymentOutboxEventService.deleteOutboxEvent(outboxEvent.getId());
+			return null;
+		});
+	}
+	
+	protected NamedCommand<Void> doRedirectUser(Order order, Payment payment) {
+		return Command.withName("Redirect ZaloPay : Order[" + order.getId() + "], Payment[" + payment.getId() +"]").command(() -> {
+			socketServiceClient.redirectUser(PaymentResultCode.OK, "Thành công", order, payment.getId(), payment.getAmount(), payment.getMethod());
 			return null;
 		});
 	}

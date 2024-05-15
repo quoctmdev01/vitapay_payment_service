@@ -16,7 +16,6 @@ import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import vn.paytech.payment.entity.NapasPaymentOutboxEvent;
 import vn.paytech.payment.entity.ZaloPayPaymentOutboxEvent;
 import vn.paytech.payment.outbox.zalopay.ZaloPayPaymentOutboxData;
 import vn.paytech.payment.service.facade.payment.zalopay.ZaloPayPaymentManager;
@@ -53,7 +52,7 @@ public class ZaloPayPaymentOutboxEventConsumer {
 
 	// @formatter:off
 	@DltHandler
-	public void dlt(NapasPaymentOutboxEvent in, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic, Acknowledgment ack) {
+	public void dlt(ZaloPayPaymentOutboxEvent in, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic, Acknowledgment ack) {
 		logger.info("[ZALOPAY RETRIEVE EVENT DLT] {} : {}", topic, in);
 		ack.acknowledge();
 	}

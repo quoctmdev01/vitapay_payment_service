@@ -31,6 +31,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import vn.paytech.payment.common.JCode.ProviderCode;
+import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.OutboxEvent;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.exception.RestException;
@@ -46,6 +47,7 @@ import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayRetri
 import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayRetrieveRequest;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayRetrieveResponse;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.util.HMACUtil;
+import vn.paytech.payment.service.facade.payment.zalopay.execute.io.ZaloPayIpnData;
 import vn.paytech.payment.service.facade.payment.zalopay.execute.io.ZaloPayIpnRequest;
 import vn.paytech.payment.utils.AssertUtil;
 
@@ -121,6 +123,8 @@ public class ZaloPayConnect {
 		requestDto.setMac(getMac(requestDto));
 		requestDto.setCallbackUrl(String.format(CALLBACK_URL, payment.getId()));
 
+		preAuthorize(requestDto, payment);
+		
 		try {
 			logger.info("[ZaloPay Create Order] Request Url  : {}", url);
 			logger.info("[ZaloPay Create Order] Request Body : {}", objectMapper.writeValueAsString(requestDto));
@@ -170,6 +174,8 @@ public class ZaloPayConnect {
 				logger.error(e.getMessage(), e);
 			}
 		}
+		
+		postAuthorize(response, payment);
 
 		try {
 			logger.info("[ZaloPay Create Order] Response Body : {}", objectMapper.writeValueAsString(response));
@@ -205,6 +211,8 @@ public class ZaloPayConnect {
 				.appTransId(payment.getRefId()).build();
 		requestDto.setMac(getMac(requestDto));
 
+		preRetrieve(requestDto, payment);
+		
 		try {
 			logger.info("[ZaloPay Retrieve] Request Url  : {}", url);
 			logger.info("[ZaloPay Retrieve] Request Body : {}", objectMapper.writeValueAsString(requestDto));
@@ -254,6 +262,8 @@ public class ZaloPayConnect {
 				logger.error(e.getMessage(), e);
 			}
 		}
+		
+		postRetrieve(response, payment);
 
 		try {
 			logger.info("[ZaloPay Retrieve] Response Body : {}", objectMapper.writeValueAsString(response));
@@ -289,6 +299,8 @@ public class ZaloPayConnect {
 		requestDto.setDescription(String.format("Hoan tien giao dich %s Vitapay.", payment.getId()));
 		requestDto.setMac(getMac(requestDto));
 
+		preRefund(requestDto, payment);
+		
 		try {
 			logger.info("[ZaloPay Refund Request] Request Url  : {}", url);
 			logger.info("[ZaloPay Refund Request] Request Body : {}", objectMapper.writeValueAsString(requestDto));
@@ -338,6 +350,8 @@ public class ZaloPayConnect {
 				logger.error(e.getMessage(), e);
 			}
 		}
+		
+		postRefund(response, payment);
 
 		try {
 			logger.info("[ZaloPay Refund Request] Response Body : {}", objectMapper.writeValueAsString(response));
@@ -352,9 +366,9 @@ public class ZaloPayConnect {
 		case 1:
 			break;
 		case 2:
-			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, "Giao dịch thất bại, vui lòng thử lại sau.");
+			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT, "Giao dịch hoàn thất bại, vui lòng thử lại sau.");
 		default:
-			throw new RestException(ProviderCode.PROVIDER_PENDING_RESULT, "Giao dịch đang xử lý, vui lòng thử lại sau.");
+			throw new RestException(ProviderCode.PROVIDER_PENDING_RESULT, "Giao dịch hoàn đang chờ xử lý, vui lòng kiểm tra lại sau.");
 		}
 		// @formatter:on
 
@@ -370,6 +384,8 @@ public class ZaloPayConnect {
 		requestDto.setTimestamp(new Date().getTime());
 		requestDto.setMac(getMac(requestDto));
 
+		preRetrieveRefund(requestDto);
+		
 		try {
 			logger.info("[ZaloPay Retrieve Refund] Request Url  : {}", url);
 			logger.info("[ZaloPay Retrieve Refund] Request Body : {}", objectMapper.writeValueAsString(requestDto));
@@ -419,6 +435,8 @@ public class ZaloPayConnect {
 				logger.error(e.getMessage(), e);
 			}
 		}
+		
+		postRetrieveRefund(response);
 
 		try {
 			logger.info("[ZaloPay Retrieve Refund] Response Body : {}", objectMapper.writeValueAsString(response));
@@ -450,6 +468,11 @@ public class ZaloPayConnect {
 		} catch (Exception e) {
 			return false;
 		}
+	}
+	
+	public boolean verifyIpnData(ZaloPayIpnData ipnData, Order order, Payment payment) {
+		AssertUtil.isTrue(ipnData.getAmount() == payment.getAmount(), "[ZaloPay] Số tiền không khớp, vui lòng kiểm tra lại.");
+		return true;
 	}
 
 	public String getRefId(Payment payment) {
@@ -512,6 +535,39 @@ public class ZaloPayConnect {
 						)
 				);
 		// @formatter:on
+	}
+
+	// ------------------ TESTING ------------------
+	protected void preAuthorize(ZaloPayOrderRequest requestDto, Payment payment) {
+
+	}
+
+	protected void postAuthorize(ZaloPayOrderResponse response, Payment payment) {
+
+	}
+
+	protected void preRetrieve(ZaloPayRetrieveRequest requestDto, Payment payment) {
+
+	}
+
+	protected void postRetrieve(ZaloPayRetrieveResponse response, Payment payment) {
+
+	}
+
+	protected void preRefund(ZaloPayRefundRequest requestDto, Payment payment) {
+
+	}
+
+	protected void postRefund(ZaloPayRefundResponse response, Payment payment) {
+
+	}
+
+	protected void preRetrieveRefund(ZaloPayRetrieveRefundRequest requestDto) {
+
+	}
+
+	protected void postRetrieveRefund(ZaloPayRetrieveRefundResponse response) {
+
 	}
 
 }

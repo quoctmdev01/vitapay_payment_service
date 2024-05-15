@@ -72,6 +72,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 			qrCodeResource = qrCodeResourceService.findQRCodeResource(payment.getId(), request.getResourceId()).orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy payment với mapping id và resource id."));
 			coreChannel = coreChannelFactory.createCoreChannel(order);
 			coreChannel.setTransaction(parentTransaction);
+			coreChannel.setPayment(payment);
 			emoneyServiceClient.verifyChecksumIPN(request, qrCodeResource);
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
@@ -281,7 +282,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 		return Command.withName("Request Refund Tự Động.").command(() -> {
 			try {
 				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), coreChannel);
-				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), coreChannel);
+//				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), coreChannel);
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
 			}

@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import vn.paytech.payment.common.JCode.CommonCode;
@@ -24,10 +25,16 @@ public class ZaloPayRefundExecutor extends DefaultRefundExecutor {
 	private static final Logger logger = LoggerFactory.getLogger(DefaultRefundExecutor.class);
 
 	@Autowired
-	private ZaloPayConnect zaloPayConnect;
+	protected ZaloPayConnect zaloPayConnect;
 
 	@Autowired
-	private PaymentService paymentService;
+	protected PaymentService paymentService;
+
+	@Value("${outbox.refund.retrieve.zalopay.enable:false}")
+	protected boolean enableAutoRetrieve;
+
+	@Value("${outbox.refund.enable:false}")
+	protected boolean enableOutboxRefundRetrieve;
 
 	@Override
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
@@ -71,10 +78,15 @@ public class ZaloPayRefundExecutor extends DefaultRefundExecutor {
 		});
 		// @formatter:on
 	}
-	
+
 	@Override
 	protected String generateRefundRequestId(TransactionRefundRequest refundRequest) {
 		return zaloPayConnect.generateRefundRequestId(refundRequest.getId());
+	}
+
+	@Override
+	protected boolean enableAutoRetrieveRefund() {
+		return enableAutoRetrieve && enableOutboxRefundRetrieve;
 	}
 
 }

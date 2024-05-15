@@ -14,6 +14,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import brave.Tracer;
 import vn.paytech.payment.client.InvoiceServiceClient;
 import vn.paytech.payment.client.VcmsServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
@@ -21,6 +24,7 @@ import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
 import vn.paytech.payment.common.JCode.WalletCode;
 import vn.paytech.payment.common.JConstants.FeeType;
+import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.common.JConstants.TransactionRefundOperation;
 import vn.paytech.payment.common.JConstants.TransactionRefundScope;
 import vn.paytech.payment.common.JConstants.TransactionRefundStatus;
@@ -29,14 +33,17 @@ import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.common.JConstants.TransferType;
 import vn.paytech.payment.entity.Order;
+import vn.paytech.payment.entity.RetrieveRefundOutboxEvent;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.Rest;
+import vn.paytech.payment.outbox.refund.RetrieveRefundOutboxData;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.OrderService;
+import vn.paytech.payment.service.RetrieveRefundOutboxEventService;
 import vn.paytech.payment.service.TransactionRefundRequestService;
 import vn.paytech.payment.service.TransactionService;
 import vn.paytech.payment.service.command.Command;
@@ -79,6 +86,9 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	protected InvoiceServiceClient invoiceServiceClient;
 
 	@Autowired
+	protected RetrieveRefundOutboxEventService retrieveRefundOutboxEventService;
+
+	@Autowired
 	protected PaymentCommander paymentCommander;
 
 	@Autowired
@@ -86,6 +96,12 @@ public class DefaultRefundExecutor implements RefundExecutor {
 
 	@Autowired
 	protected ProductRefundConfigFactory productRefundConfigFactory;
+
+	@Autowired
+	protected Tracer tracer;
+
+	@Autowired
+	protected ObjectMapper mapper;
 
 	// --------------------- CORE ---------------------
 
@@ -183,8 +199,10 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			logger.info("[CONFIRMED] TransactionRefundRequest[{}]", refundRequest.getId());
 			// @formatter:off - Hủy hóa đơn sang nhà cung cấp
 			refundRequest.setRefundRequestId(generateRefundRequestId(refundRequest));
+			RetrieveRefundOutboxEvent outboxEvent = createOutboxEvent(refundRequest);
 			commandExecutorService.transactionalExecute(
 					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
+					doPersistOutboxEvent(outboxEvent),
 					doPersistTransactionRefundRequest(refundRequest)
 			);
 			
@@ -198,6 +216,10 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				);
 				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy qua Bank thất bại, " + e.getMessage());
 			}
+			
+			commandExecutorService.transactionalAsyncExecute(
+					doDeleteOutboxEvent(outboxEvent)
+			);
 			
 			commandExecutorService.transactionalExecute(
 					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.WAITING_APPROVE)
@@ -487,6 +509,33 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	protected String generateRefundRequestId(TransactionRefundRequest refundRequest) {
 		return refundRequest.getId();
 	}
+
+	protected RetrieveRefundOutboxEvent createOutboxEvent(TransactionRefundRequest refundRequest) {
+		// @formatter:off
+		if(enableAutoRetrieveRefund()) {
+			try {
+				Date date = new Date();
+				RetrieveRefundOutboxEvent outboxEvent = 
+						RetrieveRefundOutboxEvent.builder()
+							.id(CommonUtils.getNumericUUID())
+							.traceId(tracer.currentSpan().context().traceIdString())
+							.status(OutboxEventStatus.PENDING)
+							.data(mapper.writeValueAsString(RetrieveRefundOutboxData.builder().id(refundRequest.getId()).build()))
+							.createdTime(date)
+							.updatedTime(date)
+							.build();
+				return outboxEvent;
+			} catch (Exception e) {
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Hệ thống đang bận, vui lòng thử lại sau.");
+			}
+		}
+		return null;
+		// @formatter:on
+	}
+
+	protected boolean enableAutoRetrieveRefund() {
+		return false;
+	}
 	
 	// --------------------- COMMAND ---------------------
 
@@ -774,5 +823,21 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			return null;
 		});
 		// @formatter:on
+	}
+
+	protected NamedCommand<Void> doPersistOutboxEvent(RetrieveRefundOutboxEvent outboxEvent) {
+		// @formatter:off
+		return outboxEvent != null ? Command.withName("Persist RetrieveRefundOutboxEvent[" + outboxEvent.getId() + "]").command(() -> {
+			retrieveRefundOutboxEventService.save(outboxEvent);
+			return null;
+		}) : Command.skip("Persist RetrieveRefundOutboxEvent");
+		// @formatter:on
+	}
+	
+	protected NamedCommand<Void> doDeleteOutboxEvent(RetrieveRefundOutboxEvent outboxEvent) {
+		return outboxEvent != null ? Command.withName("Delete RetrieveRefundOutboxEvent[" + outboxEvent.getId() + "]").command(() -> {
+			retrieveRefundOutboxEventService.deleteOutboxEvent(outboxEvent.getId());
+			return null;
+		}) : Command.skip("Delete RetrieveRefundOutboxEvent");
 	}
 }
