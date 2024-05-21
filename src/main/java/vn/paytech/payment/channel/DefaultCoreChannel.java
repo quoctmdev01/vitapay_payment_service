@@ -42,6 +42,7 @@ import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.PromotionStatus;
 import vn.paytech.payment.config.LoggingInterceptor;
 import vn.paytech.payment.entity.Merchant;
+import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.Promotion;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.TransactionBean;
