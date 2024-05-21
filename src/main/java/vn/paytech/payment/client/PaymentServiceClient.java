@@ -123,7 +123,7 @@ public class PaymentServiceClient extends BaseServiceClient {
 	
 	public TemplateMerchantMapping getHighestPriorityMappingMerchant(String channel, LocalDateTime time) {
 		List<TemplateMerchantMapping> templateMerchantMapping = templateMerchantMappingService
-				.findByMerchantNameAndStartTimeBeforeAndEndTimeAfter(channel.toUpperCase(), time, time);
+				.findByMerchantNameAndStartTimeBeforeAndEndTimeAfter(channel.trim().toUpperCase(), time, time);
 		
 		if(templateMerchantMapping.size() < 1) {
 			log.info("Không tìm thấy bất kỳ template_merchant_mapping trong db | channel: {} | time: {}", channel.toUpperCase(), time);

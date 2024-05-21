@@ -32,10 +32,10 @@ public class SavedTokenVO {
 	private String token;
 	private TokenType tokenType;
 	private Date createDate;
-	
+
 	@JsonIgnore
 	private boolean result;
-	
+
 	public SavedTokenVO(boolean result) {
 		this.result = result;
 	}
