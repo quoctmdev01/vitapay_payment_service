@@ -3,8 +3,6 @@ package vn.paytech.payment.service.facade.fee.impl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import vn.paytech.payment.channel.CoreChannel;
-import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.io.fee.CalculatePaymentFeeRequest;
@@ -19,12 +17,9 @@ public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
 
 	@Autowired
 	protected OrderService orderService;
-	
+
 	@Autowired
 	protected OrderRequestAuthenticatorService orderRequestAuthenticatorService;
-	
-	@Autowired
-	protected CoreChannelFactory coreChannelFactory;
 
 	@Autowired
 	private CommonPaymentFeeCalculator commonPaymentFeeCalculator;
@@ -34,8 +29,7 @@ public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
 		// @formatter:off
 		Order order = orderService.findById(request.getOrderId());
 		orderRequestAuthenticatorService.validateRequest(order, request.getOrderKey());
-		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(order);
-		return getPaymentFeeCalculator(request.getPaymentMethod()).calculateFee(order.getAmount(), coreChannel.getCorePromotion().calculatePromotionAmount(), request.getMethod(), order.getChannel());
+		return getPaymentFeeCalculator(request.getPaymentMethod()).calculateFee(order.getAmount(), 0l, request.getMethod(), order.getChannel());
 		// @formatter:on
 	}
 
