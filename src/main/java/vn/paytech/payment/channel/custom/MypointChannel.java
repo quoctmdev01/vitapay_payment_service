@@ -168,6 +168,7 @@ public class MypointChannel extends DefaultCoreChannel {
 			request.setFee(String.valueOf(Optional.ofNullable(transaction.getFee()).orElse(0l)));
 			if (payment != null) {
 				request.setBankAccountName(payment.getBankAccountName());
+				request.setBankAccountNumber(payment.getBankAccountNumber());
 				request.setBank_code(payment.getBankCode());
 				request.setCardNumber(payment.getCardNumber());
 				request.setCardBrand(payment.getCardBrand());

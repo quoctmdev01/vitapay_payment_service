@@ -40,6 +40,10 @@ public class MyPointProductPaymentRequest {
 	private String bankAccountName;
 	
 	@JsonInclude(Include.NON_NULL)
+	@JsonProperty("bank_account_number")
+	private String bankAccountNumber;
+	
+	@JsonInclude(Include.NON_NULL)
 	@JsonProperty("card_number")
 	private String cardNumber;
 	
