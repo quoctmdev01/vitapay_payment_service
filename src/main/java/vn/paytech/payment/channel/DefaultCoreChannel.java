@@ -145,7 +145,7 @@ public class DefaultCoreChannel extends CoreChannel {
 						.card(
 							Optional.ofNullable(payment) 
 								.map(Payment::getMethod)
-								.filter(method -> method.equals(Method.CARD.name()) || method.equals(Method.CARD.name()))
+								.filter(Method.CARD.name()::equals)
 								.map(method -> IpnCard.builder()
 									.nameOnCard(payment.getBankAccountName())
 									.cardNumber(payment.getCardNumber())
