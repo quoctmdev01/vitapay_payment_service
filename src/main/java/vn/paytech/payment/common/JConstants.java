@@ -269,7 +269,7 @@ public class JConstants {
 
 	public static enum Method {
 		FORM("Form input"), WEB("WebPay"), WALLET("Wallet"), CARD("CARD"), QRCODE_VA("QRCODE_VA"),
-		INTERNATIONAL_CARD("INTERNATIONAL_CARD"), ZALOPAY("ZALOPAY");
+		INTERNATIONAL_CARD("INTERNATIONAL_CARD"), DOMESTIC_BANK_ACCOUNT_NUMBER("DOMESTIC_BANK_ACCOUNT_NUMBER"), ZALOPAY("ZALOPAY");
 
 		public final String value;
 
