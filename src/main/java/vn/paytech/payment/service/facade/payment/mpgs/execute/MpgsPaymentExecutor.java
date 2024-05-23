@@ -68,12 +68,9 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 
 	protected final MpgsConnect mpgsConnect;
 	protected final MpgsPaymentOutboxEventService mpgsPaymentOutboxEventService;
-	
+
 	protected final Tracer tracer;
 	protected final ObjectMapper mapper;
-
-	@Value("${socket-service.redirectUrl}")
-	protected String redirectUrl;
 
 	@Value("${mpgs.auth.subMerchant.enable:true}")
 	protected boolean enableSubmerchant;
@@ -122,15 +119,7 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 			outboxEventFuture = commandExecutorService.supplyAsync(doPersistMpgsPaymentOutboxEvent(payment, ipnResult.getAuthenticationScheme(), CommonUtils.getNumericUUID()));
 		} catch (RestException e) {
 			logger.error(e.getMessage(), e);
-			return socketServiceClient.generateRedirectUrl(
-					Optional.ofNullable(coreChannel).flatMap(c -> Optional.of(c.getConfig().isEnablePostPaymentRedirect())).orElse(false) ? order.getBackUrl() : redirectUrl,
-					PaymentResultCode.PENDING, 
-					"Giao dịch đang được xử lý.", 
-					order, 
-					parentTransaction.getId(),
-					payment.getAmount(), 
-					payment.getMethod()
-			);
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.");
 		}
 		// @formatter:on
 
@@ -161,15 +150,7 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED),
 					doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
 			);
-			return socketServiceClient.generateRedirectUrl(
-					coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : redirectUrl, 
-					PaymentResultCode.FAILED,
-					"Giao dịch thất bại.", 
-					order,
-					parentTransaction.getId(), 
-					payment.getAmount(),
-					payment.getMethod()
-			);
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, "Giao dịch thất bại.");
 		} catch (PaymentReviewException e) {
 			logger.error(e.getMessage(), e);
 			commandExecutorService.transactionalExecute(
@@ -181,26 +162,10 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 					invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), parentTransaction, order),
 					doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
 			);
-			return socketServiceClient.generateRedirectUrl(
-					coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : redirectUrl, 
-							PaymentResultCode.PENDING,
-							"Giao dịch đang được xử lý.", 
-							order,
-							parentTransaction.getId(), 
-							payment.getAmount(),
-							payment.getMethod()
-					);
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.");
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
-			return socketServiceClient.generateRedirectUrl(
-					Optional.ofNullable(coreChannel).flatMap(c -> Optional.of(c.getConfig().isEnablePostPaymentRedirect())).orElse(false) ? order.getBackUrl() : redirectUrl,
-					PaymentResultCode.PENDING, 
-					"Giao dịch đang được xử lý.", 
-					order, 
-					parentTransaction.getId(),
-					payment.getAmount(), 
-					payment.getMethod()
-			);
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.");
 		}
 		// @formatter:on
 
@@ -214,10 +179,7 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 		// @formatter:on
 
 		// @formatter:on
-		return socketServiceClient.generateRedirectUrl(
-				coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getReturnUrl() : redirectUrl,
-				PaymentResultCode.OK, "Giao dịch thành công.", order, parentTransaction.getId(), payment.getAmount(),
-				payment.getMethod());
+		return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.");
 	}
 
 	/**

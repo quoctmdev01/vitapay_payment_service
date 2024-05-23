@@ -62,9 +62,6 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 	protected final NapasPaymentService napasPaymentService;
 	protected final NapasPaymentOutboxEventService napasPaymentOutboxEventService;
 
-	@Value("${socket-service.redirectUrl}")
-	private String redirectUrl;
-
 	@Value("${napas.selfVerify:true}")
 	protected boolean enableSelfVerify;
 
@@ -126,13 +123,8 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 			// @formatter:on
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
-			return socketServiceClient.generateRedirectUrl(
-					Optional.ofNullable(coreChannel)
-							.flatMap(c -> Optional.of(c.getConfig().isEnablePostPaymentRedirect())).orElse(false)
-									? order.getBackUrl()
-									: redirectUrl,
-					PaymentResultCode.PENDING, "Giao dịch đang được xử lý.", order, parentTransaction.getId(),
-					payment.getAmount(), payment.getMethod());
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING,
+					"Giao dịch đang được xử lý.");
 		}
 
 		CompletableFuture<CardToken> encryptTokenFuture = CompletableFuture.completedFuture(null);
@@ -161,18 +153,12 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED),
 					doDeleteNapasPaymentOutboxEvent(outboxEventFuture)
 			);
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, Optional.ofNullable(ipnData.getMessage()).orElse("Giao dịch thất bại."), StringUtils.hasText(ipnData.getMessage()));
 			// @formatter:on
-			return socketServiceClient.generateRedirectUrl(
-					coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : redirectUrl,
-					PaymentResultCode.FAILED, Optional.ofNullable(ipnData.getMessage()).orElse("Giao dịch thất bại."),
-					order, parentTransaction.getId(), payment.getAmount(), payment.getMethod(),
-					StringUtils.hasText(ipnData.getMessage()));
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
-			return socketServiceClient.generateRedirectUrl(
-					coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : redirectUrl,
-					PaymentResultCode.PENDING, "Giao dịch đang được xử lý.", order, parentTransaction.getId(),
-					payment.getAmount(), payment.getMethod());
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING,
+					"Giao dịch đang được xử lý.");
 		}
 
 		try {
@@ -194,10 +180,7 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 		// PAY BILL
 		payBill(payment, invoices, coreChannel);
 
-		return socketServiceClient.generateRedirectUrl(
-				coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getReturnUrl() : redirectUrl,
-				PaymentResultCode.OK, "Giao dịch thành công.", order, parentTransaction.getId(), payment.getAmount(),
-				payment.getMethod());
+		return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.");
 	}
 
 	/**
