@@ -85,30 +85,12 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 		switch (resultData.getStatus()) {
 		// SUCCESS
 		case 1:
-			return socketServiceClient.generateRedirectUrl(
-					Optional.ofNullable(coreChannel)
-							.filter(c -> c.getConfig().isEnablePostPaymentRedirect())
-							.map(CoreChannel::getOrder)
-							.map(Order::getBackUrl)
-							.orElse(DEFAULT_REDIRECT_URL),
-					PaymentResultCode.OK, "Giao dịch thành công.", order, payment.getId(), payment.getAmount(), payment.getMethod());
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.");
 		case -49:
-			return socketServiceClient.generateRedirectUrl(
-					Optional.ofNullable(coreChannel)
-							.filter(c -> c.getConfig().isEnablePostPaymentRedirect())
-							.map(CoreChannel::getOrder)
-							.map(Order::getReturnUrl)
-							.orElse(DEFAULT_REDIRECT_URL),
-					PaymentResultCode.FAILED, Optional.ofNullable(getMessage(resultData.getStatus())).orElse( "Giao dịch thất bại."), order, payment.getId(), payment.getAmount(), payment.getMethod(), true);
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, Optional.ofNullable(getMessage(resultData.getStatus())).orElse("Giao dịch thất bại."));
 		// PENDING
 		default:
-			return socketServiceClient.generateRedirectUrl(
-					Optional.ofNullable(coreChannel)
-							.filter(c -> c.getConfig().isEnablePostPaymentRedirect())
-							.map(CoreChannel::getOrder)
-							.map(Order::getReturnUrl)
-							.orElse(DEFAULT_REDIRECT_URL),
-					PaymentResultCode.PENDING, "Giao dịch đang được xử lý.", order, payment.getId(), payment.getAmount(), payment.getMethod());
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.");
 		}
 		// @formatter:on
 	}
@@ -177,9 +159,13 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 			payment.setTransTime(Optional.of(ipnData).map(ZaloPayIpnData::getAppTime).map(Date::new).orElseThrow(() -> new RestException(ProviderCode.PROVIDER_RESPONSE_ERROR, "Không thể thấy Trans Time ZaloPay")));
 			invoices = executePayment(order, payment, parentTransaction, childTransactions);
 		} catch (Exception e) {
+			commandExecutorService.asyncExecute(
+					doRedirectUser(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang chờ xử lý.")
+			);
 			logger.error(e.getMessage(), e);
 			return;
 		}
+		// @formatter:on
 		
 		// @formatter:off - Ipn & Pay Bill
 		commandExecutorService.transactionalAsyncExecute(
@@ -188,7 +174,7 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 		);
 		
 		commandExecutorService.asyncExecute(
-				doRedirectUser(order, payment)
+				doRedirectUser(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.")
 		);
 		
 		payBill(payment, invoices, coreChannel);
@@ -218,13 +204,6 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 	protected NamedCommand<Void> doDeleteZaloPayPaymentOutboxEvent(ZaloPayPaymentOutboxEvent outboxEvent) {
 		return Command.withName("Delete ZaloPayPaymentOutboxEven[" + outboxEvent.getId() + "]").command(() -> {
 			zaloPayPaymentOutboxEventService.deleteOutboxEvent(outboxEvent.getId());
-			return null;
-		});
-	}
-	
-	protected NamedCommand<Void> doRedirectUser(Order order, Payment payment) {
-		return Command.withName("Redirect ZaloPay : Order[" + order.getId() + "], Payment[" + payment.getId() +"]").command(() -> {
-			socketServiceClient.redirectUser(PaymentResultCode.OK, "Thành công", order, payment.getId(), payment.getAmount(), payment.getMethod());
 			return null;
 		});
 	}
