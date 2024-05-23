@@ -63,6 +63,7 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 
 	public String result(ZaloPayResultData resultData) throws Exception {
 		Order order = null;
+		Transaction transaction = null;
 		Payment payment = null;
 		CoreChannel coreChannel = null;
 
@@ -71,10 +72,12 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 			logger.info("[ZaloPay] Redirect Data : {}", resultData);
 			AssertUtil.isTrue(validator.validate(resultData).isEmpty(), "ZaloPay Redirect Params Not Valid");
 			payment = paymentService.findById(resultData.getId());
+			transaction = transactionService.findById(payment.getId());
 			order = orderService.findById(payment.getOrderId());
 			coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
 			coreChannel.setOrder(order);
 			coreChannel.setPayment(payment);
+			coreChannel.setTransaction(transaction);
 			// @formatter:on
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
