@@ -225,6 +225,8 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 			commandExecutorService.asyncExecute(
 					doCreateRequestRefund(invalidPayment, order, coreChannel)
 			);
+			coreChannel.setTransaction(invalidTransaction);
+			coreChannel.setPayment(invalidPayment);
 			// @formatter:on
 		} catch (FailureResultRestException e) {
 			throw new RestException(WalletCode.DUPLICATE_REQUEST);
