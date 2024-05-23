@@ -15,6 +15,8 @@ public class ProductRefundConfigFactory {
 	public RefundValidatorConfig getRefundValidatorConfig(String providerCode) {
 		switch (providerCode.toUpperCase()) {
 		case "TOPUP":
+		case "VOUCHER":
+		case "EVOUCHER":
 			return topupRefundValidatorConfig;
 		}
 		return commonRefundValidatorConfig;
