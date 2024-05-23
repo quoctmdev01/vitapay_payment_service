@@ -150,7 +150,7 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 				doPersistZaloPayPaymentOutboxEvent(outboxEvent)
 		);
 		// @formatter:on
-		return zaloPayConnect.authorize(payment, outboxEvent);
+		return zaloPayConnect.authorize(payment, coreChannel.getConfig(), outboxEvent);
 	}
 
 	protected Transaction createMerchantFeeTransaction(Order order, Transaction parentTransaction,
