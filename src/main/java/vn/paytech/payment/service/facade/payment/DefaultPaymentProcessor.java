@@ -19,6 +19,7 @@ import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.client.SocketServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.common.JCode.PaymentResultCode;
 import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
 import vn.paytech.payment.entity.Invoice;
@@ -169,6 +170,20 @@ public class DefaultPaymentProcessor {
 				logger.info(e.getMessage(), e);
 				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " approve xảy ra lỗi.");
 			}
+			return null;
+		});
+		// @formatter:on
+	}
+
+	protected NamedCommand<Void> doRedirectUser(CoreChannel coreChannel, PaymentResultCode resultCode, String message) {
+		return doRedirectUser(coreChannel, resultCode, message, false);
+	}
+
+	protected NamedCommand<Void> doRedirectUser(CoreChannel coreChannel, PaymentResultCode resultCode, String message,
+			boolean forceMessage) {
+		// @formatter:off
+		return Command.withName("Redirect User : Result[" + resultCode.name() + "]").command(() -> {
+			socketServiceClient.redirectUser(coreChannel, PaymentResultCode.OK, "Thành công", forceMessage);
 			return null;
 		});
 		// @formatter:on

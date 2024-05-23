@@ -88,19 +88,19 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 			logger.error(e.getMessage(), e);
 			recordMistakenPayment(request, order, payment, parentTransaction, e.getPaymentStatus(), coreChannel, e.getMessage());
 			commandExecutorService.asyncExecute(
-					doRedirectClient(e.getPaymentResultCode(), e.getMessage(), order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
+					doRedirectClient(coreChannel, e.getPaymentResultCode(), e.getMessage())
 			);
 			return new EmoneyIpnResponse(e.getEmoneyIpnResponse(), e.getEmoneyIpnResponse().name());
 		} catch (EmoneyQrCodeException e) {
 			logger.error(e.getMessage(), e);
 			commandExecutorService.asyncExecute(
-					doRedirectClient(e.getPaymentResultCode(), e.getMessage(), order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
+					doRedirectClient(coreChannel, e.getPaymentResultCode(), e.getMessage())
 			);
 			return new EmoneyIpnResponse(e.getEmoneyIpnResponse(), e.getEmoneyIpnResponse().name());
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
 			commandExecutorService.asyncExecute(
-					doRedirectClient(PaymentResultCode.PENDING, "Hệ thống đang bận, hãy thử lại sau.", order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
+					doRedirectClient(coreChannel, PaymentResultCode.PENDING, "Hệ thống đang bận, hãy thử lại sau.")
 			);
 			return new EmoneyIpnResponse(EmoneyIpnResponseCode.BUS, EmoneyIpnResponseCode.BUS.name());
 		}
@@ -109,7 +109,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 		// @formatter:off - Gạch nợ
 		// Điều hướng user
 		commandExecutorService.asyncExecute(
-				doRedirectClient(PaymentResultCode.OK, "Thanh toán thành công.", order, parentTransaction.getId(), request.getAmount(), payment.getMethod())
+				doRedirectClient(coreChannel, PaymentResultCode.OK, "Thanh toán thành công.")
 		);
 		// Ipn
 		commandExecutorService.asyncExecute(doIpn(coreChannel));
@@ -264,11 +264,10 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	/**
 	 * Chuyển hướng user
 	 */
-	private NamedCommand<Void> doRedirectClient(PaymentResultCode resultCode, String message, Order order,
-			String transactionId, long amount, String method) {
+	private NamedCommand<Void> doRedirectClient(CoreChannel coreChannel, PaymentResultCode resultCode, String message) {
 		// @formatter:off
 		return Command.withName("Request socket service.").command(() -> {
-			socketServiceClient.redirectUser(resultCode, message, order, transactionId, amount, method);
+			socketServiceClient.redirectUser(coreChannel, resultCode, message, false);
 			return null;
 		});
 		// @formatter:on

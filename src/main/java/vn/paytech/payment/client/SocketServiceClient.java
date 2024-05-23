@@ -1,5 +1,7 @@
 package vn.paytech.payment.client;
 
+import java.util.Optional;
+
 import org.apache.commons.codec.digest.DigestUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,8 +21,10 @@ import org.springframework.web.util.UriComponentsBuilder;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
 import vn.paytech.payment.entity.Order;
+import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.io.Rest;
 import vn.paytech.payment.io.socket.RedirectRequest;
 import vn.paytech.payment.io.socket.RedirectRequestData;
@@ -53,16 +57,27 @@ public class SocketServiceClient extends BaseServiceClient {
 		super(restTemplate, env, mapper);
 	}
 
-	public Rest<?> redirectUser(PaymentResultCode resultCode, String message, Order order, String transactionId,
-			long amount, String method) {
-		return redirectUser(resultCode, message, order, transactionId, amount, method, false);
+	// --------------- REDIRECT ---------------
+	// @formatter:off
+	public Rest<?> redirectUser(CoreChannel coreChannel, PaymentResultCode resultCode, String message) {
+		return redirectUser(coreChannel, resultCode, message, false);
 	}
+	
+	public Rest<?> redirectUser(CoreChannel coreChannel, PaymentResultCode resultCode, String message, boolean forceMessage) {
+		return redirectUser(
+				Optional.ofNullable(coreChannel).filter(c -> c.getConfig().isEnablePostPaymentRedirect())
+						.map(CoreChannel::getOrder)
+						.map(order -> resultCode == PaymentResultCode.OK ? order.getReturnUrl() : order.getBackUrl())
+						.orElse(
+							generateRedirectUrl(redirectUrl, resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l), coreChannel.getTransaction().getMethod(), forceMessage)
+						),
+				coreChannel.getOrder());
+	}
+	// @formatter:on
 
-	public Rest<?> redirectUser(PaymentResultCode resultCode, String message, Order order, String transactionId,
-			long amount, String method, boolean forceMessage) {
+	protected Rest<?> redirectUser(String destinationUrl, Order order) {
 		Rest<?> response = null;
 		String responseStr = null;
-		String rdrUrl = generateRedirectUrl(resultCode, message, order, transactionId, amount, method, forceMessage);
 
 		String target = String.format("%s_%s_%s", "VITAPAY_WEBVIEW", order.getChannel(), order.getId());
 		String requestId = CommonUtils.getNumericUUID();
@@ -73,7 +88,7 @@ public class SocketServiceClient extends BaseServiceClient {
 		headers.add("channel", channel);
 		headers.add("signature", signature);
 		HttpEntity<RedirectRequest> requestEntity = new HttpEntity<>(
-				new RedirectRequest("REDIRECT", new RedirectRequestData(order, rdrUrl)), headers);
+				new RedirectRequest("REDIRECT", new RedirectRequestData(order, destinationUrl)), headers);
 
 		String url = String.format("%s/v1/socket/send-message/%s", baseUrl, target);
 
@@ -131,24 +146,24 @@ public class SocketServiceClient extends BaseServiceClient {
 		return response;
 	}
 
-	private String generateChecksum(String data) {
-		return DigestUtils.md5Hex(data);
-	}
+	// --------------- GENERATE URL ---------------
 
 	// @formatter:off
-	public String generateRedirectUrl(PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method) {
-		return generateRedirectUrl(redirectUrl, resultCode, message, order, transactionId, amount, method, false);
+	public String generateRedirectUrl(CoreChannel coreChannel, PaymentResultCode resultCode, String message) {
+		return generateRedirectUrl(coreChannel, resultCode, message, false);
 	}
 	
-	public String generateRedirectUrl(PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method, boolean forceMessage) {
-		return generateRedirectUrl(redirectUrl, resultCode, message, order, transactionId, amount, method, forceMessage);
+	public String generateRedirectUrl(CoreChannel coreChannel, PaymentResultCode resultCode, String message, boolean forceMessage) {
+		return Optional.ofNullable(coreChannel)
+					.filter(c -> c.getConfig().isEnablePostPaymentRedirect())
+					.map(CoreChannel::getOrder)
+					.map(order -> resultCode == PaymentResultCode.OK ? order.getReturnUrl() : order.getBackUrl())
+					.orElse(
+							generateRedirectUrl(redirectUrl, resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l), coreChannel.getTransaction().getMethod(), forceMessage)
+					);
 	}
-	
-	public String generateRedirectUrl(String url, PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method) {
-		return generateRedirectUrl(url, resultCode, message, order, transactionId, amount, method, false);
-	}
-	
-	public String generateRedirectUrl(String url, PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method, boolean forceMessage) {
+
+	protected String generateRedirectUrl(String url, PaymentResultCode resultCode, String message, Order order, String transactionId, long amount, String method, boolean forceMessage) {
 		return UriComponentsBuilder.fromHttpUrl(url)
 				.queryParam("code", resultCode.getCode())
 				.queryParam("message", message)
@@ -176,5 +191,9 @@ public class SocketServiceClient extends BaseServiceClient {
 				.toUriString();
 	}
 	// @formatter:on
+
+	private String generateChecksum(String data) {
+		return DigestUtils.md5Hex(data);
+	}
 
 }

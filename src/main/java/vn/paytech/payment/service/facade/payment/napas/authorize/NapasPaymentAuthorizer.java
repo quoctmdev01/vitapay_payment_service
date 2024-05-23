@@ -87,9 +87,6 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 	@Value("${napas.authorize.htmlForm.prefix:napas_html_form_}")
 	protected String htmlFormRedirectUrlPrefix;
 
-	@Value("${socket-service.redirectUrl}")
-	protected String redirectUrl;
-
 	// ------------------ AUTHORIZE ------------------
 
 	@Override
@@ -367,18 +364,16 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 						.coreChannel(coreChannel)
 						.build()
 				);
-				redirectUrl = socketServiceClient.generateRedirectUrl(
-						coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getReturnUrl() : this.redirectUrl, PaymentResultCode.OK,
-						"Giao dịch thành công.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
+				redirectUrl = socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.");
 			} catch (FailureResultRestException e) {
 				logger.warn(e.getMessage(), e);
-				redirectUrl = socketServiceClient.generateRedirectUrl(PaymentResultCode.FAILED, "Giao dịch thất bại.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
+				redirectUrl = socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, "Giao dịch thất bại.");
 				commandExecutorService.asyncExecute(
 						doUnlockVoucher(coreChannel)
 				);
 			} catch (RestException e) {
 				logger.warn(e.getMessage(), e);
-				redirectUrl = coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : socketServiceClient.generateRedirectUrl(PaymentResultCode.PENDING, "Giao dịch đang được xử lý.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
+				redirectUrl = coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.");
 			}
 		} else {
 			throw new RestException(CommonCode.REQUEST_INVALID, "Giá trị giao dịch không đủ điều kiện với phương thức thanh toán.");
