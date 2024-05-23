@@ -35,6 +35,9 @@ public class ZaloPayOrderRequest {
 	private String embedData;
 
 	private String item;
+	
+	@JsonProperty("sub_app_id")
+	private String subAppId;
 
 	@JsonProperty("callback_url")
 	private String callbackUrl;
