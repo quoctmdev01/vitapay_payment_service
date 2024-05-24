@@ -89,8 +89,8 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 		// SUCCESS
 		case 1:
 			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.");
-		case -49:
-			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, Optional.ofNullable(getMessage(resultData.getStatus())).orElse("Giao dịch thất bại."));
+//		case -49:
+//			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, Optional.ofNullable(getMessage(resultData.getStatus())).orElse("Giao dịch thất bại."));
 		// PENDING
 		default:
 			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.");
