@@ -28,6 +28,8 @@ public abstract class CoreChannel {
 	public abstract CorePromotion getCorePromotion();
 	
 	public abstract boolean isAdmin();
+	
+	public abstract boolean isEnableFreeMinAmountNapas();
 
 	public abstract void doApprove() throws Exception;
 

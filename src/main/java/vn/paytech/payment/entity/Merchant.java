@@ -84,6 +84,8 @@ public class Merchant implements Serializable {
 	private boolean enablePostPaymentRedirect;
 	private boolean enableVoucher;
 	
+	private boolean enableFreeMinAmountNapas;
+	
 	@Enumerated(EnumType.STRING)
 	private MerchantInitType initType;
 	

@@ -412,7 +412,7 @@ public class NapasPaymentAuthorizer implements PaymentAuthorizer {
 						doPersistNapasPayment(napasPayment)
 				);
 			}
-		} else if (enableFreeMinAmount) {
+		} else if (coreChannel.isEnableFreeMinAmountNapas()) {
 			logger.info("[NAPAS FREE PAYMENT] Payment <= MinAmount[{}] & Enable Free MinAmount.", minAmount);
 			try {
 				napasPaymentExecutor.selfExecutePayment(

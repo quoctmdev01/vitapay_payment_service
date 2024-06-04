@@ -161,6 +161,11 @@ public class DefaultCoreChannel extends CoreChannel {
 	}
 
 	@Override
+	public boolean isEnableFreeMinAmountNapas() {
+		return config.isEnableFreeMinAmountNapas();
+	}
+	
+	@Override
 	public boolean isAdmin() {
 		return false;
 	}
