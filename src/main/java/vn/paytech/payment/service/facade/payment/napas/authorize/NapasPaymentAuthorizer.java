@@ -440,7 +440,7 @@ public class NapasPaymentAuthorizer implements PaymentAuthorizer {
 				redirectUrl = coreChannel.getConfig().isEnablePostPaymentRedirect() ? order.getBackUrl() : socketServiceClient.generateRedirectUrl(PaymentResultCode.PENDING, "Giao dịch đang được xử lý.", order, parentTransaction.getId(), payment.getAmount(), payment.getMethod());
 			}
 		} else {
-			throw new RestException(CommonCode.REQUEST_INVALID, "Giá trị giao dịch không đủ điều kiện với phương thức thanh toán.");
+			throw new RestException(CommonCode.REQUEST_INVALID, "Tổng tiền thanh toán dưới 2000đ vui lòng chọn phương thức thanh toán khác.");
 		}
 		// @formatter:on
 
