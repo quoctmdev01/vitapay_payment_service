@@ -76,6 +76,8 @@ public class Order {
 	private String token;
 	private String tokenType;
 	
+	private String memo;
+	
 	private Date createDate;
 	private Date updateDate;
 	

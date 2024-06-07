@@ -239,7 +239,7 @@ public class QrCodePaymentAuthorizer {
 		qrCodeResource.setResourceId(emoneyPrefixQrcode + Utils.generateTransactionCode(10));
 		qrCodeResource.setRequestId(requestId);
 		qrCodeResource.setIssuerId(payment.getBankCode().toUpperCase());
-		qrCodeResource.setMemo("");
+		qrCodeResource.setMemo(order.getMemo());
 		qrCodeResource.setIdNo(request.getIdNo());
 		qrCodeResource.setFullname("PAYTECH " + order.getChannel().toUpperCase());
 		qrCodeResource.setEmail(request.getEmail());
