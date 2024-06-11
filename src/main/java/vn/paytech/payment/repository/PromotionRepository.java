@@ -1,5 +1,6 @@
 package vn.paytech.payment.repository;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -29,5 +30,9 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
 	List<Promotion> findByOrderId(String orderId);
 	
 	List<Promotion> findByCodeAndStatus(String code, String status);
+	
+	@Query(value = "SELECT new vn.paytech.payment.entity.Promotion(p.id, p.code, p.serial, p.amount, p.status) FROM Promotion p JOIN p.order o WHERE o.id = :orderId AND p.code IN :codes AND p.status = :status")
+	List<Promotion> findPromotions(String orderId, Collection<String> codes, String status);
+	
 }
 

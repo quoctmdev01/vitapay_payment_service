@@ -17,10 +17,11 @@ public class CommonPaymentFeeCalculator implements FeeCalculator {
 	@Override
 	public CalculateFeeData calculateFee(long amount, long discount, String method, String channel) {
 		// @formatter:off
-		TemplateSettingVO templateSettingVO = paymentServiceClient.getTemplateSettingByChannelAndMethod(method, Math.max(amount - discount, 0), channel);
-		long userFee = getFeeFromTemplateSettingForUser(templateSettingVO, amount);
-		long merchantFee = getFeeFromTemplateSettingForMerchant(templateSettingVO, amount);
-		return new CalculateFeeData(amount, Math.max(amount + userFee - discount, 0), discount, userFee, merchantFee);
+		long paymentAmount = Math.max(amount - discount, 0);
+		TemplateSettingVO templateSettingVO = paymentServiceClient.getTemplateSettingByChannelAndMethod(method, paymentAmount , channel);
+		long userFee = getFeeFromTemplateSettingForUser(templateSettingVO, paymentAmount);
+		long merchantFee = getFeeFromTemplateSettingForMerchant(templateSettingVO, paymentAmount);
+		return new CalculateFeeData(amount, Math.max(paymentAmount + userFee, 0), discount, userFee, merchantFee);
 		// @formatter:on
 	}
 

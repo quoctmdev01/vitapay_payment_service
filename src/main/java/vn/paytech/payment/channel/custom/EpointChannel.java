@@ -171,6 +171,7 @@ public class EpointChannel extends DefaultCoreChannel {
 
 		if (super.payment != null) {
 			params.put("bank_account_name", super.payment.getBankAccountName());
+			params.put("bank_account_number", super.payment.getBankAccountNumber());
 			params.put("card_number", super.payment.getCardNumber());
 			params.put("card_brand", super.payment.getCardBrand());
 			params.put("card_funding_method", super.payment.getCardFundingMethod());

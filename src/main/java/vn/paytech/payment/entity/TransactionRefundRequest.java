@@ -102,6 +102,12 @@ public class TransactionRefundRequest {
 
 	@Column(name = "reload")
 	private int reload;
+	
+	@Column(name = "refund_request_id")
+	private String refundRequestId;
+	
+	@Column(name = "refund_response_id")
+	private String refundResponseId;
 
 	@JsonIgnore
 	@OneToMany

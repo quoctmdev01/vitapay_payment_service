@@ -52,6 +52,7 @@ public class NapasPayment {
 	private String ipnRespTxn;
 	private String username;
 	private String bankAccountName;
+    private String bankAccountNumber;
 	private String cardNumber;
 	private String cardDate;
 	private String method;

@@ -3,13 +3,10 @@ package vn.paytech.payment.service.facade.payment.mpgs.authorize;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Date;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
@@ -19,7 +16,6 @@ import org.springframework.web.util.UriUtils;
 
 import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.channel.CoreChannel;
-import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JConstants;
@@ -29,7 +25,6 @@ import vn.paytech.payment.common.JConstants.FeeType;
 import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
-import vn.paytech.payment.common.JConstants.PromotionStatus;
 import vn.paytech.payment.common.JConstants.Status;
 import vn.paytech.payment.common.JConstants.TokenType;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
@@ -39,30 +34,17 @@ import vn.paytech.payment.entity.CardToken;
 import vn.paytech.payment.entity.Merchant;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
-import vn.paytech.payment.entity.Promotion;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
-import vn.paytech.payment.io.TransactionBean;
 import vn.paytech.payment.io.mpgs.AuthenticatePayerResponseDto;
 import vn.paytech.payment.io.mpgs.MpgsAuthenticationScheme;
-import vn.paytech.payment.io.payment.AuthorizeVO;
+import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
-import vn.paytech.payment.io.promotion.PromotionVO;
-import vn.paytech.payment.io.vitapay.OrderVO;
-import vn.paytech.payment.security.OrderRequestAuthenticatorService;
-import vn.paytech.payment.service.CardTokenService;
-import vn.paytech.payment.service.CommandExecutorService;
-import vn.paytech.payment.service.MerchantService;
-import vn.paytech.payment.service.OrderService;
-import vn.paytech.payment.service.PaymentService;
-import vn.paytech.payment.service.PromotionService;
-import vn.paytech.payment.service.UserService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
-import vn.paytech.payment.service.command.PaymentCommander;
-import vn.paytech.payment.service.facade.fee.PaymentFeeFacade;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
+import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
 import vn.paytech.payment.service.facade.payment.PaymentAuthorizer;
 import vn.paytech.payment.service.facade.payment.mpgs.authorize.io.MpgsAuthorizeCredential;
 import vn.paytech.payment.service.facade.payment.mpgs.connect.MpgsConnect;
@@ -74,23 +56,12 @@ import vn.paytech.payment.utils.CommonUtils;
 
 @Component
 @RequiredArgsConstructor
-public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
+public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements PaymentAuthorizer {
 
 	private static final Logger logger = LoggerFactory.getLogger(MpgsPaymentAuthorizer.class);
 
-	protected final OrderService orderService;
-	protected final PaymentService paymentService;
-	protected final UserService userService;
-	protected final MerchantService merchantService;
-	protected final CardTokenService cardTokenService;
-	protected final PromotionService promotionService;
-	protected final PaymentFeeFacade paymentFeeFacade;
-	protected final OrderRequestAuthenticatorService orderRequestAuthenticatorService;
-	protected final PaymentCommander paymentCommander;
-	protected final CommandExecutorService commandExecutorService;
-	protected final RedisTemplate<String, String> redisTemplate;
 	protected final MpgsConnect mpgsConnect;
-	protected final CoreChannelFactory coreChannelFactory;
+	protected final RedisTemplate<String, String> redisTemplate;
 
 	@Value("${web-order.v1.url}")
 	protected String webUrl;
@@ -107,14 +78,14 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 	// ------------------ INPUT ------------------
 
 	@Override
-	public AuthorizeVO authorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
+	public PaymentAuthorizeResponse authorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
 		return StringUtils.hasText(authorizeRequest.getToken()) ? tokenAuthorize(authorizeRequest)
 				: cardAuthorize(authorizeRequest);
 	}
 
 	// ------------------ CLASSIFY ------------------
 
-	protected AuthorizeVO cardAuthorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
+	protected PaymentAuthorizeResponse cardAuthorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
 		Order order = null;
 		CoreChannel coreChannel = null;
 		CardToken cardToken = new CardToken();
@@ -129,14 +100,14 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 
 		order = orderService.findById(authorizeRequest.getOrderId());
 		orderRequestAuthenticatorService.validateRequest(order, authorizeRequest.getOrderKey());
-		coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
+		coreChannel = coreChannelFactory.createCoreChannel(order);
 
 		Date date = new Date();
 		cardToken.setCustomerId(order.getPayerId());
 		cardToken.setAuthorizationId(BankIssue.MPGS.name());
 		cardToken.setRefId(authorizeRequest.getSessionId());
 		cardToken.setChannel(order.getChannel());
-		cardToken.setBankCode(JConstants.MPGS);
+		cardToken.setBankCode(BankIssue.MPGS.name());
 		cardToken.setBankIssue(BankIssue.MPGS.name());
 		cardToken.setTokenType(TokenType.INTERNATIONAL_CARD_TOKEN);
 		cardToken.setStatus(CardTokenStatus.CREATED);
@@ -149,14 +120,14 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 				.credential(authorizeRequest.getSessionId()).authenticationScheme(MpgsAuthenticationScheme.SESSION)
 				.requireCsc(false).build();
 
-		AuthorizeVO authorizeVO = execute(order, cardToken, coreChannel, mpgsAuthorizeCredential);
+		PaymentAuthorizeResponse authorizeVO = execute(order, cardToken, coreChannel, mpgsAuthorizeCredential);
 
 		commandExecutorService.transactionalExecute(doPersistCardToken(cardToken));
 
 		return authorizeVO;
 	}
 
-	protected AuthorizeVO tokenAuthorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
+	protected PaymentAuthorizeResponse tokenAuthorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
 		// @formatter:off
 		AssertUtil.isTrue(
 				enableMpgsTokenization, 
@@ -171,7 +142,7 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 
 		order = orderService.findById(authorizeRequest.getOrderId());
 		orderRequestAuthenticatorService.validateRequest(order, authorizeRequest.getOrderKey());
-		coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
+		coreChannel = coreChannelFactory.createCoreChannel(order);
 		cardToken = cardTokenService.findById(coreChannel.getAuthenticator().decrypt(authorizeRequest.getToken()))
 				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy token."));
 
@@ -202,7 +173,7 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 
 	// ------------------ MAIN EXECUTE ------------------
 
-	public AuthorizeVO execute(Order order, CardToken cardToken, CoreChannel coreChannel,
+	public PaymentAuthorizeResponse execute(Order order, CardToken cardToken, CoreChannel coreChannel,
 			MpgsAuthorizeCredential authorizeCredential) throws Exception {
 		logger.info("[MPGS] Authorize Request : Order[{}] - Channel[{}] - AuthenticationScheme[{}]", order.getId(),
 				coreChannel.getConfig().getChannel(), authorizeCredential.getAuthenticationScheme());
@@ -212,8 +183,6 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 		User mpgsAccount = null;
 		Merchant merchant = null;
 		Long discountAmount = 0l;
-		CorePromotion corePromotion = null;
-		List<PromotionVO> promotionVOs = null;
 		CalculateFeeData calculatePaymentFee = null;
 		// @formatter:on
 
@@ -225,16 +194,9 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 		// @formatter:on
 
 		// @formatter:off - Init
-		mpgsAccount = userService.findByUserName(JConstants.MPGS.toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
+		mpgsAccount = userService.findByUserName(BankIssue.MPGS.name().toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
 		merchant = enableMpgsSubMerchant ? merchantService.findMerchant(null, coreChannel.getConfig().getChannel(), Status.ACTIVE).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy thông tin merchant.")) : null;
-		corePromotion = coreChannel.getCorePromotion();
-		OrderVO orderVO = new OrderVO();
-		BeanUtils.copyProperties(order, orderVO);
-		corePromotion.setBean(new TransactionBean(orderVO));
-		promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream().map(Promotion::getVO).collect(Collectors.toList());
-		corePromotion.setPromotions(promotionVOs);
-		corePromotion.getBean().setPromotions(promotionVOs);
-		discountAmount = promotionVOs.stream().mapToLong(PromotionVO::getAmount).sum();
+		discountAmount = coreChannel.getCorePromotion().calculatePromotionAmount();
 		calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.INTERNATIONAL_CARD.name(), order.getChannel());
 
 		// Transaction
@@ -337,13 +299,13 @@ public class MpgsPaymentAuthorizer implements PaymentAuthorizer {
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
 			commandExecutorService.asyncExecute(
-					promotionVOs.isEmpty() ? Command.skip("Unlock voucher.") : doUnlockVoucher(corePromotion)
+					doUnlockVoucher(coreChannel )
 			);
 			throw e;
 		}
 		// @formatter:on
 
-		AuthorizeVO authorizeVO = new AuthorizeVO();
+		PaymentAuthorizeResponse authorizeVO = new PaymentAuthorizeResponse();
 		authorizeVO.setId(payment.getId());
 		authorizeVO.setBankCode(payment.getBankCode());
 		authorizeVO.setAmount(parentTransaction.getAmount());

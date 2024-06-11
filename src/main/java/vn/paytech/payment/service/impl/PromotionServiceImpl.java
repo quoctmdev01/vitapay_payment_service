@@ -1,5 +1,6 @@
 package vn.paytech.payment.service.impl;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -107,4 +108,10 @@ public class PromotionServiceImpl implements PromotionService {
 	public List<Promotion> findByCodeAndStatus(String code, String status) {
 		return promotionRepository.findByCodeAndStatus(code, status);
 	}
+	
+	@Override
+	public List<Promotion> findPromotions(String orderId, Collection<String> codes, String status) {
+		return promotionRepository.findPromotions(orderId, codes, status);
+	}
+	
 }

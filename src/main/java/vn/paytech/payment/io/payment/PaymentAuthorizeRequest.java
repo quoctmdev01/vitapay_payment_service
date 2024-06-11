@@ -47,5 +47,7 @@ public class PaymentAuthorizeRequest {
 	private String enviroment;
 
 	private boolean saveCardInfo;
+	
+	private String type;
 
 }

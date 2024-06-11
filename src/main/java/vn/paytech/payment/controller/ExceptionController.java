@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.messaging.handler.annotation.support.MethodArgumentNotValidException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingRequestHeaderException;
@@ -106,12 +107,6 @@ public class ExceptionController extends BaseController {
 		}
 	}
 
-	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-	public final ResponseEntity<Rest<?>> handleHttpRequestMethodNotSupportedExceptions(
-			HttpRequestMethodNotSupportedException ex) throws JsonProcessingException {
-		return response(new Rest<>(CommonCode.REQUEST_INVALID.getCode(), ex.getMessage()), HttpStatus.OK);
-	}
-
 //	@ResponseStatus(HttpStatus.BAD_REQUEST)
 //	@ExceptionHandler(DataIntegrityViolationException.class)
 //	public final ResponseEntity<Rest<?>> handleDataIntegrityViolationException(
@@ -134,6 +129,13 @@ public class ExceptionController extends BaseController {
 			throws IOException {
 		ex.printStackTrace();
 		Rest<?> rest = new Rest<>(CommonCode.REQUEST_INVALID.getCode(), ex.getMessage());
+		return response(rest, HttpStatus.OK);
+	}
+
+	@ResponseStatus(HttpStatus.OK)
+	@ExceptionHandler(value = { HttpMessageNotReadableException.class, HttpRequestMethodNotSupportedException.class })
+	public final ResponseEntity<Rest<?>> handleInvalidRequestException(Exception ex) {
+		Rest<?> rest = new Rest<>(CommonCode.REQUEST_INVALID.getCode(), i18n.msg(CommonCode.REQUEST_INVALID.getCode()));
 		return response(rest, HttpStatus.OK);
 	}
 

@@ -1,7 +1,7 @@
 package vn.paytech.payment.service.facade.fee.impl;
 
-import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Arrays;
+import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -11,7 +11,6 @@ import vn.paytech.payment.common.JConstants.PromotionStatus;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Promotion;
 import vn.paytech.payment.io.fee.CalculatePaymentFeeRequest;
-import vn.paytech.payment.io.promotion.PromotionVO;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.PromotionService;
@@ -24,7 +23,7 @@ public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
 
 	@Autowired
 	protected OrderService orderService;
-	
+
 	@Autowired
 	protected PromotionService promotionService;
 	
@@ -33,15 +32,22 @@ public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
 
 	@Autowired
 	private CommonPaymentFeeCalculator commonPaymentFeeCalculator;
-
+	
 	@Override
 	public CalculateFeeData calculateFee(CalculatePaymentFeeRequest request) {
 		// @formatter:off
 		Order order = orderService.findById(request.getOrderId());
 		orderRequestAuthenticatorService.validateRequest(order, request.getOrderKey());
-		List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.AUTHORIZED).stream().map(Promotion::getVO).collect(Collectors.toList());
-		long discountAmount = promotionVOs.stream().mapToLong(PromotionVO::getAmount).sum();
-		return getPaymentFeeCalculator(request.getPaymentMethod()).calculateFee(order.getAmount(), discountAmount, request.getMethod(), order.getChannel());
+		long discount = Optional.ofNullable(request.getPromotionCodes())
+							.filter(str -> str.length > 0)
+							.map(codes -> 
+								promotionService.findPromotions(order.getId(), Arrays.asList(codes), PromotionStatus.AUTHORIZED.name())
+									.stream()
+									.mapToLong(Promotion::getAmount)
+									.sum()
+							)
+							.orElse(0l);
+		return getPaymentFeeCalculator(request.getPaymentMethod()).calculateFee(order.getAmount(), discount, request.getMethod(), order.getChannel());
 		// @formatter:on
 	}
 

@@ -70,19 +70,11 @@ public class Payment {
     @Column(name = "method", length = 50)
     private String method;
     
-    @Column
     private String bankAccountName;
-    
-    @Column(name = "card_number", length = 50)
+    private String bankAccountNumber;
     private String cardNumber;
-	
-    @Column
 	private String cardBrand;
-    
-    @Column
    	private String cardScheme;
-    
-    @Column
 	private String cardFundingMethod;
     
     @Column(name = "response_date")

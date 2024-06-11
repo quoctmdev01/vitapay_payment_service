@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -110,6 +111,11 @@ public class EpointPromotion extends CorePromotion {
 	@Value("${epoint.evoucher.path.EVOUCHER_PATH_REVERT:/voucher-api/v1.0/partner/revert}")
 	private String EVOUCHER_PATH_REVERT;
 
+	@Override
+	public long calculatePromotionAmount() {
+		return Optional.ofNullable(promotions).map(promotions -> promotions.stream().mapToLong(PromotionVO::getAmount).sum()).orElse(0l);
+	}
+	
 	@Override
 	public void check() throws IOException, GeneralSecurityException {
 		Map<String, Object> params = new HashMap<String, Object>();

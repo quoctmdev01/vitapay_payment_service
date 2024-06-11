@@ -87,7 +87,7 @@ public class Promotion {
     public Promotion() {
     	
     }
-
+    
 	public Promotion(PromotionVO promotionVO) {
 		this.code = promotionVO.getCode();
 		this.name = promotionVO.getName();
@@ -111,5 +111,13 @@ public class Promotion {
 		BeanUtils.copyProperties(this, promotionVO);
 		promotionVO.setOrderId(order != null ? order.getId() : null);
 		return promotionVO;
+	}
+
+	public Promotion(Long id, String code, String serial, Long amount, String status) {
+		this.id = id;
+		this.code = code;
+		this.serial = serial;
+		this.amount = amount;
+		this.status = status;
 	}
 }

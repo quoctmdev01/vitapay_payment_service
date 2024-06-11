@@ -45,6 +45,7 @@ public class CardToken {
 	private String bankCode;
 	private String bankIssue;
 	private String bankAccountName;
+	private String bankAccountNumber;
 	private String cardNumber;
 	private String cardDate;
 	private String cardBrand;

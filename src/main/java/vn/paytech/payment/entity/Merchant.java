@@ -89,4 +89,6 @@ public class Merchant implements Serializable {
 	@Enumerated(EnumType.STRING)
 	private MerchantInitType initType;
 	
+	private String zalopaySubAppId;
+	
 }

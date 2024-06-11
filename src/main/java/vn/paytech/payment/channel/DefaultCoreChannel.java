@@ -3,13 +3,18 @@ package vn.paytech.payment.channel;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import javax.annotation.PostConstruct;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.BeanWrapper;
+import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Primary;
@@ -33,13 +38,22 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import brave.Tracer;
 import vn.paytech.payment.common.JCode.CommonCode;
+import vn.paytech.payment.common.JConstants.Method;
+import vn.paytech.payment.common.JConstants.PromotionStatus;
 import vn.paytech.payment.config.LoggingInterceptor;
 import vn.paytech.payment.entity.Merchant;
 import vn.paytech.payment.entity.Payment;
+import vn.paytech.payment.entity.Promotion;
 import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.io.TransactionBean;
+import vn.paytech.payment.io.ipn.IpnCard;
 import vn.paytech.payment.io.ipn.IpnRequest;
+import vn.paytech.payment.io.ipn.IpnSourceOfFunds;
+import vn.paytech.payment.io.promotion.PromotionVO;
 import vn.paytech.payment.io.token.SavedTokenVO;
+import vn.paytech.payment.io.vitapay.OrderVO;
 import vn.paytech.payment.security.ChannelAuthenticator;
+import vn.paytech.payment.service.PromotionService;
 import vn.paytech.payment.service.promotion.CorePromotion;
 import vn.paytech.payment.utils.AssertUtil;
 
@@ -59,15 +73,19 @@ public class DefaultCoreChannel extends CoreChannel {
 	@Autowired
 	protected Tracer tracer;
 	
+	@Autowired
+	protected PromotionService promotionService;
+	
 	protected Merchant config;
+	protected String[] ipnBodyRequestFields;
 	protected ChannelAuthenticator authenticator;
 	protected CorePromotion corePromotion;
-	
+
 	private DateFormat dateFormat;
-	
+
 	@Value("${config.channel.datetime.pattern:yyyy-MM-dd HH:mm:ss.SSS}")
 	private String dateTimePattern;
-	
+
 	@PostConstruct
 	private void init() {
 		dateFormat = new SimpleDateFormat(dateTimePattern);
@@ -87,6 +105,19 @@ public class DefaultCoreChannel extends CoreChannel {
 	public CorePromotion getCorePromotion() {
 		return corePromotion;
 	}
+	
+	/**
+	 * Tìm và khởi tạo CorePromotion
+	 */
+	public void initCorePromotion(CorePromotion corePromotion) {
+		OrderVO orderVO = new OrderVO();
+		BeanUtils.copyProperties(order, orderVO);
+		corePromotion.setBean(new TransactionBean(orderVO));
+		List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream().map(Promotion::getVO).collect(Collectors.toList());
+		corePromotion.setPromotions(promotionVOs);
+		corePromotion.getBean().setPromotions(promotionVOs);
+		this.corePromotion = corePromotion;
+	}
 
 	@Override
 	public void doApprove() throws Exception {
@@ -100,26 +131,43 @@ public class DefaultCoreChannel extends CoreChannel {
 				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy cấu hình ipn."));
 		
 		// @formatter:off
-		String requestData = mapper.writeValueAsString(
-									IpnRequest.builder()
-											.transactionId(transaction.getId())
-											.orderId(order.getId())
-											.billId(order.getBillId())
-											.refId(order.getRefId())
-											.amount(order.getAmount())
-											.method(transaction.getMethod())
-											.moreInfo(order.getMoreInfo())
-											.bankAccountName(Optional.ofNullable(payment).map(Payment::getBankAccountName).orElse(null))
-											.cardNumber(Optional.ofNullable(payment).map(Payment::getCardNumber).orElse(null))
-											.cardBrand(Optional.ofNullable(payment).map(Payment::getCardBrand).orElse(null))
-											.cardScheme(Optional.ofNullable(payment).map(Payment::getCardScheme).orElse(null))
-											.cardFundingMethod(Optional.ofNullable(payment).map(Payment::getCardFundingMethod).orElse(null))
-											.paymentDateTime(dateFormat.format(transaction.getUpdateDate()))
-											.bankCode(transaction.getBankCode())
-											.status("000")
-											.message("SUCCESS")
-											.token(Optional.ofNullable(token).filter(SavedTokenVO::isResult).orElse(null))
-											.build());
+		IpnRequest originIpnRequest = IpnRequest.builder()
+				.transactionId(transaction.getId())
+				.orderId(order.getId())
+				.billId(order.getBillId())
+				.refId(order.getRefId())
+				.amount(order.getAmount())
+				.fee(transaction.getFee())
+				.method(transaction.getMethod())
+				.moreInfo(order.getMoreInfo())
+				.sourceOfFunds(
+					IpnSourceOfFunds.builder()
+						.card(
+							Optional.ofNullable(payment) 
+								.map(Payment::getMethod)
+								.filter(Method.CARD.name()::equals)
+								.map(method -> IpnCard.builder()
+									.nameOnCard(payment.getBankAccountName())
+									.cardNumber(payment.getCardNumber())
+									.cardBrand(payment.getCardBrand())
+									.cardScheme(payment.getCardScheme())
+									.cardFundingMethod(payment.getCardFundingMethod()).build())
+								.orElse(null))
+ 						.build()
+				)
+				.paymentDateTime(dateFormat.format(transaction.getUpdateDate()))
+				.bankCode(transaction.getBankCode())
+				.status("000")
+				.message("SUCCESS")
+				.token(Optional.ofNullable(token).filter(SavedTokenVO::isResult).orElse(null))
+				.build();
+		
+		IpnRequest ipnRequest = new IpnRequest();
+		BeanWrapper srcWrapper = new BeanWrapperImpl(originIpnRequest);
+        BeanWrapper tgtWrapper = new BeanWrapperImpl(ipnRequest);
+        Arrays.stream(ipnBodyRequestFields).forEach(propertyName -> tgtWrapper.setPropertyValue(propertyName, srcWrapper.getPropertyValue(propertyName)));
+        
+		String requestData = mapper.writeValueAsString(ipnRequest);
 		// @formatter:on
 		
 		String signature = getAuthenticator().generateResponseSignature(requestData);
@@ -130,14 +178,9 @@ public class DefaultCoreChannel extends CoreChannel {
 		headers.set("signature", signature);
 		HttpEntity<String> requestEntity = new HttpEntity<>(requestData, headers);
 
-		try {
-			logger.info("[{}]: Ipn Request Url  : {}", config.getChannel(), url);
-			logger.info("[{}]: Ipn Request Body : {}", config.getChannel(), mapper.writeValueAsString(requestData));
-			logger.info("[{}]: Ipn Request Signature : {}", config.getChannel(), signature);
-		} catch (JsonProcessingException e) {
-			logger.warn("Lỗi khi log json");
-			logger.error(e.getMessage(), e);
-		}
+		logger.info("[{}]: Ipn Request Url  : {}", config.getChannel(), url);
+		logger.info("[{}]: Ipn Request Body : {}", config.getChannel(), requestData);
+		logger.info("[{}]: Ipn Request Signature : {}", config.getChannel(), signature);
 
 		String response = null;
 
@@ -251,4 +294,8 @@ public class DefaultCoreChannel extends CoreChannel {
 		this.corePromotion = corePromotion;
 	}
 
+	public void setIpnBodyRequestFields(String[] ipnBodyRequestFields) {
+		this.ipnBodyRequestFields = ipnBodyRequestFields;
+	}
+	
 }

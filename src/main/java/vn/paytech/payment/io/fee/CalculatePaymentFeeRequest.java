@@ -7,6 +7,8 @@ import vn.paytech.payment.exception.RestException;
 
 import javax.validation.constraints.NotBlank;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import lombok.AllArgsConstructor;
 
 import lombok.Data;
@@ -23,6 +25,9 @@ public class CalculatePaymentFeeRequest {
 	private String method;
 	
 	private String orderKey;
+	
+	@JsonProperty("promotions")
+	private String[] promotionCodes;
 
 	public Method getPaymentMethod() {
 		try {

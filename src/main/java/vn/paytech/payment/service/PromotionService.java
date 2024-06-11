@@ -1,5 +1,6 @@
 package vn.paytech.payment.service;
 
+import java.util.Collection;
 import java.util.List;
 
 import vn.paytech.payment.common.JConstants.PromotionStatus;
@@ -33,5 +34,7 @@ public interface PromotionService {
 	void moveDataToHistory(List<Promotion> promotions);
 	
 	public List<Promotion> findByCodeAndStatus(String code, String status);
+	
+	public List<Promotion> findPromotions(String orderId, Collection<String> codes, String status);
 	
 }

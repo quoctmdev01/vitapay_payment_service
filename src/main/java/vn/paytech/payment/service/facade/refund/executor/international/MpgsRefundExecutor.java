@@ -5,6 +5,7 @@ import java.util.Date;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import vn.paytech.payment.common.JCode.ProviderCode;
@@ -28,10 +29,16 @@ import vn.paytech.payment.utils.AssertUtil;
 public class MpgsRefundExecutor extends DefaultRefundExecutor {
 
 	@Autowired
-	private MpgsConnect mpgsConnect;
+	protected MpgsConnect mpgsConnect;
 
 	@Autowired
-	private PaymentService paymentService;
+	protected PaymentService paymentService;
+	
+	@Value("${outbox.refund.retrieve.mpgs.enable:false}")
+	protected boolean enableAutoRetrieve;
+	
+	@Value("${outbox.refund.enable:false}")
+	protected boolean enableOutboxRefundRetrieve;
 
 	@Override
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
@@ -44,7 +51,7 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 	protected NamedCommand<Void> doRetrieveCancelResultWithBank(TransactionRefundRequest refundRequest) {
 		return Command.withName("[MPGS REFUND] Retrieve Refund Result.").command(() -> {
 			Payment payment = paymentService.findById(refundRequest.getTransactionId());
-			ApprovePaymentResponseDto response = mpgsConnect.retrieveTransaction(payment, refundRequest.getId());
+			ApprovePaymentResponseDto response = mpgsConnect.retrieveTransaction(payment, refundRequest.getRefundRequestId());
 			AssertUtil.notNull(response, ProviderCode.PROVIDER_CONNECT_TIMEOUT);
 			// @formatter:off
 			switch (response.getResult()) {
@@ -71,7 +78,7 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 	private NamedCommand<Void> doRefundMpgs(TransactionRefundRequest refundRequest, Payment payment) {
 		// @formatter:off
 		return Command.withName("[MPGS REFUND] Refund Mpgs Transaction[" + payment.getId() + "] : Order[" + refundRequest.getOrderId() + "] with Refund[" + refundRequest.getId() + "], Amount[" + refundRequest.getAmount() + "]").command(() -> {
-			TransactionRefundResponseDto response = mpgsConnect.refundPayment(payment, refundRequest.getId(), refundRequest.getAmount() + refundRequest.getUserFee());
+			TransactionRefundResponseDto response = mpgsConnect.refundPayment(payment, refundRequest.getRefundRequestId(), refundRequest.getAmount() + refundRequest.getUserFee());
 			switch (Optional.ofNullable(response.getResult()).orElse("")) {
 			case "SUCCESS":
 				break;
@@ -91,7 +98,7 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 	private NamedCommand<Void> doVoidMpgs(TransactionRefundRequest refundRequest, Payment payment) {
 		// @formatter:off
 		return Command.withName("[MPGS REFUND] Void Mpgs Transaction[" + payment.getId() + "] : Order[" + refundRequest.getOrderId() + "] with Void[" + refundRequest.getId() + "]").command(() -> {
-			TransactionRefundResponseDto response = mpgsConnect.voidPayment(payment, refundRequest.getId());
+			TransactionRefundResponseDto response = mpgsConnect.voidPayment(payment, refundRequest.getRefundRequestId());
 			switch (Optional.ofNullable(response.getResult()).orElse("")) {
 			case "SUCCESS":
 				break;
@@ -112,12 +119,12 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 	 */
 	@Override
 	protected TransactionRefundOperation getRefundOperation(TransactionAggregateData transactionAggregateData) {
-		Payment payment = paymentService.findById(transactionAggregateData.getParentTransaction().getId());
-		if (isBeforeCutOff(payment.getUpdateDate())
-				&& transactionAggregateData.getTransactionRefundRequest().getAmount()
-						+ transactionAggregateData.getTransactionRefundRequest().getUserFee() == payment.getAmount()) {
-			return TransactionRefundOperation.VOID;
-		}
+//		Payment payment = paymentService.findById(transactionAggregateData.getParentTransaction().getId());
+//		if (isBeforeCutOff(payment.getUpdateDate())
+//				&& transactionAggregateData.getTransactionRefundRequest().getAmount()
+//						+ transactionAggregateData.getTransactionRefundRequest().getUserFee() == payment.getAmount()) {
+//			return TransactionRefundOperation.VOID;
+//		}
 		return TransactionRefundOperation.REFUND;
 	}
 
@@ -135,4 +142,9 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 		// @formatter:on
 	}
 
+	@Override
+	protected boolean enableAutoRetrieveRefund() {
+		return enableAutoRetrieve && enableOutboxRefundRetrieve;
+	}
+	
 }
