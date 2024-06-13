@@ -118,7 +118,7 @@ public class ZaloPayConnect {
 		requestDto.setExpireDurationSeconds(EXPIRE_DURATION_SECONDS);
 		requestDto.setAmount(payment.getAmount());
 		requestDto.setItem(objectMapper.writeValueAsString(new String[] { outboxEvent.getId() }));
-		requestDto.setDescription(String.format("%s - Thanh toán đơn hàng %s", payment.getAmount(), payment.getId()));
+		requestDto.setDescription(String.format("%s - Thanh toán đơn hàng %s", "PayTech", payment.getId()));
 		requestDto.setEmbedData(objectMapper.writeValueAsString(
 				ZaloPayEmbedData.builder().redirectUrl(String.format(REDIRECT_URL, payment.getId())).build()));
 		requestDto.setBankCode(BANK_CODE);

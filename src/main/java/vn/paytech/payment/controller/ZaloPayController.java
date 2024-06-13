@@ -63,10 +63,10 @@ public class ZaloPayController extends BaseController {
 			@RequestParam(required = false) int appid,
 			@RequestParam(required = false) String apptransid,
 			@RequestParam(required = false) String bankcode,
-			@RequestParam(required = false) int pmcid,
-			@RequestParam(required = false) long amount,
-			@RequestParam(required = false) long discountamount,
-			@RequestParam(required = false) int status,
+			@RequestParam(required = false) Integer pmcid,
+			@RequestParam(required = false) Long amount,
+			@RequestParam(required = false) Long discountamount,
+			@RequestParam(required = false) Integer status,
 			@RequestParam(required = false) String checksum) throws Exception {
 		return ResponseEntity.status(HttpStatus.FOUND)
 				.location(new java.net.URI(

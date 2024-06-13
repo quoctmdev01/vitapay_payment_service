@@ -78,24 +78,16 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 			coreChannel.setOrder(order);
 			coreChannel.setPayment(payment);
 			coreChannel.setTransaction(transaction);
+			
+			if (PaymentStatus.valueOf(payment.getStatus()) == PaymentStatus.APPROVED || Optional.ofNullable(resultData.getStatus()).orElse(0) == 1) {
+				return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.");
+			}
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.");
 			// @formatter:on
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
 			return DEFAULT_REDIRECT_URL;
 		}
-
-		// @formatter:off - VERIFY
-		switch (resultData.getStatus()) {
-		// SUCCESS
-		case 1:
-			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.");
-//		case -49:
-//			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, Optional.ofNullable(getMessage(resultData.getStatus())).orElse("Giao dịch thất bại."));
-		// PENDING
-		default:
-			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.");
-		}
-		// @formatter:on
 	}
 
 	public ZaloPayIpnResponse approve(String id, ZaloPayIpnRequest ipnRequest) throws Exception {
@@ -169,7 +161,7 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 			return;
 		}
 		// @formatter:on
-		
+
 		// @formatter:off - Ipn & Pay Bill
 		commandExecutorService.transactionalAsyncExecute(
 				doDeleteZaloPayPaymentOutboxEvent(outboxEvent),

@@ -16,17 +16,13 @@ public class ZaloPayResultData {
 	@NotBlank
 	private String id;
 
-	@NotBlank
 	private String apptransid;
-
-	@NotBlank
 	private String checksum;
-
-	private int appid;
-	private int pmcid;
-	private long amount;
-	private long discountamount;
-	private int status;
+	private Integer appid;
+	private Integer pmcid;
+	private Long amount;
+	private Long discountamount;
+	private Integer status;
 	private String bankcode;
 
 }
