@@ -45,6 +45,9 @@ public class SocketServiceClient extends BaseServiceClient {
 
 	@Value("${socket-service.redirectUrl}")
 	private String redirectUrl;
+	
+	@Value("${socket-service.paymentResultStopUrl:}")
+	private String paymentResultStopUrl;
 
 	@Value("${socket-service.checksum.key}")
 	private String key;
@@ -164,7 +167,8 @@ public class SocketServiceClient extends BaseServiceClient {
 						Optional.ofNullable(coreChannel)
 							.filter(c -> c.getConfig().getChannel().equals("MYPOINT"))
 							.filter(c -> c.getTransaction().getMethod().equals(Method.ZALOPAY.name()))
-							.map(c -> "mypointapp://open_app")
+							.map(c -> paymentResultStopUrl)
+							.filter(StringUtils::hasText)
 							.orElse(url)
 					)
 					.orElse(
