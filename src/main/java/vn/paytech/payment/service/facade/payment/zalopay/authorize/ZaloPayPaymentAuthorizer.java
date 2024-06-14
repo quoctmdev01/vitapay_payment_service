@@ -168,7 +168,7 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 		transaction.setFee(0l);
 		transaction.setDiscount(0l);
 		transaction.setType(TransactionType.FEE.name());
-		transaction.setMethod(Method.INTERNATIONAL_CARD.name());
+		transaction.setMethod(parentTransaction.getMethod());
 		transaction.setFeeType(FeeType.FREE.name());
 		transaction.setBankCode(parentTransaction.getBankCode());
 		transaction.setTransferType(parentTransaction.getTransferType());
