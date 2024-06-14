@@ -113,7 +113,8 @@ public class DefaultCoreChannel extends CoreChannel {
 		OrderVO orderVO = new OrderVO();
 		BeanUtils.copyProperties(order, orderVO);
 		corePromotion.setBean(new TransactionBean(orderVO));
-		List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream().map(Promotion::getVO).collect(Collectors.toList());
+		List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream()
+				.map(Promotion::getVO).collect(Collectors.toList());
 		corePromotion.setPromotions(promotionVOs);
 		corePromotion.getBean().setPromotions(promotionVOs);
 		this.corePromotion = corePromotion;
@@ -171,10 +172,14 @@ public class DefaultCoreChannel extends CoreChannel {
 		// @formatter:on
 
 		String signature = getAuthenticator().generateResponseSignature(requestData);
-		
+
 		HttpEntity<String> requestEntity = new HttpEntity<>(requestData, generateHeaders(signature));
 
 		logger.info("[{}]: Ipn Request Url  : {}", config.getChannel(), url);
+		logger.info("[{}]: Ipn Request Headers : \n{}", config.getChannel(),
+				requestEntity.getHeaders().entrySet().stream()
+						.map(e -> e.getKey() + " : " + e.getValue().stream().collect(Collectors.joining(",")))
+						.collect(Collectors.joining("\n")));
 		logger.info("[{}]: Ipn Request Body : {}", config.getChannel(), requestData);
 		logger.info("[{}]: Ipn Request Signature : {}", config.getChannel(), signature);
 
