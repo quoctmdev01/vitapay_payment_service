@@ -169,6 +169,7 @@ public class SocketServiceClient extends BaseServiceClient {
 							.filter(c -> c.getTransaction().getMethod().equals(Method.ZALOPAY.name()))
 							.map(c -> paymentResultStopUrl)
 							.filter(StringUtils::hasText)
+							.map(rdrUrl -> generateRedirectUrl(rdrUrl, resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), Optional.ofNullable(coreChannel).map(CoreChannel::getPayment).map(Payment::getAmount).orElse(coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l)), coreChannel.getTransaction().getMethod(), forceMessage))
 							.orElse(url)
 					)
 					.orElse(
