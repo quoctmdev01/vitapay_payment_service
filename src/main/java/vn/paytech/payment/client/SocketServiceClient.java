@@ -23,6 +23,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
+import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.Transaction;
@@ -159,6 +160,13 @@ public class SocketServiceClient extends BaseServiceClient {
 					.filter(c -> c.getConfig().isEnablePostPaymentRedirect())
 					.map(CoreChannel::getOrder)
 					.map(order -> resultCode == PaymentResultCode.OK ? order.getReturnUrl() : order.getBackUrl())
+					.map(url -> 
+						Optional.ofNullable(coreChannel)
+							.filter(c -> c.getConfig().getChannel().equals("MYPOINT"))
+							.filter(c -> c.getTransaction().getMethod().equals(Method.ZALOPAY.name()))
+							.map(c -> "mypointapp://open_app")
+							.orElse(url)
+					)
 					.orElse(
 							generateRedirectUrl(redirectUrl, resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), Optional.ofNullable(coreChannel).map(CoreChannel::getPayment).map(Payment::getAmount).orElse(coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l)), coreChannel.getTransaction().getMethod(), forceMessage)
 					);
