@@ -72,10 +72,10 @@ public class DefaultCoreChannel extends CoreChannel {
 
 	@Autowired
 	protected Tracer tracer;
-	
+
 	@Autowired
 	protected PromotionService promotionService;
-	
+
 	protected Merchant config;
 	protected String[] ipnBodyRequestFields;
 	protected ChannelAuthenticator authenticator;
@@ -105,7 +105,7 @@ public class DefaultCoreChannel extends CoreChannel {
 	public CorePromotion getCorePromotion() {
 		return corePromotion;
 	}
-	
+
 	/**
 	 * Tìm và khởi tạo CorePromotion
 	 */
@@ -113,7 +113,8 @@ public class DefaultCoreChannel extends CoreChannel {
 		OrderVO orderVO = new OrderVO();
 		BeanUtils.copyProperties(order, orderVO);
 		corePromotion.setBean(new TransactionBean(orderVO));
-		List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream().map(Promotion::getVO).collect(Collectors.toList());
+		List<PromotionVO> promotionVOs = promotionService.findPromotions(order, PromotionStatus.LOCKED).stream()
+				.map(Promotion::getVO).collect(Collectors.toList());
 		corePromotion.setPromotions(promotionVOs);
 		corePromotion.getBean().setPromotions(promotionVOs);
 		this.corePromotion = corePromotion;
@@ -129,7 +130,7 @@ public class DefaultCoreChannel extends CoreChannel {
 		logger.info("[CHANNEL {}] Ipn.", config.getChannel());
 		String url = Optional.ofNullable(config).flatMap(m -> Optional.ofNullable(m.getIpnEndpoint()))
 				.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy cấu hình ipn."));
-		
+
 		// @formatter:off
 		IpnRequest originIpnRequest = IpnRequest.builder()
 				.transactionId(transaction.getId())
@@ -169,16 +170,16 @@ public class DefaultCoreChannel extends CoreChannel {
         
 		String requestData = mapper.writeValueAsString(ipnRequest);
 		// @formatter:on
-		
+
 		String signature = getAuthenticator().generateResponseSignature(requestData);
 
-		HttpHeaders headers = new HttpHeaders();
-		headers.set("traceId", tracer.currentSpan().context().traceIdString());
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		headers.set("signature", signature);
-		HttpEntity<String> requestEntity = new HttpEntity<>(requestData, headers);
+		HttpEntity<String> requestEntity = new HttpEntity<>(requestData, generateHeaders(signature));
 
 		logger.info("[{}]: Ipn Request Url  : {}", config.getChannel(), url);
+		logger.info("[{}]: Ipn Request Headers : \n{}", config.getChannel(),
+				requestEntity.getHeaders().entrySet().stream()
+						.map(e -> e.getKey() + " : " + e.getValue().stream().collect(Collectors.joining(",")))
+						.collect(Collectors.joining("\n")));
 		logger.info("[{}]: Ipn Request Body : {}", config.getChannel(), requestData);
 		logger.info("[{}]: Ipn Request Signature : {}", config.getChannel(), signature);
 
@@ -207,10 +208,19 @@ public class DefaultCoreChannel extends CoreChannel {
 	public boolean isEnableFreeMinAmountNapas() {
 		return config.isEnableFreeMinAmountNapas();
 	}
-	
+
 	@Override
 	public boolean isAdmin() {
 		return false;
+	}
+
+	// --------------- CUSTOM ENABLEMENT ---------------
+	protected HttpHeaders generateHeaders(String signature) {
+		HttpHeaders headers = new HttpHeaders();
+		headers.set("traceId", tracer.currentSpan().context().traceIdString());
+		headers.setContentType(MediaType.APPLICATION_JSON);
+		headers.set("signature", signature);
+		return headers;
 	}
 
 	// ---------------------- UTIL ----------------------
@@ -297,5 +307,5 @@ public class DefaultCoreChannel extends CoreChannel {
 	public void setIpnBodyRequestFields(String[] ipnBodyRequestFields) {
 		this.ipnBodyRequestFields = ipnBodyRequestFields;
 	}
-	
+
 }
