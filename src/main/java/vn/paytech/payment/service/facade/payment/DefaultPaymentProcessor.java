@@ -1,6 +1,7 @@
 package vn.paytech.payment.service.facade.payment;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,12 +21,17 @@ import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.client.SocketServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
+import vn.paytech.payment.common.JConstants.FeeType;
 import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
+import vn.paytech.payment.common.JConstants.TransactionStatus;
+import vn.paytech.payment.common.JConstants.TransactionType;
+import vn.paytech.payment.common.JConstants.TransferType;
 import vn.paytech.payment.entity.Invoice;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.Transaction;
+import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.CardTokenService;
@@ -41,6 +47,7 @@ import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.command.OrderCommander;
 import vn.paytech.payment.service.command.PaymentCommander;
 import vn.paytech.payment.service.facade.fee.PaymentFeeFacade;
+import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
 import vn.paytech.payment.service.promotion.CorePromotion;
 
 @Component
@@ -143,6 +150,74 @@ public class DefaultPaymentProcessor {
 				doCallback(coreChannel)
 		);
 		// @formatter:on
+	}
+
+	// -
+
+	protected Transaction createParentTransaction(Order order, CalculateFeeData calculatePaymentFee, User fromUser,
+			Date date) {
+		// @formatter:off
+		Transaction parentTransaction = new Transaction();
+		parentTransaction.setFromUserId(fromUser.getId());
+		parentTransaction.setStatus(TransactionStatus.CREATED);
+		parentTransaction.setToUserId(99l);
+		parentTransaction.setAmount(order.getAmount());
+		parentTransaction.setFee(calculatePaymentFee.getUserFee());
+		parentTransaction.setFeeType(Optional.ofNullable(calculatePaymentFee.getUserFee()).filter(fee -> fee > 0).map(fee -> FeeType.SENDER).orElse(FeeType.FREE).name());
+		parentTransaction.setDiscount(calculatePaymentFee.getDiscount());
+		parentTransaction.setType(TransactionType.PAYMENT.name());
+		parentTransaction.setMethod(calculatePaymentFee.getMethod().name());
+		parentTransaction.setTransferType(TransferType.INSTANT.name());
+		parentTransaction.setChannel(order.getChannel());
+		parentTransaction.setRefId(order.getId());
+		parentTransaction.setCreateDate(date);
+		parentTransaction.setUpdateDate(date);
+		parentTransaction.setVerifyCount(0);
+		return parentTransaction;
+		// @formatter:on
+	}
+
+	protected Payment createPayment(Order order, Transaction parentTransaction, CalculateFeeData calculatePaymentFee, Date date) {
+		// @formatter:off
+		Payment payment = new Payment();
+		payment.setOrderId(order.getId());
+		payment.setAmount(calculatePaymentFee.getPaymentAmount());
+		payment.setStatus(PaymentStatus.CREATED);
+		payment.setType(TransactionType.PAYMENT.name());
+		payment.setBankCode(parentTransaction.getBankCode());
+		payment.setMethod(parentTransaction.getMethod());
+		payment.setPayerId(order.getPayerId());
+		payment.setPayerName(order.getPayerName());
+		payment.setPayerEmail(order.getPayerEmail());
+		payment.setCreateDate(date);
+		payment.setUpdateDate(date);
+		return payment;
+		// @formatter:on
+	}
+
+	protected Transaction createMerchantFeeTransaction(Order order, Transaction parentTransaction,
+			CalculateFeeData calculatePaymentFee, User channelUser, Date date) {
+		if (calculatePaymentFee.getMerchantFee() == 0) {
+			return null;
+		}
+		Transaction transaction = new Transaction();
+		transaction.setFromUserId(channelUser.getId());
+		transaction.setStatus(TransactionStatus.CREATED);
+		transaction.setToUserId(99l);
+		transaction.setChannel(order.getChannel());
+		transaction.setAmount(calculatePaymentFee.getMerchantFee());
+		transaction.setFee(0l);
+		transaction.setDiscount(0l);
+		transaction.setType(TransactionType.FEE.name());
+		transaction.setMethod(parentTransaction.getMethod());
+		transaction.setFeeType(FeeType.FREE.name());
+		transaction.setBankCode(parentTransaction.getBankCode());
+		transaction.setTransferType(parentTransaction.getTransferType());
+		transaction.setRefId(order.getId());
+		transaction.setCreateDate(date);
+		transaction.setUpdateDate(date);
+		transaction.setVerifyCount(0);
+		return transaction;
 	}
 
 	// -------------- COMMANDS --------------

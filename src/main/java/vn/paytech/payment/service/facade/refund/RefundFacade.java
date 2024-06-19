@@ -230,6 +230,7 @@ public class RefundFacade {
 		case QRCODE_VA:
 			return qrCodeRefundExecutor;
 		case CARD:
+		case DOMESTIC_BANK_ACCOUNT_NUMBER:
 			return napasRefundExecutor;
 		case INTERNATIONAL_CARD:
 			switch (BankIssue.valueOf(bankCode)) {

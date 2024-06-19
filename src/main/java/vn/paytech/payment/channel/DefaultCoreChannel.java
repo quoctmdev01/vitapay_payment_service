@@ -46,6 +46,7 @@ import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.Promotion;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.TransactionBean;
+import vn.paytech.payment.io.ipn.IpnAccount;
 import vn.paytech.payment.io.ipn.IpnCard;
 import vn.paytech.payment.io.ipn.IpnRequest;
 import vn.paytech.payment.io.ipn.IpnSourceOfFunds;
@@ -105,7 +106,7 @@ public class DefaultCoreChannel extends CoreChannel {
 	public CorePromotion getCorePromotion() {
 		return corePromotion;
 	}
-
+	
 	/**
 	 * Tìm và khởi tạo CorePromotion
 	 */
@@ -154,7 +155,16 @@ public class DefaultCoreChannel extends CoreChannel {
 									.cardScheme(payment.getCardScheme())
 									.cardFundingMethod(payment.getCardFundingMethod()).build())
 								.orElse(null))
- 						.build()
+						.account(
+							Optional.ofNullable(payment) 
+								.map(Payment::getMethod)
+								.filter(Method.DOMESTIC_BANK_ACCOUNT_NUMBER.name()::equals)
+								.map(method -> IpnAccount.builder()
+									.accountName(payment.getBankAccountName())
+									.accountNumber(payment.getBankAccountNumber())
+									.build())
+								.orElse(null))
+						.build()
 				)
 				.paymentDateTime(dateFormat.format(transaction.getUpdateDate()))
 				.bankCode(transaction.getBankCode())
@@ -181,7 +191,6 @@ public class DefaultCoreChannel extends CoreChannel {
 						.map(e -> e.getKey() + " : " + e.getValue().stream().collect(Collectors.joining(",")))
 						.collect(Collectors.joining("\n")));
 		logger.info("[{}]: Ipn Request Body : {}", config.getChannel(), requestData);
-		logger.info("[{}]: Ipn Request Signature : {}", config.getChannel(), signature);
 
 		String response = null;
 
@@ -307,5 +316,5 @@ public class DefaultCoreChannel extends CoreChannel {
 	public void setIpnBodyRequestFields(String[] ipnBodyRequestFields) {
 		this.ipnBodyRequestFields = ipnBodyRequestFields;
 	}
-
+	
 }

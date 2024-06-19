@@ -21,6 +21,7 @@ import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
 import vn.paytech.payment.common.JCode.WalletCode;
 import vn.paytech.payment.common.JConstants.FeeType;
+import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.TransactionRefundOperation;
 import vn.paytech.payment.common.JConstants.TransactionRefundStatus;
 import vn.paytech.payment.common.JConstants.TransactionRefundType;
@@ -347,7 +348,7 @@ public class RevertRefundExecutor implements RefundExecutor {
 		return refundFeeCalculator.calculateFee(
 				transactionAggregateData.getTransactionRefundRequest().getAmount(), 
 				0l,
-				transactionAggregateData.getTransactionRefundRequest().getMethod(),
+				Method.valueOf(transactionAggregateData.getTransactionRefundRequest().getMethod()),
 				transactionAggregateData.getTransactionRefundRequest().getChannel()
 		);
 		// @formatter:on

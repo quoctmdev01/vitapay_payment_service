@@ -6,6 +6,10 @@ public interface NapasAuthorizeRequestValidationDefiner {
 
 	}
 	
+	public interface NapasAuthorizeRequestAccountValidation extends NapasAuthorizeRequestValidationDefiner {
+
+	}
+	
 	public interface NapasAuthorizeRequestTokenValidation extends NapasAuthorizeRequestValidationDefiner {
 		
 	}

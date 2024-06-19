@@ -60,6 +60,7 @@ public class NapasController extends BaseController {
 	@ResponseBody
 	public ResponseEntity<?> approve(
 			@RequestParam(name = "paymentId") String paymentId,
+			@RequestParam(name = "correlationId") String correlationId,
 			@RequestParam(name = "channel") String channel,
 			@RequestParam(name = "authenticationScheme") String authenticationScheme,
 			@RequestParam(name = "signature") String signature,
@@ -67,7 +68,7 @@ public class NapasController extends BaseController {
 		logger.info("[NAPAS] Approve Payment Request : Payment[{}], AuthenticationScheme[{}], Data : {}", paymentId, authenticationScheme, napasResult);
 		return ResponseEntity.status(HttpStatus.FOUND)
 				.location(new java.net.URI(
-						napasPaymentManager.approve(new NapasIpnRequest(paymentId, channel, authenticationScheme, UriUtils.decode(signature, StandardCharsets.UTF_8), mapper.readValue(napasResult, NapasIpnResult.class))
+						napasPaymentManager.approve(new NapasIpnRequest(paymentId, correlationId, channel, authenticationScheme, UriUtils.decode(signature, StandardCharsets.UTF_8), mapper.readValue(napasResult, NapasIpnResult.class))
 						)))
 				.build();
 	}

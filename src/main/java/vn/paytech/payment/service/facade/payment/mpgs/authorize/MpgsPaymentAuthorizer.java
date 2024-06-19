@@ -197,7 +197,7 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 		mpgsAccount = userService.findByUserName(BankIssue.MPGS.name().toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
 		merchant = enableMpgsSubMerchant ? merchantService.findMerchant(null, coreChannel.getConfig().getChannel(), Status.ACTIVE).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy thông tin merchant.")) : null;
 		discountAmount = coreChannel.getCorePromotion().calculatePromotionAmount();
-		calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.INTERNATIONAL_CARD.name(), order.getChannel());
+		calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.INTERNATIONAL_CARD, order.getChannel());
 
 		// Transaction
 		Date date = new Date();

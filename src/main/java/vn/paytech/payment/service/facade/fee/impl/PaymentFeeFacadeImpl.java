@@ -47,13 +47,13 @@ public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
 									.sum()
 							)
 							.orElse(0l);
-		return getPaymentFeeCalculator(request.getPaymentMethod()).calculateFee(order.getAmount(), discount, request.getMethod(), order.getChannel());
+		return getPaymentFeeCalculator(request.getPaymentMethod()).calculateFee(order.getAmount(), discount, request.getPaymentMethod(), order.getChannel());
 		// @formatter:on
 	}
 
 	@Override
-	public CalculateFeeData calculateFee(long amount, long discount, String method, String channel) {
-		return getPaymentFeeCalculator(Method.valueOf(method)).calculateFee(amount, discount, method, channel);
+	public CalculateFeeData calculateFee(long amount, long discount, Method method, String channel) {
+		return getPaymentFeeCalculator(method).calculateFee(amount, discount, method, channel);
 	}
 
 	protected FeeCalculator getPaymentFeeCalculator(Method method) {

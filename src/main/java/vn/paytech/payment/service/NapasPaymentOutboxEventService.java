@@ -2,6 +2,7 @@ package vn.paytech.payment.service;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 
 import javax.transaction.Transactional;
 
@@ -21,6 +22,10 @@ public class NapasPaymentOutboxEventService {
 
 	public NapasPaymentOutboxEvent save(NapasPaymentOutboxEvent entity) {
 		return napasPaymentOutboxEventRepository.save(entity);
+	}
+	
+	public Optional<NapasPaymentOutboxEvent> findById(String id) {
+		return napasPaymentOutboxEventRepository.findById(id);
 	}
 
 	public List<NapasPaymentOutboxEvent> findNapasPaymentOutboxEvent(String id, OutboxEventStatus status,

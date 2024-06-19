@@ -45,7 +45,7 @@ public class NapasPaymentOutboxEventConsumer {
 	@KafkaListener(topics = "${outbox.napas.consumer.topic}", concurrency = "3")
 	public void consumer(NapasPaymentOutboxEvent event, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic, Acknowledgment ack) throws Exception {
 		logger.info("[NAPAS PAYMENT INQUIRY CONSUMER] : Topic[{}] - Original Trace[{}] - Payment[{}]", topic, event.getTraceId(), event.getData());
-		napasPaymentFacade.inquiryNapasPayment(mapper.readValue(event.getData(), NapasPaymentOutboxData.class));
+		napasPaymentFacade.retrieve(mapper.readValue(event.getData(), NapasPaymentOutboxData.class));
 		ack.acknowledge();
 	}
 	// @formatter:on

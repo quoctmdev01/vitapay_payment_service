@@ -73,7 +73,7 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 		coreChannel = coreChannelFactory.createCoreChannel(order);
 		zaloPayAccount = userService.findByUserName(BankIssue.ZALOPAY.name().toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
 		discountAmount = coreChannel.getCorePromotion().calculatePromotionAmount();
-		calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.ZALOPAY.name(), order.getChannel());
+		calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.ZALOPAY, order.getChannel());
 		// @formatter:on
 
 		// @formatter:off - Validate

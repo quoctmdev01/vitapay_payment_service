@@ -48,7 +48,7 @@ public class MpgsPaymentManager {
 		SessionCreateResponseDto sessionCreateResponse = null;
 		order = orderService.findById(orderId);
 		orderRequestAuthenticatorService.validateRequest(order, orderKey);
-		calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), 0l, Method.INTERNATIONAL_CARD.name(), order.getChannel());
+		calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), 0l, Method.INTERNATIONAL_CARD, order.getChannel());
 		sessionCreateResponse = mpgsConnect.createSession();
 		sessionCreateResponse.setFee(calculatePaymentFee.getUserFee());
 		// @formatter:on
