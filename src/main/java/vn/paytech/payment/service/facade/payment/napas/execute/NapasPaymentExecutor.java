@@ -148,7 +148,7 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
 			);
 			commandExecutorService.transactionalAsyncExecute(
-					doUpdateNapasPaymentOutboxEvent(outboxEvent, OutboxEventStatus.COMPLETED)
+					doUpdateNapasPaymentOutboxEvent(outboxEvent, OutboxEventStatus.CANCELLED)
 			);
 			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, Optional.ofNullable(ipnData.getMessage()).orElse("Giao dịch thất bại."), StringUtils.hasText(ipnData.getMessage()));
 			// @formatter:on
