@@ -23,6 +23,7 @@ import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JConstants.CardTokenStatus;
+import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.entity.CardToken;
@@ -145,6 +146,9 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 					paymentCommander.doPersistPayment(payment),
 					doPersistNapasPayment(napasPayment),
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
+			);
+			commandExecutorService.transactionalAsyncExecute(
+					doUpdateNapasPaymentOutboxEvent(outboxEvent, OutboxEventStatus.COMPLETED)
 			);
 			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, Optional.ofNullable(ipnData.getMessage()).orElse("Giao dịch thất bại."), StringUtils.hasText(ipnData.getMessage()));
 			// @formatter:on
@@ -330,6 +334,24 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 				logger.error("Delete NapasPaymentOutboxEvent[{}] failed.", outboxEvent.getId());
 				throw new RestException(CommonCode.SYSTEM_ERROR, "Delete NapasPaymentOutboxEvent thất bại.");
 			}
+			return null;
+		});
+		// @formatter:on
+	}
+	
+	/**
+	 * Update NapasPaymentOutboxEvent status
+	 */
+	public NamedCommand<Void> doUpdateNapasPaymentOutboxEvent(NapasPaymentOutboxEvent outboxEvent,
+			OutboxEventStatus status) {
+		// @formatter:off
+		return Command.withName("Update NapasPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
+			outboxEvent.setUpdatedTime(new Date());
+			if (napasPaymentOutboxEventService.updateNapasPaymentOutboxEventStatus(outboxEvent.getId(), status, outboxEvent.getStatus(), outboxEvent.getUpdatedTime()) != 1) {
+				logger.error("Update NapasPaymentOutboxEvent[{}] status failed. Current Status : {}, Incoming Status : {}", outboxEvent.getId(), outboxEvent.getStatus(), status.name());
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Cập nhật trạng thái NapasPaymentOutboxEvent thất bại.");
+			}
+			outboxEvent.setStatus(status);
 			return null;
 		});
 		// @formatter:on
