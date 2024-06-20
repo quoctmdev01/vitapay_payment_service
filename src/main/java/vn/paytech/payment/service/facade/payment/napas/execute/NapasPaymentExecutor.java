@@ -39,9 +39,7 @@ import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.napas.NapasAuthenticationScheme;
 import vn.paytech.payment.io.napas.NapasIpnData;
 import vn.paytech.payment.io.napas.NapasIpnRequest;
-import vn.paytech.payment.io.napas.NapasRetrieveResponse;
 import vn.paytech.payment.io.token.SavedTokenVO;
-import vn.paytech.payment.outbox.napas.NapasPaymentOutboxData;
 import vn.paytech.payment.service.NapasPaymentOutboxEventService;
 import vn.paytech.payment.service.NapasPaymentService;
 import vn.paytech.payment.service.command.Command;
@@ -50,7 +48,6 @@ import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
 import vn.paytech.payment.service.facade.payment.napas.connect.NapasConnect;
 import vn.paytech.payment.service.facade.payment.napas.execute.io.NapasExecuteData;
 import vn.paytech.payment.utils.AssertUtil;
-import vn.paytech.payment.utils.CommonUtils;
 
 @RequiredArgsConstructor
 @Component
@@ -89,7 +86,7 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 		List<Invoice> invoices = null;
 		NapasAuthenticationScheme napasAuthenticationScheme = null;
 		NapasIpnData ipnData = null;
-		CompletableFuture<NapasPaymentOutboxEvent> outboxEventFuture = null;
+		NapasPaymentOutboxEvent outboxEvent = null;
 
 		try {
 			logger.info("[START] => VERIFY PAYMENT");
@@ -105,17 +102,15 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.PENDING)
 			);
 			
-			outboxEventFuture = commandExecutorService.supplyAsync(doPersistNapasPaymentOutboxEvent(payment, CommonUtils.getNumericUUID()));
-			
 			order = orderService.findById(payment.getOrderId());
 			coreChannel = coreChannelFactory.createCoreChannel(order);
 			coreChannel.setOrder(order);
 			coreChannel.setTransaction(parentTransaction);
 			coreChannel.setPayment(payment);
 			napasAuthenticationScheme = NapasAuthenticationScheme.valueOf(ipnRequest.getAuthenticationScheme());
-			
+			outboxEvent = napasPaymentOutboxEventService.findById(ipnRequest.getCorrelationId()).orElseThrow(() -> new RestException(CommonCode.NOT_FOUND,"Napas outbox event not found with id : " + ipnRequest.getCorrelationId()));
 			AssertUtil.isTrue(
-					!enableSelfVerify || coreChannel.getAuthenticator().isVerify(getSignatureRawData(ipnRequest.getPaymentId(), coreChannel.getConfig().getChannel(), napasAuthenticationScheme), ipnRequest.getSignature()),
+					!enableSelfVerify || coreChannel.getAuthenticator().isVerify(getSignatureRawData(ipnRequest.getPaymentId(), coreChannel.getConfig().getChannel(), ipnRequest.getCorrelationId(), napasAuthenticationScheme), ipnRequest.getSignature()),
 					CommonCode.SIGN_INVALID,
 					"Chữ ký không hợp lệ"
 			);
@@ -150,8 +145,10 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
 					paymentCommander.doPersistPayment(payment),
 					doPersistNapasPayment(napasPayment),
-					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED),
-					doDeleteNapasPaymentOutboxEvent(outboxEventFuture)
+					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
+			);
+			commandExecutorService.transactionalAsyncExecute(
+					doUpdateNapasPaymentOutboxEvent(outboxEvent, OutboxEventStatus.CANCELLED)
 			);
 			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, Optional.ofNullable(ipnData.getMessage()).orElse("Giao dịch thất bại."), StringUtils.hasText(ipnData.getMessage()));
 			// @formatter:on
@@ -173,7 +170,7 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 		// @formatter:off
 		commandExecutorService.transactionalAsyncExecute(
 				doIpn(coreChannel),
-				doDeleteNapasPaymentOutboxEvent(outboxEventFuture)
+				doDeleteNapasPaymentOutboxEvent(outboxEvent)
 		);
 		// @formatter:on
 
@@ -189,7 +186,6 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 	public void selfExecutePayment(NapasExecuteData executeData) throws Exception {
 		// @formatter:off
 		List<Invoice> invoices = null;
-		CompletableFuture<NapasPaymentOutboxEvent> outboxEventFuture = null;
 		
 		try {
 			executeData.getPayment().setTransTime(new Date());
@@ -205,74 +201,12 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 			throw new FailureResultRestException(CommonCode.SYSTEM_ERROR);
 		}
 		
-		outboxEventFuture = commandExecutorService.supplyAsync(
-				doPersistNapasPaymentOutboxEvent(executeData.getPayment(), CommonUtils.getNumericUUID())
-		);
-		
 		commandExecutorService.transactionalAsyncExecute(
-				doIpn(executeData.getCoreChannel()),
-				doDeleteNapasPaymentOutboxEvent(outboxEventFuture)
+				doIpn(executeData.getCoreChannel())
 		);
 
 		payBill(executeData.getPayment(), invoices, executeData.getCoreChannel());
 		// @formatter:on
-	}
-
-	/**
-	 * Inquiry lại napas payment pending
-	 */
-	public void inquiryNapasPayment(NapasPaymentOutboxData outboxData) throws Exception {
-		logger.info("[START] => INQUIRY PAYMENT : {}", outboxData.getId());
-		// @formatter:off - Define
-		Order order = null;
-		Transaction parentTransaction = null;
-		Payment payment = null;
-		NapasPayment napasPayment = null;
-		CoreChannel coreChannel = null;
-		// @formatter:on
-
-		// @formatter:off - Init
-		payment = paymentService.findById(outboxData.getId());
-		napasPayment = napasPaymentService.findById(payment.getId()).orElseThrow(() -> new RestException(PaymentCode.PAYMENT_NOT_FOUND, "Không tìm thấy thông tin giao dịch Napas."));
-		parentTransaction = transactionService.findById(payment.getId());
-		order = orderService.findById(payment.getOrderId());
-		coreChannel = coreChannelFactory.createCoreChannel(order);
-		coreChannel.setTransaction(parentTransaction);
-		coreChannel.setPayment(payment);
-		// @formatter:on
-
-		switch (PaymentStatus.valueOf(payment.getStatus())) {
-		case PENDING:
-			// @formatter:off - Retrieve Result
-			List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
-			NapasRetrieveResponse response = napasConnect.retrieve(napasPayment);
-			try {
-				retrieveNapasRetrieveResponse(response, parentTransaction, payment, napasPayment);
-			} catch (FailureResultRestException e) {
-				commandExecutorService.transactionalExecute(
-						doUnlockVoucher(coreChannel),
-						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
-						paymentCommander.doPersistPayment(payment),
-						paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
-				);
-				logger.error(e.getMessage(), e);
-				return;
-			}
-			for (Transaction transaction : childTransactions) {
-				transaction.setBankCode(parentTransaction.getBankCode());
-			}
-			// @formatter:on
-
-			// EXECUTE PAYMENT
-			List<Invoice> invoices = executePayment(order, payment, parentTransaction, childTransactions);
-			commandExecutorService.transactionalExecute(doPersistNapasPayment(napasPayment));
-			// PAY BILL
-			payBill(payment, invoices, coreChannel);
-		case APPROVED:
-			commandExecutorService.execute(doIpn(coreChannel));
-		default:
-			logger.info("Payment[{}] status [{}] -> Done.", payment.getId(), payment.getStatus());
-		}
 	}
 
 	// ------------------- FUNCTION -------------------
@@ -342,72 +276,11 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 		// @formatter:on
 	}
 
-	protected void retrieveNapasRetrieveResponse(NapasRetrieveResponse response, Transaction parentTransaction,
-			Payment payment, NapasPayment napasPayment) {
-		AssertUtil.isTrue(response != null, ProviderCode.PROVIDER_CONNECT_TIMEOUT);
-
-		try {
-			String responseCode = response.getResponse() != null ? response.getResponse().getGatewayCode()
-					: response.getError().getCause();
-			String responseMessage = response.getResponse() != null ? response.getResponse().getMessage()
-					: response.getError().getExplanation();
-			payment.setResponseCode(responseCode);
-			payment.setResponseMessage(responseMessage);
-			payment.setCardBrand(response.getSourceOfFunds().getProvided().getCard().getBrand());
-			payment.setCardNumber(response.getSourceOfFunds().getProvided().getCard().getBrand());
-			payment.setCardScheme(response.getSourceOfFunds().getProvided().getCard().getScheme());
-			payment.setBankAccountName(response.getSourceOfFunds().getProvided().getCard().getNameOnCard());
-
-			napasPayment.setIpnRespCode(responseCode);
-		} catch (Exception e) {
-			logger.warn("Không thể lấy thông tin responseCode, responseMessage từ napas.");
-			logger.error(e.getMessage(), e);
-		}
-
-		try {
-			payment.setRefId(response.getTransaction().getId());
-			napasPayment.setIpnRespTxn(response.getTransaction().getId());
-		} catch (Exception e) {
-			logger.warn("Không thể lấy thông tin refId từ napas.");
-			logger.error(e.getMessage(), e);
-		}
-
-		try {
-			payment.setBankCode(response.getSourceOfFunds().getProvided().getCard().getBrand());
-			napasPayment.setBankCode(payment.getBankCode());
-			parentTransaction.setBankCode(payment.getBankCode());
-			payment.setCardNumber(response.getSourceOfFunds().getProvided().getCard().getNumber());
-			payment.setTransTime(response.getTransaction().getAcquirer().getDate() != null
-					? formatter.parse(response.getTransaction().getAcquirer().getDate())
-					: null);
-		} catch (Exception e) {
-			logger.warn("Không thể lấy thông tin từ napas.");
-			logger.error(e.getMessage(), e);
-		}
-
-		// @formatter:off
-		switch (response.getResult()) {
-		case "SUCCESS":
-			AssertUtil.isTrue(
-					response.getTransaction().getAmount().compareTo(payment.getAmount()) == 0,
-					ProviderCode.PROVIDER_RESPONSE_ERROR, 
-					"Lệch số tiền thanh toán."
-			);
-			break;
-		case "FAILURE":
-			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT);
-		default:
-			throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT);
-		}
-		
-		// @formatter:on
-	}
-
 	// -------------------- UTILS --------------------
 
-	protected String getSignatureRawData(String paymentId, String channel,
-			NapasAuthenticationScheme authenticationScheme) throws Exception {
-		return paymentId + channel + authenticationScheme.name();
+	protected String getSignatureRawData(String paymentId, String channel, String correlationId,
+			NapasAuthenticationScheme authenticationScheme) {
+		return paymentId + channel + correlationId + authenticationScheme.name();
 	}
 
 	// ------------------- COMMANDS ------------------
@@ -417,68 +290,6 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 			napasPaymentService.save(payment);
 			return null;
 		});
-	}
-
-	/**
-	 * Persist NapasPaymentOutboxEvent
-	 */
-	protected NamedCommand<NapasPaymentOutboxEvent> doPersistNapasPaymentOutboxEvent(Payment payment, String id) {
-		// @formatter:off
-		return Command.withName("Persist NapasPaymentOutboxEvent[" + id + "]").command(() -> {
-			try {
-				Date date = new Date();
-				NapasPaymentOutboxEvent outboxEvent = new NapasPaymentOutboxEvent();
-				outboxEvent.setId(id);
-				outboxEvent.setTraceId(tracer.currentSpan().context().traceIdString());
-				outboxEvent.setStatus(OutboxEventStatus.PENDING);
-				outboxEvent.setCreatedTime(date);
-				outboxEvent.setUpdatedTime(date);
-				outboxEvent.setData(mapper.writeValueAsString(new NapasPaymentOutboxData(payment.getId())));
-				return napasPaymentOutboxEventService.save(outboxEvent);
-			} catch (Exception e) {
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Create NapasPaymentOutboxEvent thất bại.");
-			}
-		});
-		// @formatter:on
-	}
-
-	protected NamedCommand<Void> doDeleteNapasPaymentOutboxEvent(
-			CompletableFuture<NapasPaymentOutboxEvent> outboxEventFuture) {
-		// @formatter:off
-		return Command.withName("Delete NapasPaymentOutboxEvent.").command(() -> {
-			NapasPaymentOutboxEvent outboxEvent = null;
-			try {
-				outboxEvent = outboxEventFuture.get();
-			} catch (Exception e) {
-				logger.error("Unable to retrieve NapasPaymentOutboxEvent Future, skip command.");
-				logger.error(e.getMessage(), e);
-				return null;
-			}
-			if (napasPaymentOutboxEventService.deleteNapasPaymentOutboxEvent(outboxEvent.getId()) != 1) {
-				logger.error("Delete NapasPaymentOutboxEvent[{}] failed.", outboxEvent.getId());
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Delete NapasPaymentOutboxEvent thất bại.");
-			}
-			return null;
-		});
-		// @formatter:on
-	}
-
-	/**
-	 * Update MpgsPaymentOutboxEvent status
-	 */
-	public NamedCommand<Void> doUpdateNapasPaymentOutboxEvent(NapasPaymentOutboxEvent outboxEvent,
-			OutboxEventStatus status) {
-		// @formatter:off
-		return Command.withName("Update NapasPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
-			outboxEvent.setUpdatedTime(new Date());
-			if (napasPaymentOutboxEventService.updateNapasPaymentOutboxEventStatus(outboxEvent.getId(), status, outboxEvent.getStatus(), outboxEvent.getUpdatedTime()) != 1) {
-				logger.error("Update NapasPaymentOutboxEvent[{}] status failed. Current Status : {}, Incoming Status : {}", outboxEvent.getId(), outboxEvent.getStatus(), status.name());
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Cập nhật trạng thái NapasPaymentOutboxEvent thất bại.");
-			}
-			outboxEvent.setStatus(status);
-			return null;
-		});
-		// @formatter:on
 	}
 
 	protected NamedCommand<CardToken> doEncryptToken(
@@ -512,6 +323,36 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 				logger.error(e.getMessage(), e);
 				throw new RestException(CommonCode.SYSTEM_ERROR, "Không thể mã hóa và save token napas.");
 			}
+		});
+		// @formatter:on
+	}
+
+	protected NamedCommand<Void> doDeleteNapasPaymentOutboxEvent(NapasPaymentOutboxEvent outboxEvent) {
+		// @formatter:off
+		return Command.withName("Delete NapasPaymentOutboxEvent.").command(() -> {
+			if (napasPaymentOutboxEventService.deleteNapasPaymentOutboxEvent(outboxEvent.getId()) != 1) {
+				logger.error("Delete NapasPaymentOutboxEvent[{}] failed.", outboxEvent.getId());
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Delete NapasPaymentOutboxEvent thất bại.");
+			}
+			return null;
+		});
+		// @formatter:on
+	}
+	
+	/**
+	 * Update NapasPaymentOutboxEvent status
+	 */
+	public NamedCommand<Void> doUpdateNapasPaymentOutboxEvent(NapasPaymentOutboxEvent outboxEvent,
+			OutboxEventStatus status) {
+		// @formatter:off
+		return Command.withName("Update NapasPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
+			outboxEvent.setUpdatedTime(new Date());
+			if (napasPaymentOutboxEventService.updateNapasPaymentOutboxEventStatus(outboxEvent.getId(), status, outboxEvent.getStatus(), outboxEvent.getUpdatedTime()) != 1) {
+				logger.error("Update NapasPaymentOutboxEvent[{}] status failed. Current Status : {}, Incoming Status : {}", outboxEvent.getId(), outboxEvent.getStatus(), status.name());
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Cập nhật trạng thái NapasPaymentOutboxEvent thất bại.");
+			}
+			outboxEvent.setStatus(status);
+			return null;
 		});
 		// @formatter:on
 	}

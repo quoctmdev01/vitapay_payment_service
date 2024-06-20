@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import vn.paytech.payment.client.PaymentServiceClient;
+import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.io.TemplateSettingVO;
 import vn.paytech.payment.service.facade.fee.FeeCalculator;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
@@ -15,13 +16,20 @@ public class CommonPaymentFeeCalculator implements FeeCalculator {
 	protected PaymentServiceClient paymentServiceClient;
 
 	@Override
-	public CalculateFeeData calculateFee(long amount, long discount, String method, String channel) {
+	public CalculateFeeData calculateFee(long amount, long discount, Method method, String channel) {
 		// @formatter:off
 		long paymentAmount = Math.max(amount - discount, 0);
-		TemplateSettingVO templateSettingVO = paymentServiceClient.getTemplateSettingByChannelAndMethod(method, paymentAmount , channel);
+		TemplateSettingVO templateSettingVO = paymentServiceClient.getTemplateSettingByChannelAndMethod(method.name(), paymentAmount , channel);
 		long userFee = getFeeFromTemplateSettingForUser(templateSettingVO, paymentAmount);
 		long merchantFee = getFeeFromTemplateSettingForMerchant(templateSettingVO, paymentAmount);
-		return new CalculateFeeData(amount, Math.max(paymentAmount + userFee, 0), discount, userFee, merchantFee);
+		return CalculateFeeData.builder()
+					.amount(amount)
+					.paymentAmount(Math.max(paymentAmount + userFee, 0))
+					.discount(discount)
+					.userFee(userFee)
+					.merchantFee(merchantFee)
+					.method(method)
+					.build();
 		// @formatter:on
 	}
 

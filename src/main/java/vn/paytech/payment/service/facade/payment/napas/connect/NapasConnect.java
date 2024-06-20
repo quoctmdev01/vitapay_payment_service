@@ -30,6 +30,7 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import vn.paytech.payment.common.JCode.CommonCode;
@@ -39,6 +40,8 @@ import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
+import vn.paytech.payment.io.napas.NapasAccount;
+import vn.paytech.payment.io.napas.NapasAcquirer;
 import vn.paytech.payment.io.napas.NapasAuthorizationRequest;
 import vn.paytech.payment.io.napas.NapasAuthorizeCredential;
 import vn.paytech.payment.io.napas.NapasCard;
@@ -103,11 +106,11 @@ public class NapasConnect {
 	@Value("${napas.authorize.currency}")
 	protected String authorizeCurrency;
 
-	@Value("${napas.authorize.htmlForm.content}")
-	protected String authorizeHtmlForm;
-
 	@Value("${napas.authorize.sourceOfFunds.type}")
 	protected String authorizesourceOfFundsType;
+
+	@Value("${napas.authorize.htmlForm.content}")
+	protected String authorizeHtmlForm;
 
 	@Value("${napas.auth.prefix:PAYTECHWL}")
 	protected String napasServiceAccountPrefix;
@@ -127,6 +130,7 @@ public class NapasConnect {
 		mapper.addMixIn(NapasCard.class, NapasCardMixIn.class);
 		mapper.addMixIn(NapasSourceOfFunds.class, NapasSourceOfFundsMixIn.class);
 		mapper.addMixIn(NapasTokenResult.class, NapasTokenResultMixIn.class);
+		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 		napasCredentialProperties = PropertiesLoaderUtils
 				.loadProperties(new ClassPathResource("credentials/napas/credentials.properties"));
 		napasGatewayCodeProps = PropertiesLoaderUtils.loadProperties(new EncodedResource(
@@ -162,17 +166,42 @@ public class NapasConnect {
 		authorizationRequestDto.setOrder(null);
 		authorizationRequestDto.setInputParameters(inputParameters);
 		NapasSourceOfFunds sourceOfFunds = new NapasSourceOfFunds();
-		sourceOfFunds.setType(authorizesourceOfFundsType);
 		authorizationRequestDto.setApiOperation(authorizeCredential.getAuthenticationScheme().getOperation());
 		authorizationRequestDto.setSourceOfFunds(sourceOfFunds);
 		authorizationRequestDto.setChannel(authorizeChannel);
 
-		if (StringUtils.hasText(authorizeCredential.getDecryptedToken())) {
-			sourceOfFunds.setToken(authorizeCredential.getDecryptedToken());
-		} else {
-			sourceOfFunds.setProvided(new NapasProvider(new NapasCard(authorizeCredential.getAtmCardNo(),
-					authorizeCredential.getCardDate(), authorizeCredential.getAtmCardHolder())));
+		// @formatter:off
+		switch (authorizeCredential.getAuthenticationScheme()) {
+		case PURCHASE_ACCOUNT:
+			sourceOfFunds.setType("ACCOUNT");
+			sourceOfFunds.setProvided(
+					NapasProvider.builder()
+					.account(NapasAccount.builder()
+							.issuerCode(authorizeCredential.getBankCode())
+							.accountName(authorizeCredential.getAccountName())
+							.accountNumber(authorizeCredential.getAccountNumber())
+							.phoneNumber(authorizeCredential.getAccountPhone())
+							.identificationNumber(authorizeCredential.getAccountIdentity())
+							.ibUsername(authorizeCredential.getAccountIbUsername())
+							.email(authorizeCredential.getAccountEmail())
+							.taxCode(authorizeCredential.getAccountTaxCode())
+							.hardToken(authorizeCredential.getAccountHardToken())
+							.customerCode(authorizeCredential.getAccountCustomerCode())
+							.build())
+					.build());
+			break;
+		default:
+			sourceOfFunds.setType("CARD");
+			if (StringUtils.hasText(authorizeCredential.getDecryptedToken())) {
+				sourceOfFunds.setToken(authorizeCredential.getDecryptedToken());
+			} else {
+				sourceOfFunds
+						.setProvided(NapasProvider.builder()
+								.card(new NapasCard(authorizeCredential.getAtmCardNo(), authorizeCredential.getCardDate(), authorizeCredential.getAtmCardHolder()))
+								.build());
+			}
 		}
+		// @formatter:on
 
 		NapasOrder napasOrder = new NapasOrder();
 		napasOrder.setId(payment.getId());
@@ -209,9 +238,9 @@ public class NapasConnect {
 
 		preAuthorize(authorizationRequestDto, payment, authorizeCredential);
 		try {
-			ResponseEntity<NapasGetDataKeyResponse> responseEntity = restTemplate.exchange(authorizeUrl, HttpMethod.PUT,
-					requestEntity, NapasGetDataKeyResponse.class);
-			response = responseEntity.getBody();
+			ResponseEntity<String> responseEntity = restTemplate.exchange(authorizeUrl, HttpMethod.PUT, requestEntity,
+					String.class);
+			responseStr = responseEntity.getBody();
 		} catch (HttpClientErrorException | HttpServerErrorException e) {
 			responseStr = e.getResponseBodyAsString();
 			logger.error(e.getMessage(), e);
@@ -229,12 +258,7 @@ public class NapasConnect {
 			}
 		}
 
-		try {
-			logger.info("[{}]: Authorization Response Body : {}", "NAPAS", mapper.writeValueAsString(response));
-		} catch (JsonProcessingException e) {
-			logger.warn("Lỗi khi log json");
-			logger.error(e.getMessage(), e);
-		}
+		logger.info("[{}]: Authorization Response Body : {}", "NAPAS", responseStr);
 
 		if (response == null) {
 			throw new PendingResultRestException(ProviderCode.PROVIDER_CONNECT_TIMEOUT,
@@ -245,14 +269,26 @@ public class NapasConnect {
 
 		try {
 			payment.setResponseDate(new Date());
-			String responseCode = response.getResponse() != null ? response.getResponse().getGatewayCode()
-					: response.getError().getCause();
-			String responseMessage = response.getResponse() != null ? response.getResponse().getMessage()
-					: response.getError().getExplanation();
+			// @formatter:off
+			String responseCode = Optional.of(response)
+					.map(NapasGetDataKeyResponse::getResponse)
+					.map(NapasResponse::getGatewayCode)
+					.orElse(Optional.of(response)
+						.map(NapasGetDataKeyResponse::getError)
+						.map(NapasTransactionError::getCause).orElse(null)
+					);
+			String responseMessage = Optional.of(response)
+					.map(NapasGetDataKeyResponse::getResponse)
+					.map(NapasResponse::getMessage)
+					.orElse(Optional.of(response)
+						.map(NapasGetDataKeyResponse::getError)
+						.map(NapasTransactionError::getExplanation).orElse(null)
+					);
+			Optional.of(response).map(NapasGetDataKeyResponse::getTransaction).map(NapasTransaction::getAcquirer).map(NapasAcquirer::getTransactionId).ifPresent(payment::setResponseTxn);
 			payment.setResponseCode(responseCode);
 			payment.setResponseMessage(responseMessage);
-			payment.setResponseTxn(response.getTransaction().getAcquirer().getTransactionId());
 			payment.setTransId(payment.getResponseTxn());
+			// @formatter:on
 		} catch (Exception e) {
 			logger.warn("Không thể lấy dữ liệu từ napas response.");
 			logger.error(e.getMessage(), e);
@@ -306,11 +342,11 @@ public class NapasConnect {
 
 		NapasRetrieveResponse response = null;
 		String responseStr = null;
+
 		preRetrieve(payment);
 		try {
-			ResponseEntity<NapasRetrieveResponse> responseEntity = restTemplate.getForEntity(url,
-					NapasRetrieveResponse.class);
-			response = responseEntity.getBody();
+			ResponseEntity<String> responseEntity = restTemplate.getForEntity(url, String.class);
+			responseStr = responseEntity.getBody();
 		} catch (HttpClientErrorException | HttpServerErrorException e) {
 			responseStr = e.getResponseBodyAsString();
 			logger.error(e.getMessage(), e);
@@ -330,12 +366,7 @@ public class NapasConnect {
 
 		postRetrieve(response, payment);
 
-		try {
-			logger.info("[{}]: Retrieve Response Body : {}", "NAPAS", mapper.writeValueAsString(response));
-		} catch (JsonProcessingException e) {
-			logger.warn("Lỗi khi log json");
-			logger.error(e.getMessage(), e);
-		}
+		logger.info("[{}]: Retrieve Response Body : {}", "NAPAS", responseStr);
 
 		return response;
 	}
@@ -378,9 +409,9 @@ public class NapasConnect {
 		NapasRefundResponse response = null;
 		String responseStr = null;
 		try {
-			ResponseEntity<NapasRefundResponse> responseEntity = restTemplate.exchange(url, HttpMethod.PUT,
-					requestEntity, NapasRefundResponse.class);
-			response = responseEntity.getBody();
+			ResponseEntity<String> responseEntity = restTemplate.exchange(url, HttpMethod.PUT, requestEntity,
+					String.class);
+			responseStr = responseEntity.getBody();
 		} catch (HttpClientErrorException | HttpServerErrorException e) {
 			responseStr = e.getResponseBodyAsString();
 			logger.error(e.getMessage(), e);
@@ -398,29 +429,24 @@ public class NapasConnect {
 			}
 		}
 
-		try {
-			logger.info("[{}]: Refund Response Body : {}", "NAPAS", mapper.writeValueAsString(response));
-		} catch (JsonProcessingException e) {
-			logger.warn("Lỗi khi log json");
-			logger.error(e.getMessage(), e);
-		}
+		logger.info("[{}]: Refund Response Body : {}", "NAPAS", responseStr);
 
 		return response;
 	}
 
 	public NapasRetrieveTokenResponse retrieveToken(NapasPayment payment) throws Exception {
-		NapasRetrieveTokenResponse response = null;
 		NapasCredential credential = getNapasCredential(payment);
 		NapasOAuthResponse oauthResponse = getAccessToken(credential);
 
 		String url = String.format(retrieveTokenEndpoint, credential.getClientId(), payment.getId(),
 				oauthResponse.getAccessToken());
 
+		NapasRetrieveTokenResponse response = null;
 		String responseStr = null;
+
 		try {
-			ResponseEntity<NapasRetrieveTokenResponse> responseEntity = restTemplate.getForEntity(url,
-					NapasRetrieveTokenResponse.class);
-			response = responseEntity.getBody();
+			ResponseEntity<String> responseEntity = restTemplate.getForEntity(url, String.class);
+			responseStr = responseEntity.getBody();
 		} catch (HttpClientErrorException | HttpServerErrorException e) {
 			responseStr = e.getResponseBodyAsString();
 			logger.error(e.getMessage(), e);
@@ -438,12 +464,7 @@ public class NapasConnect {
 			}
 		}
 
-		try {
-			logger.info("[{}]: Retrieve Token Response Body : {}", "NAPAS", mapper.writeValueAsString(response));
-		} catch (JsonProcessingException e) {
-			logger.warn("Lỗi khi log json");
-			logger.error(e.getMessage(), e);
-		}
+		logger.info("[{}]: Retrieve Token Response Body : {}", "NAPAS", responseStr);
 
 		return response;
 	}

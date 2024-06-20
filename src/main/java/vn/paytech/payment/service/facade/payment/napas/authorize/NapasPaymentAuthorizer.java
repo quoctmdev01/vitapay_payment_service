@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Date;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
@@ -16,6 +17,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.util.UriUtils;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+
 import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
@@ -23,17 +26,14 @@ import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
 import vn.paytech.payment.common.JConstants.BankIssue;
 import vn.paytech.payment.common.JConstants.CardTokenStatus;
-import vn.paytech.payment.common.JConstants.FeeType;
 import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.OrderStatus;
-import vn.paytech.payment.common.JConstants.PaymentStatus;
+import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.common.JConstants.TokenType;
-import vn.paytech.payment.common.JConstants.TransactionStatus;
-import vn.paytech.payment.common.JConstants.TransactionType;
-import vn.paytech.payment.common.JConstants.TransferType;
 import vn.paytech.payment.entity.CardToken;
 import vn.paytech.payment.entity.Merchant;
 import vn.paytech.payment.entity.NapasPayment;
+import vn.paytech.payment.entity.NapasPaymentOutboxEvent;
 import vn.paytech.payment.entity.NapasRouting;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
@@ -43,10 +43,15 @@ import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.io.napas.NapasAuthenticationScheme;
 import vn.paytech.payment.io.napas.NapasAuthorizeCredential;
+import vn.paytech.payment.io.napas.NapasAuthorizeRequestValidationDefiner;
+import vn.paytech.payment.io.napas.NapasAuthorizeRequestValidationDefiner.NapasAuthorizeRequestAccountValidation;
 import vn.paytech.payment.io.napas.NapasAuthorizeRequestValidationDefiner.NapasAuthorizeRequestCardValidation;
-import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
+import vn.paytech.payment.io.napas.NapasAuthorizeRequestValidationDefiner.NapasAuthorizeRequestTokenValidation;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
+import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
+import vn.paytech.payment.outbox.napas.NapasPaymentOutboxData;
 import vn.paytech.payment.service.InMemoryNapasRoutingService;
+import vn.paytech.payment.service.NapasPaymentOutboxEventService;
 import vn.paytech.payment.service.NapasPaymentService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
@@ -57,6 +62,7 @@ import vn.paytech.payment.service.facade.payment.napas.connect.NapasConnect;
 import vn.paytech.payment.service.facade.payment.napas.execute.NapasPaymentExecutor;
 import vn.paytech.payment.service.facade.payment.napas.execute.io.NapasExecuteData;
 import vn.paytech.payment.utils.AssertUtil;
+import vn.paytech.payment.utils.CommonUtils;
 import vn.paytech.payment.utils.Utils;
 
 @RequiredArgsConstructor
@@ -68,7 +74,8 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 	protected final NapasConnect napasConnect;
 	protected final NapasPaymentExecutor napasPaymentExecutor;
 	protected final NapasPaymentService napasPaymentService;
-
+	protected final NapasPaymentOutboxEventService napasPaymentOutboxEventService;
+	
 	protected final InMemoryNapasRoutingService napasRoutingService;
 	protected final RedisTemplate<String, String> redisTemplate;
 
@@ -95,6 +102,8 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		CoreChannel coreChannel = null;
 		NapasRouting napasRouting = null;
 
+		AssertUtil.isTrue(validator.validate(request, NapasAuthorizeRequestValidationDefiner.class).isEmpty());
+
 		order = orderService.findById(request.getOrderId());
 		coreChannel = coreChannelFactory.createCoreChannel(order);
 		orderRequestAuthenticatorService.validateRequest(order, request.getOrderKey());
@@ -102,8 +111,18 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 				.findNapasRouting(order.getChannel().toUpperCase(), order.getProviderCode().toUpperCase())
 				.orElseThrow(() -> new RestException(CommonCode.FEATURE_NOT_AVAILABLE));
 
-		return StringUtils.hasText(request.getToken()) ? tokenAuthorize(order, coreChannel, napasRouting, request)
-				: cardAuthorize(order, coreChannel, napasRouting, request);
+		// @formatter:off
+		switch (Optional.ofNullable(request.getType()).orElseThrow(() -> new RestException(CommonCode.REQUEST_INVALID, "Phương thức thanh toán không hợp lệ."))) {
+		case "CARD":
+			return cardAuthorize(order, coreChannel, napasRouting, request);
+		case "DOMESTIC_CARD_TOKEN":
+			return tokenAuthorize(order, coreChannel, napasRouting, request);
+		case "DOMESTIC_BANK_ACCOUNT_NUMBER":
+			return accountAuthorize(order, coreChannel, napasRouting, request);
+		default:
+			throw new RestException(CommonCode.REQUEST_INVALID, "Phương thức thanh toán không hợp lệ.");
+		}
+		// @formatter:on
 	}
 
 	protected PaymentAuthorizeResponse cardAuthorize(Order order, CoreChannel coreChannel, NapasRouting napasRouting,
@@ -162,7 +181,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 				})
 		);
 		
-		PaymentAuthorizeResponse authorizeVO = authorize(order, cardToken, coreChannel, authorizeCredential);
+		PaymentAuthorizeResponse authorizeVO = authorize(order, Method.CARD, cardToken, coreChannel, authorizeCredential);
 		cardToken.setPaymentId(authorizeVO.getId());
 		
 		commandExecutorService.transactionalExecute(
@@ -175,10 +194,63 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		return authorizeVO;
 	}
 
+	protected PaymentAuthorizeResponse accountAuthorize(Order order, CoreChannel coreChannel, NapasRouting napasRouting,
+			PaymentAuthorizeRequest request) throws Exception {
+		// @formatter:off - Define
+		CardToken cardToken = new CardToken();
+		String bankCode = null;
+		NapasAuthenticationScheme authenticationScheme = null;
+		NapasAuthorizeCredential authorizeCredential = null;
+		// @formatter:on
+
+		// @formatter:off - Init
+		validator.validate(request, NapasAuthorizeRequestAccountValidation.class).stream().findFirst().map(c -> c.getMessage()).ifPresent(message -> { throw new RestException(CommonCode.REQUEST_INVALID, message);});
+		
+		bankCode = request.getBankCode().toLowerCase();
+		if (bankCode.contains("_")) {
+			String[] lst = bankCode.split("\\_");
+			if (lst.length == 2) {
+				bankCode = lst[1];
+			}
+		}
+		
+		Date date = new Date();
+		cardToken.setCustomerId(order.getPayerId());
+		cardToken.setAuthorizationId(napasRouting.getName());
+		cardToken.setChannel(order.getChannel());
+		cardToken.setBankCode(bankCode);
+		cardToken.setBankIssue(BankIssue.NAPAS.name());
+		cardToken.setBankAccountNumber(request.getAccountNumber());
+		cardToken.setBankAccountName(request.getAccountName());
+		cardToken.setTokenType(TokenType.DOMESTIC_CARD_TOKEN);
+		cardToken.setStatus(CardTokenStatus.CREATED);
+		cardToken.setCreateDate(date);
+		cardToken.setUpdateDate(date);
+		
+		commandExecutorService.transactionalExecute(
+				Command.withName("Persist CardToken").command(() -> {
+					return cardTokenService.save(cardToken);
+				})
+		);
+		
+		authenticationScheme = NapasAuthenticationScheme.PURCHASE_ACCOUNT;
+		authorizeCredential = new NapasAuthorizeCredential();
+		BeanUtils.copyProperties(request, authorizeCredential);
+		authorizeCredential.setAuthenticationScheme(authenticationScheme);
+		authorizeCredential.setAuthorizationRouteId(napasRouting.getId());
+		authorizeCredential.setAuthorizationId(napasRouting.getName());
+		authorizeCredential.setAuthorizationType(napasRouting.getType());
+		// @formatter:on
+
+		return authorize(order, Method.DOMESTIC_BANK_ACCOUNT_NUMBER, cardToken, coreChannel, authorizeCredential);
+	}
+
 	protected PaymentAuthorizeResponse tokenAuthorize(Order order, CoreChannel coreChannel, NapasRouting napasRouting,
 			PaymentAuthorizeRequest request) throws Exception {
 		// @formatter:off
 		CardToken cardToken = null;
+		
+		validator.validate(request, NapasAuthorizeRequestTokenValidation.class).stream().findFirst().map(c -> c.getMessage()).ifPresent(message -> { throw new RestException(CommonCode.REQUEST_INVALID, message);});
 
 		try {
 			cardToken = cardTokenService.findById(coreChannel.getAuthenticator().decrypt(request.getToken())).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
@@ -220,17 +292,15 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		authorizeCredential.setAuthorizationId(cardToken.getAuthorizationId());
 		authorizeCredential.setAuthorizationRouteId(napasRouting.getId());
 		authorizeCredential.setAuthorizationType(napasRouting.getType());
-		return authorize(order, cardToken, coreChannel, authorizeCredential);
+		return authorize(order, Method.CARD, cardToken, coreChannel, authorizeCredential);
 		// @formatter:on
 	}
 
-	protected PaymentAuthorizeResponse authorize(Order order, CardToken cardToken, CoreChannel coreChannel,
-			NapasAuthorizeCredential authorizeCredential) throws Exception {
+	protected PaymentAuthorizeResponse authorize(Order order, Method method, CardToken cardToken,
+			CoreChannel coreChannel, NapasAuthorizeCredential authorizeCredential) throws Exception {
 		// @formatter:off - Define
-		Transaction parentTransaction = new Transaction();
-		Payment payment = new Payment();
-		NapasPayment napasPayment = new NapasPayment();
 		User napasAccount = null;
+		User channelUser = null; 
 		// @formatter:on
 
 		// @formatter:off - Validate
@@ -242,72 +312,35 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 
 		// @formatter:off - Init
 		napasAccount = userService.findByUserName(BankIssue.NAPAS.name().toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
+		channelUser = userService.findByUserName(order.getChannel().toUpperCase()).orElseThrow(() -> new RestException(CommonCode.REQUEST_INVALID));
 		authorizeCredential.setDeviceId(order.getCustomerId());
 		authorizeCredential.setEnviroment("WebApp");
+		long discountAmount = coreChannel.getCorePromotion().calculatePromotionAmount();
+		CalculateFeeData calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, method, order.getChannel());
+			// Transaction
+		Date date = new Date();
+		Transaction parentTransaction = createParentTransaction(order, calculatePaymentFee, napasAccount, date);
+		parentTransaction.setBankCode(cardToken.getBankCode());
+			// Payment
+		Payment payment = createPayment(order, parentTransaction, calculatePaymentFee, date);
+		payment.setAuthorizationId(cardToken.getId());
+		payment.setBankAccountNumber(authorizeCredential.getAccountNumber());
+		payment.setBankAccountName(authorizeCredential.getAccountName());
+			// Merchant Fee Transaction
+		Transaction merchantFeeTransaction = createMerchantFeeTransaction(order, parentTransaction, calculatePaymentFee, channelUser, date);
+			// Napas Payment
+		NapasPayment napasPayment = createNapasPayment(order, payment, authorizeCredential, date);
+			// OutboxEvent
+		NapasPaymentOutboxEvent outboxEvent = new NapasPaymentOutboxEvent();
+		outboxEvent.setId(CommonUtils.getNumericUUID());
+		outboxEvent.setTraceId(tracer.currentSpan().context().traceIdString());
+		outboxEvent.setStatus(OutboxEventStatus.PENDING);
+		outboxEvent.setCreatedTime(date);
+		outboxEvent.setUpdatedTime(date);
+		// @formatter:on
+		
 		coreChannel.setTransaction(parentTransaction);
 		coreChannel.setPayment(payment);
-		long discountAmount = coreChannel.getCorePromotion().calculatePromotionAmount();
-		CalculateFeeData calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.CARD.name(), order.getChannel());
-
-		// Transaction
-		Date date = new Date();
-		parentTransaction.setFromUserId(napasAccount.getId());
-		parentTransaction.setStatus(TransactionStatus.CREATED);
-		parentTransaction.setToUserId(99l);
-		parentTransaction.setAmount(order.getAmount());
-		parentTransaction.setFee(0l);
-		parentTransaction.setDiscount(discountAmount);
-		parentTransaction.setType(TransactionType.PAYMENT.name());
-		parentTransaction.setMethod(Method.CARD.name());
-		parentTransaction.setBankCode(cardToken.getBankCode());
-		parentTransaction.setTransferType(TransferType.INSTANT.name());
-		parentTransaction.setChannel(order.getChannel());
-		parentTransaction.setRefId(order.getId());
-		parentTransaction.setCreateDate(date);
-		parentTransaction.setUpdateDate(date);
-		parentTransaction.setVerifyCount(0);
-		parentTransaction.setFee(calculatePaymentFee.getUserFee());
-		parentTransaction.setFeeType(calculatePaymentFee.getUserFee() > 0 ? FeeType.SENDER.name() : FeeType.FREE.name());
-
-		// Merchant Fee Transaction
-		Transaction merchantFeeTransaction = createMerchantFeeTransaction(order, parentTransaction, calculatePaymentFee.getMerchantFee());
-
-		// Payment
-		payment.setOrderId(order.getId());
-		payment.setAmount(calculatePaymentFee.getPaymentAmount());
-		payment.setStatus(PaymentStatus.CREATED);
-		payment.setType(TransactionType.PAYMENT.name());
-		payment.setBankCode(parentTransaction.getBankCode());
-		payment.setMethod(parentTransaction.getMethod());
-		payment.setAuthorizationId(cardToken.getId());
-		payment.setPayerId(order.getPayerId());
-		payment.setPayerName(order.getPayerName());
-		payment.setPayerEmail(order.getPayerEmail());
-		payment.setCreateDate(date);
-		payment.setUpdateDate(date);
-
-		// Napas Payment
-		napasPayment.setMerchantName(order.getProvider().getName());
-		napasPayment.setAmount(payment.getAmount());
-		napasPayment.setCustomerId(order.getCustomerId());
-		napasPayment.setPayerId(order.getPayerId());
-		napasPayment.setPayerName(order.getPayerName());
-		napasPayment.setPayerAddress(order.getPayerAddress());
-		napasPayment.setBankCode(parentTransaction.getBankCode());
-		napasPayment.setIpAddress(authorizeCredential.getIpAddress());
-		napasPayment.setDeviceId(authorizeCredential.getDeviceId());
-		napasPayment.setApiOperation(authorizeCredential.getAuthenticationScheme().name());
-		napasPayment.setChannel(order.getChannel());
-		napasPayment.setType(authorizeCredential.getAuthorizationType());
-		napasPayment.setBankAccountName(authorizeCredential.getAtmCardHolder());
-		napasPayment.setCardNumber(authorizeCredential.getEncryptedCardNumber());
-		napasPayment.setCardDate(authorizeCredential.getCardDate());
-		napasPayment.setMethod(payment.getMethod());
-		napasPayment.setNapasServiceId(authorizeCredential.getAuthorizationRouteId());
-		napasPayment.setDescription(String.format("Thanh toan hoa don %s %s", Utils.vnd(payment.getAmount()), order.getProvider().getName()));
-		napasPayment.setCreateDate(date);
-		napasPayment.setUpdateDate(date);
-		// @formatter:on
 
 		// @formatter:off - Persist : Parent Transaction và Payment
 		commandExecutorService.transactionalExecute(
@@ -315,14 +348,21 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 				Command.withName("Set Id Payment & Merchant Fee Transaction").command(() -> {
 					payment.setId(parentTransaction.getId());
 					napasPayment.setId(parentTransaction.getId());
-					if (merchantFeeTransaction != null) {
-						merchantFeeTransaction.setParentId(parentTransaction.getId());
+					Optional.ofNullable(merchantFeeTransaction).ifPresent(t -> t.setParentId(parentTransaction.getId()));
+					try {
+						outboxEvent.setData(mapper.writeValueAsString(new NapasPaymentOutboxData(payment.getId())));
+					} catch (JsonProcessingException e) {
+						logger.error(e.getMessage(), e);
+						throw new RestException(CommonCode.SYSTEM_ERROR);
 					}
 					return null;
 				}), 
+				Command.withName("Persist NapasPaymentOutboxEvent[" + outboxEvent.getId() + "]").command(() -> {
+					return napasPaymentOutboxEventService.save(outboxEvent);
+				}),
 				paymentCommander.doPersistPayment(payment),
 				doPersistNapasPayment(napasPayment),
-				merchantFeeTransaction != null ? paymentCommander.doPersistTransaction(merchantFeeTransaction) : Command.skip("Persist Merchant Fee Transaction")
+				Optional.ofNullable(merchantFeeTransaction).map(paymentCommander::doPersistTransaction).orElse(Command.skip("Persist Merchant Fee Transaction"))
 		);
 		// @formatter:on
 
@@ -335,9 +375,10 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 				napasForm = napasForm.replaceFirst(":ACTION",
 						UriComponentsBuilder.fromHttpUrl(ipnEndpoint)
 								.queryParam("paymentId", payment.getId())
+								.queryParam("correlationId", outboxEvent.getId())
 								.queryParam("channel", coreChannel.getConfig().getChannel())
 								.queryParam("authenticationScheme", authorizeCredential.getAuthenticationScheme().name())
-								.queryParam("signature", UriUtils.encode(coreChannel.getAuthenticator().generateSignature(getSignatureRawData(payment.getId(), coreChannel.getConfig().getChannel(), authorizeCredential.getAuthenticationScheme())), StandardCharsets.UTF_8))
+								.queryParam("signature", UriUtils.encode(coreChannel.getAuthenticator().generateSignature(getSignatureRawData(payment.getId(), coreChannel.getConfig().getChannel(), outboxEvent.getId(), authorizeCredential.getAuthenticationScheme())), StandardCharsets.UTF_8))
 								.build().toUriString());
 				redisTemplate.opsForValue().set(redirectHtml, Base64.getEncoder().encodeToString(napasForm.getBytes()), 1800, TimeUnit.SECONDS);
 				redirectUrl = UriComponentsBuilder.fromHttpUrl(htmlFormRedirectUrl).queryParam("form", redirectHtml).build().toUriString();
@@ -355,6 +396,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		} else if (coreChannel.isEnableFreeMinAmountNapas()) {
 			logger.info("[NAPAS FREE PAYMENT] Payment <= MinAmount[{}] & Enable Free MinAmount.", minAmount);
 			try {
+				commandExecutorService.transactionalAsyncExecute(doDeleteNapasPaymentOutboxEvent(outboxEvent));
 				napasPaymentExecutor.selfExecutePayment(
 						NapasExecuteData.builder()
 						.order(order)
@@ -390,44 +432,45 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		authorizeVO.setStatus(payment.getStatus());
 		authorizeVO.setRedirectHtml(redirectHtml);
 		authorizeVO.setRedirectUrl(redirectUrl);
+
+		logger.info("Response NAPAS : {}", authorizeVO);
+
 		return authorizeVO;
 	}
-
-	/**
-	 * @param fee : Merchant fee amount
-	 */
-	protected Transaction createMerchantFeeTransaction(Order order, Transaction parentTransaction, long feeAmount) {
-		User channelUser = userService.findByUserName(order.getChannel().toUpperCase())
-				.orElseThrow(() -> new RestException(CommonCode.REQUEST_INVALID));
-		if (feeAmount <= 0) {
-			return null;
-		}
-		Date date = new Date();
-		Transaction transaction = new Transaction();
-		transaction.setFromUserId(channelUser.getId());
-		transaction.setStatus(TransactionStatus.CREATED);
-		transaction.setToUserId(99l);
-		transaction.setChannel(order.getChannel());
-		transaction.setAmount(feeAmount);
-		transaction.setFee(0l);
-		transaction.setDiscount(0l);
-		transaction.setType(TransactionType.FEE.name());
-		transaction.setMethod(Method.CARD.name());
-		transaction.setFeeType(FeeType.FREE.name());
-		transaction.setBankCode(parentTransaction.getBankCode());
-		transaction.setTransferType(parentTransaction.getTransferType());
-		transaction.setRefId(order.getId());
-		transaction.setCreateDate(date);
-		transaction.setUpdateDate(date);
-		transaction.setVerifyCount(0);
-		return transaction;
+	
+ 	protected NapasPayment createNapasPayment(Order order, Payment payment, NapasAuthorizeCredential authorizeCredential, Date date) {
+		// @formatter:off
+		NapasPayment napasPayment = new NapasPayment();
+		napasPayment.setMerchantName(order.getProvider().getName());
+		napasPayment.setAmount(payment.getAmount());
+		napasPayment.setCustomerId(order.getCustomerId());
+		napasPayment.setPayerId(order.getPayerId());
+		napasPayment.setPayerName(order.getPayerName());
+		napasPayment.setPayerAddress(order.getPayerAddress());
+		napasPayment.setBankCode(payment.getBankCode());
+		napasPayment.setIpAddress(authorizeCredential.getIpAddress());
+		napasPayment.setDeviceId(authorizeCredential.getDeviceId());
+		napasPayment.setApiOperation(authorizeCredential.getAuthenticationScheme().name());
+		napasPayment.setChannel(order.getChannel());
+		napasPayment.setType(authorizeCredential.getAuthorizationType());
+		napasPayment.setBankAccountName(authorizeCredential.getAtmCardHolder());
+		napasPayment.setBankAccountNumber(authorizeCredential.getAccountNumber());
+		napasPayment.setCardNumber(authorizeCredential.getEncryptedCardNumber());
+		napasPayment.setCardDate(authorizeCredential.getCardDate());
+		napasPayment.setMethod(payment.getMethod());
+		napasPayment.setNapasServiceId(authorizeCredential.getAuthorizationRouteId());
+		napasPayment.setDescription(String.format("Thanh toan hoa don %s %s", Utils.vnd(payment.getAmount()), order.getProvider().getName()));
+		napasPayment.setCreateDate(date);
+		napasPayment.setUpdateDate(date);
+		
+		return napasPayment;
+		// @formatter:on
 	}
 
 	// -------------------- UTILS --------------------
 
-	protected String getSignatureRawData(String paymentId, String channel,
-			NapasAuthenticationScheme authenticationScheme) throws Exception {
-		return paymentId + channel + authenticationScheme.name();
+	protected String getSignatureRawData(String paymentId, String channel, String correlationId, NapasAuthenticationScheme authenticationScheme) throws Exception {
+		return paymentId + channel + correlationId + authenticationScheme.name();
 	}
 
 	protected String encryptCardNumber(String cardNumber) throws IOException {
@@ -462,4 +505,34 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		});
 	}
 
+	protected NamedCommand<Void> doDeleteNapasPaymentOutboxEvent(NapasPaymentOutboxEvent outboxEvent) {
+		// @formatter:off
+		return Command.withName("Delete NapasPaymentOutboxEvent.").command(() -> {
+			if (napasPaymentOutboxEventService.deleteNapasPaymentOutboxEvent(outboxEvent.getId()) != 1) {
+				logger.error("Delete NapasPaymentOutboxEvent[{}] failed.", outboxEvent.getId());
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Delete NapasPaymentOutboxEvent thất bại.");
+			}
+			return null;
+		});
+		// @formatter:on
+	}
+
+	/**
+	 * Update NapasPaymentOutboxEvent status
+	 */
+	public NamedCommand<Void> doUpdateNapasPaymentOutboxEvent(NapasPaymentOutboxEvent outboxEvent,
+			OutboxEventStatus status) {
+		// @formatter:off
+		return Command.withName("Update NapasPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
+			outboxEvent.setUpdatedTime(new Date());
+			if (napasPaymentOutboxEventService.updateNapasPaymentOutboxEventStatus(outboxEvent.getId(), status, outboxEvent.getStatus(), outboxEvent.getUpdatedTime()) != 1) {
+				logger.error("Update NapasPaymentOutboxEvent[{}] status failed. Current Status : {}, Incoming Status : {}", outboxEvent.getId(), outboxEvent.getStatus(), status.name());
+				throw new RestException(CommonCode.SYSTEM_ERROR, "Cập nhật trạng thái NapasPaymentOutboxEvent thất bại.");
+			}
+			outboxEvent.setStatus(status);
+			return null;
+		});
+		// @formatter:on
+	}
+	
 }

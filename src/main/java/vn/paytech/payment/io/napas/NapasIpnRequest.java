@@ -16,6 +16,9 @@ public class NapasIpnRequest {
 
 	@NotBlank
 	private String paymentId;
+	
+	@NotBlank
+	private String correlationId;
 
 	@NotBlank
 	private String channel;

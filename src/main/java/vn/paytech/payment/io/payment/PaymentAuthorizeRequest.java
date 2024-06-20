@@ -1,11 +1,13 @@
 package vn.paytech.payment.io.payment;
 
 import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.Pattern;
 import javax.validation.constraints.Size;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import vn.paytech.payment.io.napas.NapasAuthorizeRequestValidationDefiner;
+import vn.paytech.payment.io.napas.NapasAuthorizeRequestValidationDefiner.NapasAuthorizeRequestAccountValidation;
 import vn.paytech.payment.io.napas.NapasAuthorizeRequestValidationDefiner.NapasAuthorizeRequestCardValidation;
 import vn.paytech.payment.io.napas.NapasAuthorizeRequestValidationDefiner.NapasAuthorizeRequestTokenValidation;
 
@@ -23,7 +25,7 @@ public class PaymentAuthorizeRequest {
 
 	private String sessionId;
 
-	@NotBlank(message = "bankCode không hợp lệ", groups = NapasAuthorizeRequestCardValidation.class)
+	@NotBlank(message = "Thông tin tài khoản không hợp lệ, vui lòng kiểm tra và thử lại.", groups = { NapasAuthorizeRequestCardValidation.class, NapasAuthorizeRequestAccountValidation.class })
 	private String bankCode;
 
 	@NotBlank(message = "Tên chủ thẻ không hợp lệ", groups = NapasAuthorizeRequestCardValidation.class)
@@ -38,6 +40,27 @@ public class PaymentAuthorizeRequest {
 	private String atmExpireYear;
 
 	private String cvv;
+
+	@NotBlank(message = "Thông tin tài khoản không hợp lệ, vui lòng kiểm tra và thử lại.", groups = NapasAuthorizeRequestAccountValidation.class)
+	@Pattern(regexp = "[a-zA-Z0-9]+", message = "Thông tin tài khoản không hợp lệ, vui lòng kiểm tra và thử lại.", groups = NapasAuthorizeRequestAccountValidation.class)
+	private String accountNumber;
+
+	@NotBlank(message = "Thông tin tài khoản không hợp lệ, vui lòng kiểm tra và thử lại.", groups = NapasAuthorizeRequestAccountValidation.class)
+	private String accountName;
+	
+	private String accountPhone;
+	
+	private String accountIdentity;
+
+	private String accountIbUsername;
+
+	private String accountEmail;
+
+	private String accountTaxCode;
+
+	private String accountHardToken;
+
+	private String accountCustomerCode;
 
 	@NotBlank(message = "không hợp lệ", groups = NapasAuthorizeRequestValidationDefiner.class)
 	private String ipAddress;

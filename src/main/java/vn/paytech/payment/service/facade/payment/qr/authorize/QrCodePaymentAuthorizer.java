@@ -80,7 +80,7 @@ public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 		order.setDiscount(null);
 		Long discountAmount = 0l;
 		
-		CalculateFeeData calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.QRCODE_VA.name(), order.getChannel());
+		CalculateFeeData calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.QRCODE_VA, order.getChannel());
 		Transaction parentTransaction = initParentTransaction(order, calculatePaymentFee, request.getBankCode(), date);
 		Transaction merchantFeeTransaction = initMerchantFeeTransaction(order, parentTransaction, calculatePaymentFee, channelUser, date);
 		Payment payment = initPayment(order, parentTransaction, request, requestId, date);
