@@ -79,6 +79,11 @@ public class NapasPaymentRetriever extends DefaultPaymentProcessor {
 		// @formatter:on
 
 		switch (PaymentStatus.valueOf(payment.getStatus())) {
+		case CREATED:
+			commandExecutorService.transactionalExecute(
+					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING),
+					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.PENDING)
+			);
 		case PENDING:
 			// @formatter:off - Retrieve Result
 			List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
