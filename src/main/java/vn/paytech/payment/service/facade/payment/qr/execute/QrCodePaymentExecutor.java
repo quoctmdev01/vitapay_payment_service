@@ -18,6 +18,7 @@ import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
 import vn.paytech.payment.common.JCode.WalletCode;
 import vn.paytech.payment.common.JConstants.OrderStatus;
+import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
 import vn.paytech.payment.common.JConstants.TransactionRefundType;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
@@ -25,14 +26,16 @@ import vn.paytech.payment.entity.Invoice;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.QRCodeResource;
+import vn.paytech.payment.entity.QrCodePaymentOutboxEvent;
 import vn.paytech.payment.entity.Transaction;
-import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.io.emoney.EmoneyIpnResponse;
 import vn.paytech.payment.io.emoney.EmoneyIpnResponseCode;
 import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
+import vn.paytech.payment.outbox.qrcode.QrCodePaymentOutboxData;
 import vn.paytech.payment.service.QRCodeResourceService;
+import vn.paytech.payment.service.QrCodePaymentOutboxEventService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
@@ -50,7 +53,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	private static final Logger logger = LoggerFactory.getLogger(QrCodePaymentExecutor.class);
 
 	protected final RefundFacade refundFacade;
-
+	protected final QrCodePaymentOutboxEventService outboxEventService;
 	protected final QRCodeResourceService qrCodeResourceService;
 	protected final EMoneyServiceClient emoneyServiceClient;
 
@@ -60,7 +63,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 		Order order = null;
 		CoreChannel coreChannel = null;
 		List<Invoice> invoices = null;
-
+		QrCodePaymentOutboxEvent outboxEvent = null;
 		QRCodeResource qrCodeResource = null;
 
 		// @formatter:off - Truy vấn & validate
@@ -73,6 +76,15 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 			coreChannel = coreChannelFactory.createCoreChannel(order);
 			coreChannel.setTransaction(parentTransaction);
 			coreChannel.setPayment(payment);
+			Date date = new Date();
+			outboxEvent = QrCodePaymentOutboxEvent.builder()
+							.id(CommonUtils.getNumericUUID())
+							.traceId(tracer.currentSpan().context().traceIdString())
+							.status(OutboxEventStatus.PENDING)
+							.data(mapper.writeValueAsString(new QrCodePaymentOutboxData(payment.getId())))
+							.createdTime(date)
+							.updatedTime(date)
+							.build();
 			emoneyServiceClient.verifyChecksumIPN(request, qrCodeResource);
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
@@ -83,7 +95,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 		// @formatter:off - Thanh toán
 		try {
 			logger.info("[EXECUTE] => PAYMENT");
-			invoices = approvePayment(request, order, payment, parentTransaction, qrCodeResource, coreChannel);
+			invoices = approvePayment(request, order, payment, parentTransaction, qrCodeResource, outboxEvent, coreChannel);
 		} catch (EmoneyQrCodeMistakenPaymentException e) {
 			logger.error(e.getMessage(), e);
 			recordMistakenPayment(request, order, payment, parentTransaction, e.getPaymentStatus(), coreChannel, e.getMessage());
@@ -112,7 +124,10 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 				doRedirectClient(coreChannel, PaymentResultCode.OK, "Thanh toán thành công.")
 		);
 		// Ipn
-		commandExecutorService.asyncExecute(doIpn(coreChannel));
+		commandExecutorService.transactionalAsyncExecute(
+				doIpn(coreChannel),
+				doDeleteOutboxEvent(outboxEvent)
+		);
 		
 		payBill(payment, invoices, coreChannel);
 		// @formatter:on
@@ -121,8 +136,8 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	}
 
 	public List<Invoice> approvePayment(QRCodeVAIPNRequest request, Order order, Payment payment,
-			Transaction parentTransaction, QRCodeResource qrCodeResource, CoreChannel coreChannel)
-			throws RestException, Exception {
+			Transaction parentTransaction, QRCodeResource qrCodeResource, QrCodePaymentOutboxEvent outboxEvent,
+			CoreChannel coreChannel) throws RestException, Exception {
 		// @formatter:off - Check thanh toán nhầm
 		if (request.getAmount().longValue() != payment.getAmount().longValue()) {
 			logger.warn("[QRCODE IPN ERROR : AMOUNT_INVALID] - IPN Amount [{}] != Payment Amount [{}].", request.getAmount(), payment.getAmount());
@@ -180,6 +195,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 				paymentCommander.doProcessMoney(parentTransaction),
 				paymentCommander.doProcessMoney(childTransactions),
 				invoiceCommander.doCreateInvoiceAndTransaction(invoices, parentTransaction, order),
+				doPersistOutboxEvent(outboxEvent),
 				doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
 		);
 		// @formatter:on
@@ -233,6 +249,27 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 		}
 	}
 
+	protected void execute(QrCodePaymentOutboxData outboxData) {
+		// @formatter:off
+		Payment payment = null;
+		Transaction parentTransaction = null;
+		Order order = null;
+		CoreChannel coreChannel = null;
+		
+		logger.info("[QrCodePaymentOutbox] => START Payment[{}]", outboxData.getId());
+		payment = paymentService.findById(outboxData.getId());
+		parentTransaction = transactionService.findById(payment.getId());
+		order = orderService.findById(payment.getOrderId());
+		coreChannel = coreChannelFactory.createCoreChannel(order);
+		coreChannel.setTransaction(parentTransaction);
+		coreChannel.setPayment(payment);
+		
+		commandExecutorService.execute(
+				doIpn(coreChannel)
+		);
+		// @formatter:on
+	}
+
 	// ----------------------- COMMAND -----------------------
 
 	/**
@@ -280,9 +317,9 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	 */
 	private NamedCommand<Void> doCreateRequestRefund(Payment payment, Order order, CoreChannel coreChannel) {
 		// @formatter:off
-		return Command.withName("Request Refund Tự Động.").command(() -> {
+		return Command.withName("Request Refund Tự Động : Payment[" + payment.getId() + "]").command(() -> {
 			try {
-				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), coreChannel);
+				refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), coreChannel);
 //				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), coreChannel);
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
@@ -290,6 +327,19 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 			return null;
 		});
 		// @formatter:on
+	}
+
+	protected NamedCommand<?> doPersistOutboxEvent(QrCodePaymentOutboxEvent outboxEvent) {
+		return new NamedCommand<>("Persist QrCodePaymentOutboxEvent", () -> {
+			return outboxEventService.save(outboxEvent);
+		});
+	}
+
+	protected NamedCommand<Void> doDeleteOutboxEvent(QrCodePaymentOutboxEvent outboxEvent) {
+		return Command.withName("Delete QrCodePaymentOutboxEvent[" + outboxEvent.getId() + "]").command(() -> {
+			outboxEventService.deleteOutboxEvent(outboxEvent.getId());
+			return null;
+		});
 	}
 
 }
