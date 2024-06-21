@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import vn.paytech.payment.entity.QrCodePaymentOutboxEvent;
+import vn.paytech.payment.outbox.qrcode.QrCodePaymentOutboxData;
 import vn.paytech.payment.service.facade.payment.qr.execute.QrCodePaymentExecutor;
 
 @ConditionalOnProperty(value = "outbox.qrcode.enable", havingValue = "true")
@@ -44,6 +45,7 @@ public class QrCodePaymentOutboxEventConsumer {
 	@KafkaListener(topics = "${outbox.qrcode.consumer.topic}", concurrency = "3")
 	public void consumer(QrCodePaymentOutboxEvent event, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic, Acknowledgment ack) throws Exception {
 		logger.info("[QRCODE EVENT CONSUMER] : Topic[{}] - Original Trace[{}] - Payment[{}]", topic, event.getTraceId(), event.getData());
+		executor.execute(mapper.readValue(event.getData(), QrCodePaymentOutboxData.class));
 		ack.acknowledge();
 	}
 	// @formatter:on

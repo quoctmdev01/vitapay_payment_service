@@ -249,7 +249,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 		}
 	}
 
-	protected void execute(QrCodePaymentOutboxData outboxData) {
+	public void execute(QrCodePaymentOutboxData outboxData) {
 		// @formatter:off
 		Payment payment = null;
 		Transaction parentTransaction = null;
