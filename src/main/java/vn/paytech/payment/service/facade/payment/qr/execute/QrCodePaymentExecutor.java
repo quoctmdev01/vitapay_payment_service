@@ -330,7 +330,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	}
 
 	protected NamedCommand<?> doPersistOutboxEvent(QrCodePaymentOutboxEvent outboxEvent) {
-		return new NamedCommand<>("Persist QrCodePaymentOutboxEvent", () -> {
+		return new NamedCommand<>("Persist QrCodePaymentOutboxEvent[" + outboxEvent.getId() + "]", () -> {
 			return outboxEventService.save(outboxEvent);
 		});
 	}
