@@ -37,6 +37,7 @@ import vn.paytech.payment.entity.NapasPaymentOutboxEvent;
 import vn.paytech.payment.entity.NapasRouting;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
+import vn.paytech.payment.entity.Provider;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
@@ -441,7 +442,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
  	protected NapasPayment createNapasPayment(Order order, Payment payment, NapasAuthorizeCredential authorizeCredential, Date date) {
 		// @formatter:off
 		NapasPayment napasPayment = new NapasPayment();
-		napasPayment.setMerchantName(order.getProvider().getName());
+		Optional.ofNullable(order.getProvider()).map(Provider::getName).filter(StringUtils::hasText).ifPresent(napasPayment::setMerchantName);
 		napasPayment.setAmount(payment.getAmount());
 		napasPayment.setCustomerId(order.getCustomerId());
 		napasPayment.setPayerId(order.getPayerId());
@@ -459,7 +460,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		napasPayment.setCardDate(authorizeCredential.getCardDate());
 		napasPayment.setMethod(payment.getMethod());
 		napasPayment.setNapasServiceId(authorizeCredential.getAuthorizationRouteId());
-		napasPayment.setDescription(String.format("Thanh toan hoa don %s %s", Utils.vnd(payment.getAmount()), order.getProvider().getName()));
+		napasPayment.setDescription(String.format("Thanh toan hoa don %s %s", Utils.vnd(payment.getAmount()), Optional.ofNullable(order.getProvider()).map(Provider::getName).orElse("PAYTECH")));
 		napasPayment.setCreateDate(date);
 		napasPayment.setUpdateDate(date);
 		
