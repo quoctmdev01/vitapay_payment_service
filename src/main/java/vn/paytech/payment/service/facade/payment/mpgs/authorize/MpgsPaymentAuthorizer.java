@@ -5,6 +5,8 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.concurrent.TimeUnit;
 
+import javax.annotation.PostConstruct;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -75,6 +77,13 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 	@Value("${mpgs.subMerchant.enable:false}")
 	protected boolean enableMpgsSubMerchant;
 
+	protected User providerAccount;
+	
+	@PostConstruct
+	private void init() {
+		providerAccount = userService.findByUserName(BankIssue.MPGS.name().toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
+	}
+	
 	// ------------------ INPUT ------------------
 
 	@Override
@@ -180,7 +189,6 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 		// @formatter:off - Define
 		Transaction parentTransaction = new Transaction();
 		Payment payment = new Payment();
-		User mpgsAccount = null;
 		Merchant merchant = null;
 		Long discountAmount = 0l;
 		CalculateFeeData calculatePaymentFee = null;
@@ -194,14 +202,13 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 		// @formatter:on
 
 		// @formatter:off - Init
-		mpgsAccount = userService.findByUserName(BankIssue.MPGS.name().toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
 		merchant = enableMpgsSubMerchant ? merchantService.findMerchant(null, coreChannel.getConfig().getChannel(), Status.ACTIVE).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy thông tin merchant.")) : null;
 		discountAmount = coreChannel.getCorePromotion().calculatePromotionAmount();
 		calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.INTERNATIONAL_CARD, order.getChannel());
 
 		// Transaction
 		Date date = new Date();
-		parentTransaction.setFromUserId(mpgsAccount.getId());
+		parentTransaction.setFromUserId(providerAccount.getId());
 		parentTransaction.setStatus(TransactionStatus.CREATED);
 		parentTransaction.setToUserId(JConstants.PAYTECH_USER_ID);
 		parentTransaction.setAmount(order.getAmount());

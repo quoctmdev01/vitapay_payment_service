@@ -7,6 +7,8 @@ import java.util.Date;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
+import javax.annotation.PostConstruct;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -94,6 +96,13 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 
 	@Value("${napas.authorize.htmlForm.prefix:napas_html_form_}")
 	protected String htmlFormRedirectUrlPrefix;
+	
+	protected User providerAccount;
+	
+	@PostConstruct
+	private void init() {
+		providerAccount = userService.findByUserName(BankIssue.NAPAS.name().toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
+	}
 
 	// ------------------ AUTHORIZE ------------------
 
@@ -300,7 +309,6 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 	protected PaymentAuthorizeResponse authorize(Order order, Method method, CardToken cardToken,
 			CoreChannel coreChannel, NapasAuthorizeCredential authorizeCredential) throws Exception {
 		// @formatter:off - Define
-		User napasAccount = null;
 		User channelUser = null; 
 		// @formatter:on
 
@@ -312,7 +320,6 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		// @formatter:on
 
 		// @formatter:off - Init
-		napasAccount = userService.findByUserName(BankIssue.NAPAS.name().toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
 		channelUser = userService.findByUserName(order.getChannel().toUpperCase()).orElseThrow(() -> new RestException(CommonCode.REQUEST_INVALID));
 		authorizeCredential.setDeviceId(order.getCustomerId());
 		authorizeCredential.setEnviroment("WebApp");
@@ -320,7 +327,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		CalculateFeeData calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, method, order.getChannel());
 			// Transaction
 		Date date = new Date();
-		Transaction parentTransaction = createParentTransaction(order, calculatePaymentFee, napasAccount, date);
+		Transaction parentTransaction = createParentTransaction(order, calculatePaymentFee, providerAccount, date);
 		parentTransaction.setBankCode(cardToken.getBankCode());
 			// Payment
 		Payment payment = createPayment(order, parentTransaction, calculatePaymentFee, date);
