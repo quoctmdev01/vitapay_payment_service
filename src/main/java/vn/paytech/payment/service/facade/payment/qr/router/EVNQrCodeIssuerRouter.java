@@ -23,7 +23,7 @@ public class EVNQrCodeIssuerRouter extends DefaultQrCodeIssuerRouter {
 	public String getIssuerId(Order order) {
 		// @formatter:off
 		return Optional.ofNullable(order)
-			.filter(o -> o.getProviderCode().equals("EVN"))
+			.filter(o -> o.getProviderCode().equalsIgnoreCase("EVN"))
 			.flatMap(o -> issuerRoutingService.findIssuerRouter(o.getCustomerId(), o.getProviderCode(), o.getChannel(), Status.ACTIVE))
 			.orElse(getDefaultIssuer());
 		// @formatter:on

@@ -14,7 +14,7 @@ public interface IssuerRoutingRepository extends JpaRepository<IssuerRouting, In
 		"SELECT router FROM merchant_schema.issuer_routing r " + 
 		"WHERE (:code IS NULL OR :code like code || '%') " + 
 		"AND (channel = :channel OR channel IS NULL) " +
-		"AND provider_code = :providerCode " +
+		"AND UPPER(provider_code) = UPPER(:providerCode) " +
 		"AND status = :status " +
 		"order by channel asc, LENGTH(code) desc limit 1", nativeQuery = true)
 	Optional<String> findIssuerRouter(String code, String providerCode, String channel, String status);
