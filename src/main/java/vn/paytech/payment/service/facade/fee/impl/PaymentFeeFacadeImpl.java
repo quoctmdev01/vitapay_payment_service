@@ -11,6 +11,7 @@ import vn.paytech.payment.common.JConstants.PromotionStatus;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Promotion;
 import vn.paytech.payment.io.fee.CalculatePaymentFeeRequest;
+import vn.paytech.payment.io.fee.MerchantCalculatePaymentFeeRequest;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.PromotionService;
@@ -26,13 +27,13 @@ public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
 
 	@Autowired
 	protected PromotionService promotionService;
-	
+
 	@Autowired
 	protected OrderRequestAuthenticatorService orderRequestAuthenticatorService;
 
 	@Autowired
 	private CommonPaymentFeeCalculator commonPaymentFeeCalculator;
-	
+
 	@Override
 	public CalculateFeeData calculateFee(CalculatePaymentFeeRequest request) {
 		// @formatter:off
@@ -54,6 +55,11 @@ public class PaymentFeeFacadeImpl implements PaymentFeeFacade {
 	@Override
 	public CalculateFeeData calculateFee(long amount, long discount, Method method, String channel) {
 		return getPaymentFeeCalculator(method).calculateFee(amount, discount, method, channel);
+	}
+
+	@Override
+	public CalculateFeeData calculateFee(MerchantCalculatePaymentFeeRequest request, String channel) {
+		return getPaymentFeeCalculator(request.getPaymentMethod()).calculateFee(request.getAmount(), 0, request.getPaymentMethod(), channel);
 	}
 
 	protected FeeCalculator getPaymentFeeCalculator(Method method) {

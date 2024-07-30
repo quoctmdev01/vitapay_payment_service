@@ -3,6 +3,8 @@ package vn.paytech.payment.service.facade.payment.zalopay.authorize;
 import java.util.Date;
 import java.util.Optional;
 
+import javax.annotation.PostConstruct;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -46,6 +48,13 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 	protected final UserService userService;
 	protected final ZaloPayConnect zaloPayConnect;
 	protected final ZaloPayPaymentOutboxEventService zaloPayPaymentOutboxEventService;
+	
+	protected User providerAccount;
+	
+	@PostConstruct
+	private void init() {
+		providerAccount = userService.findByUserName(BankIssue.ZALOPAY.name().toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
+	}
 
 	@Override
 	public PaymentAuthorizeResponse authorize(PaymentAuthorizeRequest authorizeRequest) throws Exception {
@@ -54,7 +63,6 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 		// @formatter:off - Define
 		Order order = null;
 		CoreChannel coreChannel = null;
-		User zaloPayAccount = null;
 		User channelAccount = null; 
 		Long discountAmount = 0l;
 		CalculateFeeData calculatePaymentFee = null;
@@ -64,7 +72,6 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 		order = orderService.findById(authorizeRequest.getOrderId());
 		orderRequestAuthenticatorService.validateRequest(order, authorizeRequest.getOrderKey());
 		coreChannel = coreChannelFactory.createCoreChannel(order);
-		zaloPayAccount = userService.findByUserName(BankIssue.ZALOPAY.name().toLowerCase()).orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
 		channelAccount = userService.findByUserName(order.getChannel().toUpperCase()).orElseThrow(() -> new RestException(CommonCode.REQUEST_INVALID));
 		discountAmount = coreChannel.getCorePromotion().calculatePromotionAmount();
 		calculatePaymentFee = paymentFeeFacade.calculateFee(order.getAmount(), discountAmount, Method.ZALOPAY, order.getChannel());
@@ -79,7 +86,7 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 
 		Date date = new Date();
 		// Transaction
-		Transaction parentTransaction = createParentTransaction(order, calculatePaymentFee, zaloPayAccount, date);
+		Transaction parentTransaction = createParentTransaction(order, calculatePaymentFee, providerAccount, date);
 		// Merchant Fee Transaction
 		Transaction merchantFeeTransaction = createMerchantFeeTransaction(order, parentTransaction, calculatePaymentFee, channelAccount, date);
 		// Payment
@@ -122,4 +129,5 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 			return zaloPayPaymentOutboxEventService.save(outboxEvent);
 		});
 	}
+	
 }

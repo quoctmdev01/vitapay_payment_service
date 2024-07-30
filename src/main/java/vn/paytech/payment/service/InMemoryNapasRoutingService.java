@@ -22,11 +22,11 @@ public class InMemoryNapasRoutingService extends NapasRoutingService {
 	private Map<String, NapasRouting> cachedMap;
 
 	@PostConstruct
-	private void init() {
+	public void init() {
 		cachedMap = napasRoutingRepository.findAll().stream().collect(Collectors.toMap(
 				r -> r.getChannel().toUpperCase() + "_" + r.getProviderCode().toUpperCase(), Function.identity()));
 	}
-
+	
 	public Optional<NapasRouting> findNapasRouting(String channel, String providerCode) {
 		return Optional.ofNullable(cachedMap.get(channel.toUpperCase() + "_" + providerCode.toUpperCase()));
 	}

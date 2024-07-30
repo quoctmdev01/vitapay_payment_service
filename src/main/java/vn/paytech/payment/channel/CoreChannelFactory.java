@@ -24,6 +24,7 @@ import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.security.ChannelAuthenticator;
 import vn.paytech.payment.security.impl.CommonChannelAuthenticator;
+import vn.paytech.payment.service.InMemoryNapasRoutingService;
 import vn.paytech.payment.service.MerchantIpnBodyRequestService;
 import vn.paytech.payment.service.MerchantService;
 import vn.paytech.payment.service.promotion.EpointPromotion;
@@ -39,6 +40,7 @@ public class CoreChannelFactory {
 	private final ApplicationContext applicationContext;
 	private final MerchantService merchantService;
 	private final MerchantIpnBodyRequestService merchantIpnBodyRequestService;
+	private final InMemoryNapasRoutingService napasRoutingService;
 
 	@Value("${merchant.ipn.body.fields:}")
 	private String[] defaultIpnBodyRequestFields;
@@ -104,6 +106,7 @@ public class CoreChannelFactory {
 
 	public void refreshMerchantConfigs() {
 		logger.info("[CORE CHANNEL REFRESH] ALL");
+		napasRoutingService.init();
 		// @formatter:off
 		merchantConfigMap = merchantService.findMerchants("ACTIVE").stream()
 			.map(merchant -> 
