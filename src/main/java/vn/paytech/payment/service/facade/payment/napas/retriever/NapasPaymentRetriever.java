@@ -3,6 +3,7 @@ package vn.paytech.payment.service.facade.payment.napas.retriever;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.List;
+import java.util.Optional;
 
 import javax.annotation.PostConstruct;
 
@@ -25,6 +26,7 @@ import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
+import vn.paytech.payment.io.napas.NapasError;
 import vn.paytech.payment.io.napas.NapasRetrieveResponse;
 import vn.paytech.payment.outbox.napas.NapasPaymentOutboxData;
 import vn.paytech.payment.service.NapasPaymentService;
@@ -80,10 +82,6 @@ public class NapasPaymentRetriever extends DefaultPaymentProcessor {
 
 		switch (PaymentStatus.valueOf(payment.getStatus())) {
 		case CREATED:
-			commandExecutorService.transactionalExecute(
-					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING),
-					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.PENDING)
-			);
 		case PENDING:
 			// @formatter:off - Retrieve Result
 			List<Transaction> childTransactions = transactionService.findByParentId(parentTransaction.getId());
@@ -91,15 +89,19 @@ public class NapasPaymentRetriever extends DefaultPaymentProcessor {
 			try {
 				retrieveNapasRetrieveResponse(response, parentTransaction, payment, napasPayment);
 			} catch (FailureResultRestException e) {
-				commandExecutorService.transactionalExecute(
-						doUnlockVoucher(coreChannel),
-						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
-						paymentCommander.doPersistPayment(payment),
-						paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
-				);
+//				commandExecutorService.transactionalExecute(
+//						doUnlockVoucher(coreChannel),
+//						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
+//						paymentCommander.doPersistPayment(payment),
+//						paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
+//				);
 				logger.error(e.getMessage(), e);
 				return;
 			}
+			commandExecutorService.transactionalExecute(
+					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING),
+					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.PENDING)
+			);
 			for (Transaction transaction : childTransactions) {
 				transaction.setBankCode(parentTransaction.getBankCode());
 			}
@@ -173,6 +175,12 @@ public class NapasPaymentRetriever extends DefaultPaymentProcessor {
 			break;
 		case "FAILURE":
 			throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT);
+		case "ERROR":
+			Optional.ofNullable(response.getError()).map(NapasError::getCause).filter("TRANSACTION_NOT_FOUND"::equals).ifPresent(
+				s -> {
+					throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT);
+				}
+			);
 		default:
 			throw new PendingResultRestException(ProviderCode.PROVIDER_PENDING_RESULT);
 		}
