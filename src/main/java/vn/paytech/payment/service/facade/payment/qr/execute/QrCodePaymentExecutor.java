@@ -111,10 +111,8 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 		commandExecutorService.asyncExecute(
 				doRedirectClient(coreChannel, PaymentResultCode.OK, "Thanh toán thành công.")
 		);
-		// Ipn
-		commandExecutorService.asyncExecute(doIpn(coreChannel));
 		
-		payBill(payment, invoices, coreChannel);
+		postPaymentSuccess(order, payment, invoices, coreChannel);
 		// @formatter:on
 		return new EmoneyIpnResponse(EmoneyIpnResponseCode.SUC, EmoneyIpnResponseCode.SUC.name());
 
@@ -176,7 +174,6 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 				doPersistQRCodeResource(qrCodeResource),
 				paymentCommander.doPersistPayment(payment),
 				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.APPROVED),
-				orderCommander.doUpdateOrderStatus(order, OrderStatus.PENDING),
 				paymentCommander.doProcessMoney(parentTransaction),
 				paymentCommander.doProcessMoney(childTransactions),
 				invoiceCommander.doCreateInvoiceAndTransaction(invoices, parentTransaction, order),

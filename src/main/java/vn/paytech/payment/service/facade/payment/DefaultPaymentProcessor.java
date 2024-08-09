@@ -22,7 +22,6 @@ import vn.paytech.payment.client.SocketServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
 import vn.paytech.payment.common.JConstants.FeeType;
-import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.common.JConstants.TransactionType;
@@ -44,7 +43,6 @@ import vn.paytech.payment.service.UserService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.InvoiceCommander;
 import vn.paytech.payment.service.command.NamedCommand;
-import vn.paytech.payment.service.command.OrderCommander;
 import vn.paytech.payment.service.command.PaymentCommander;
 import vn.paytech.payment.service.facade.fee.PaymentFeeFacade;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
@@ -74,6 +72,9 @@ public class DefaultPaymentProcessor {
 	protected CardTokenService cardTokenService;
 
 	@Autowired
+	protected PayoutProcessor payoutProcessor;
+	
+	@Autowired
 	protected SocketServiceClient socketServiceClient;
 
 	@Autowired
@@ -84,9 +85,6 @@ public class DefaultPaymentProcessor {
 
 	@Autowired
 	protected CommandExecutorService commandExecutorService;
-
-	@Autowired
-	protected OrderCommander orderCommander;
 
 	@Autowired
 	protected PaymentCommander paymentCommander;
@@ -109,11 +107,21 @@ public class DefaultPaymentProcessor {
 	@Value("${socket-service.redirectUrl}")
 	protected String DEFAULT_REDIRECT_URL;
 
-	@Value("${payment.module.approvePromotions:false}")
-	protected boolean approvePromotions;
 
 	// -------------- METHODS --------------
 
+	// @formatter:off
+	protected void postPaymentSuccess(Order order, Payment payment, List<Invoice> invoices, CoreChannel coreChannel) {
+		commandExecutorService.asyncExecute(
+				Command.withName("Payout Order[" + order.getId() + "] - Payment[" + payment.getId() + "]").command(() -> {
+						payoutProcessor.payout(order, payment, invoices, coreChannel);
+						return null;
+					}
+				)
+		);
+	}
+	// @formatter:on
+	
 	/**
 	 * Xử lý giao dịch thu tiền & tạo invoices
 	 * 
@@ -125,7 +133,6 @@ public class DefaultPaymentProcessor {
 		logger.info("[START] => EXECUTE PAYMENT");
 		List<Invoice> invoices = new ArrayList<Invoice>();
 		commandExecutorService.transactionalExecute(
-				orderCommander.doUpdateOrderStatus(order, OrderStatus.PENDING),
 				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.APPROVED),
 				paymentCommander.doPersistPayment(payment), 
 				paymentCommander.doProcessMoney(parentTransaction),
@@ -137,22 +144,6 @@ public class DefaultPaymentProcessor {
 		// @formatter:on
 		return invoices;
 	}
-
-	/**
-	 * Gạch hóa đơn và callback cho merchant
-	 */
-	protected void payBill(Payment payment, List<Invoice> invoices, CoreChannel coreChannel) {
-		logger.info("[START] => PAY BILL");
-		// @formatter:off
-		commandExecutorService.asyncExecute(
-				doApproveVoucher(coreChannel),
-				invoiceCommander.doApproveInvoices(invoices, payment),
-				doCallback(coreChannel)
-		);
-		// @formatter:on
-	}
-
-	// -
 
 	protected Transaction createParentTransaction(Order order, CalculateFeeData calculatePaymentFee, User fromUser,
 			Date date) {
@@ -222,34 +213,6 @@ public class DefaultPaymentProcessor {
 
 	// -------------- COMMANDS --------------
 
-	protected NamedCommand<Void> doIpn(CoreChannel channelOrder) {
-		// @formatter:off
-		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " ipn.").command(() -> {
-			try {
-				channelOrder.doIpn();
-			} catch (Exception e) {
-				logger.error(e.getMessage(), e);
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " ipn xảy ra lỗi.");
-			}
-			return null;
-		});
-		// @formatter:on
-	}
-
-	protected NamedCommand<Void> doCallback(CoreChannel channelOrder) {
-		// @formatter:off
-		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " approve.").command(() -> {
-			try {
-				channelOrder.doApprove();
-			} catch (Exception e) {
-				logger.info(e.getMessage(), e);
-				throw new RestException(CommonCode.SYSTEM_ERROR, "Channel " + channelOrder.getConfig().getChannel() + " approve xảy ra lỗi.");
-			}
-			return null;
-		});
-		// @formatter:on
-	}
-
 	protected NamedCommand<Void> doRedirectUser(CoreChannel coreChannel, PaymentResultCode resultCode, String message) {
 		return doRedirectUser(coreChannel, resultCode, message, false);
 	}
@@ -281,26 +244,6 @@ public class DefaultPaymentProcessor {
 				}
 				return null;
 			}) : Command.skip("Unlock Vouchers");
-		// @formatter:on
-	}
-
-	protected NamedCommand<?> doApproveVoucher(CoreChannel coreChannel) {
-		// @formatter:off
-		return Optional.ofNullable(coreChannel)
-				.map(CoreChannel::getCorePromotion)
-				.map(CorePromotion::getPromotions)
-				.map(List::isEmpty)
-				.map(x -> !x)
-				.orElse(false) && approvePromotions ? 
-			Command.withName("Approve Vouchers : Size[" + coreChannel.getCorePromotion().getPromotions().size() + "]").command(() -> {
-				try {
-					coreChannel.getCorePromotion().doApprove();
-				} catch (Exception e) {
-					logger.error(e.getMessage(), e);
-					throw new RestException(CommonCode.SYSTEM_ERROR, "Có lỗi xảy ra khi approve promotion.");
-				}
-				return null;
-			}) : Command.skip("Approve Vouchers");
 		// @formatter:on
 	}
 

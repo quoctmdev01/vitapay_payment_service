@@ -140,13 +140,13 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 		} catch (FailureResultRestException e) {
 			logger.error(e.getMessage(), e);
 			// @formatter:off - FAILED
-			commandExecutorService.transactionalAsyncExecute(
-					doUnlockVoucher(coreChannel),
-					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
-					paymentCommander.doPersistPayment(payment),
-					doPersistNapasPayment(napasPayment),
-					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
-			);
+//			commandExecutorService.transactionalAsyncExecute(
+//					doUnlockVoucher(coreChannel),
+//					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
+//					paymentCommander.doPersistPayment(payment),
+//					doPersistNapasPayment(napasPayment),
+//					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
+//			);
 			commandExecutorService.transactionalAsyncExecute(
 					doUpdateNapasPaymentOutboxEvent(outboxEvent, OutboxEventStatus.CANCELLED)
 			);
@@ -169,13 +169,12 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 
 		// @formatter:off
 		commandExecutorService.transactionalAsyncExecute(
-				doIpn(coreChannel),
 				doDeleteNapasPaymentOutboxEvent(outboxEvent)
 		);
 		// @formatter:on
 
 		// PAY BILL
-		payBill(payment, invoices, coreChannel);
+		postPaymentSuccess(order, payment, invoices, coreChannel);
 
 		return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.");
 	}
@@ -201,11 +200,7 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 			throw new FailureResultRestException(CommonCode.SYSTEM_ERROR);
 		}
 		
-		commandExecutorService.transactionalAsyncExecute(
-				doIpn(executeData.getCoreChannel())
-		);
-
-		payBill(executeData.getPayment(), invoices, executeData.getCoreChannel());
+		postPaymentSuccess(executeData.getOrder(), executeData.getPayment(), invoices, executeData.getCoreChannel());
 		// @formatter:on
 	}
 

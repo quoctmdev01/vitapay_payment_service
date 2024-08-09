@@ -26,4 +26,8 @@ public interface OrderRepository extends JpaRepository<Order, String> {
 	@Query(value = "UPDATE Order o SET o.status = :status, o.updateDate = :updateDate WHERE o.id = :id AND o.status = :currentStatus")
 	int updateOrderStatus(String id, String status, String currentStatus,  Date updateDate);
 	
+	@Modifying
+	@Query(value = "UPDATE Order o SET o.status = :status, o.updateDate = :updateDate WHERE o.status = :currentStatus AND o.availableOn < :updateDate AND o.createDate >= :fromDate")
+	int updateOrderTimeout(Date fromDate, String status, String currentStatus, Date updateDate);
+	
 }

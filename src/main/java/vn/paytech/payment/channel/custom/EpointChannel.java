@@ -69,17 +69,10 @@ public class EpointChannel extends DefaultCoreChannel {
 	private PaymentService paymentService;
 
 	@Override
-	public void doApprove() throws Exception {
-		log.info("channel epoint approve.");
-
-		callbackMainApi();
-
-		callbackEpoint();
-	}
-
-	@Override
 	public void doIpn() throws Exception {
-		log.info("[EPOINT CHANNEL] Skip ipn.");
+		log.info("[CHANNEL {}] Ipn.", config.getChannel());
+		callbackMainApi();
+		callbackEpoint();
 	}
 
 	@Override

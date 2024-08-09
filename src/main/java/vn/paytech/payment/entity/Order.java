@@ -78,6 +78,7 @@ public class Order {
 	
 	private String memo;
 	
+	private Date availableOn;
 	private Date createDate;
 	private Date updateDate;
 	

@@ -122,11 +122,6 @@ public class DefaultCoreChannel extends CoreChannel {
 	}
 
 	@Override
-	public void doApprove() throws Exception {
-		logger.info("[CHANNEL {}] Approve - Unimplement.", config.getChannel());
-	}
-
-	@Override
 	public void doIpn() throws Exception {
 		logger.info("[CHANNEL {}] Ipn.", config.getChannel());
 		String url = Optional.ofNullable(config).flatMap(m -> Optional.ofNullable(m.getIpnEndpoint()))

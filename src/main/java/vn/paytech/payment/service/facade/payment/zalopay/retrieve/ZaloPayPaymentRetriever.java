@@ -78,10 +78,9 @@ public class ZaloPayPaymentRetriever extends DefaultPaymentProcessor {
 					.orElseThrow(() -> new RestException(ProviderCode.PROVIDER_RESPONSE_ERROR, "Không thể lấy zpTransId ZaloPay"))
 			);
 			List<Invoice> invoices = executePayment(order, payment, parentTransaction, childTransactions);
-			payBill(payment, invoices, coreChannel);
+			
+			postPaymentSuccess(order, payment, invoices, coreChannel);
 			// @formatter:on
-		case APPROVED:
-			commandExecutorService.execute(doIpn(coreChannel));
 		default:
 			break;
 		}
