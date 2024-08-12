@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import lombok.extern.slf4j.Slf4j;
 import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
+import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.SaveDataException;
@@ -68,4 +69,8 @@ public class PaymentService {
 		return paymentRepository.countPaymentByRefIdAndOrderId(refId, orderId, status != null ? status.name() : null);
 	}
 
+	public Optional<Payment> findPayment(String id, String refId, String parentId, TransactionType type, String bankCode, String status) {
+		return paymentRepository.findPayment(id, refId, parentId, type.name(), bankCode, status);
+	}
+	
 }
