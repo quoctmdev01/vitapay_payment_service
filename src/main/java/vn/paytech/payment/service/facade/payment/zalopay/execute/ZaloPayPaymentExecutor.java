@@ -164,15 +164,14 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 
 		// @formatter:off - Ipn & Pay Bill
 		commandExecutorService.transactionalAsyncExecute(
-				doDeleteZaloPayPaymentOutboxEvent(outboxEvent),
-				doIpn(coreChannel)
+				doDeleteZaloPayPaymentOutboxEvent(outboxEvent)
 		);
 		
 		commandExecutorService.asyncExecute(
 				doRedirectUser(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.")
 		);
 		
-		payBill(payment, invoices, coreChannel);
+		postPaymentSuccess(order, payment, invoices, coreChannel);
 		// @formatter:on
 	}
 

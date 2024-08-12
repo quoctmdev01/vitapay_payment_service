@@ -27,7 +27,6 @@ import vn.paytech.payment.common.JCode.PaymentResultCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JConstants.BankIssue;
 import vn.paytech.payment.common.JConstants.Method;
-import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
@@ -154,7 +153,6 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 		} catch (PaymentReviewException e) {
 			logger.error(e.getMessage(), e);
 			commandExecutorService.transactionalExecute(
-					orderCommander.doUpdateOrderStatus(order, OrderStatus.PENDING),
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING_MPGS),
 					paymentCommander.doPersistPayment(payment), 
 					paymentCommander.doProcessMoney(parentTransaction),
@@ -171,11 +169,10 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 
 		// @formatter:off - Pay Bill
 		commandExecutorService.transactionalAsyncExecute(
-				doIpn(coreChannel),
 				doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
 		);
 
-		payBill(payment, invoices, coreChannel);
+		postPaymentSuccess(order, payment, invoices, coreChannel);
 		// @formatter:on
 
 		// @formatter:on
@@ -325,7 +322,6 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 				return;
 			} catch (PaymentReviewException e) {
 				commandExecutorService.transactionalExecute(
-						orderCommander.doUpdateOrderStatus(order, OrderStatus.PENDING),
 						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING_MPGS),
 						paymentCommander.doPersistPayment(payment), 
 						paymentCommander.doProcessMoney(parentTransaction),
@@ -338,10 +334,9 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 				throw e;
 			}
 			
-			payBill(payment, invoices, coreChannel);
+			postPaymentSuccess(order, payment, invoices, coreChannel);
 			// @formatter:on
 		case APPROVED:
-			commandExecutorService.execute(doIpn(coreChannel));
 			break;
 		default:
 			throw new RestException(PaymentCode.PAYMENT_STATUS_INVALID, "Trạng thái của payment không hợp lệ : {}",
@@ -379,28 +374,6 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 	}
 
 	// ------------------- FUNCTION -------------------
-
-	/**
-	 * Xử lý giao dịch thu tiền & tạo invoices
-	 * 
-	 * @return List<Invoice> : Kết quả tạo invoice
-	 */
-	protected List<Invoice> executePayment(Order order, Payment payment, Transaction parentTransaction,
-			List<Transaction> childTransactions) throws Exception {
-		// @formatter:off
-		logger.info("[START] => EXECUTE PAYMENT");
-		List<Invoice> invoices = new ArrayList<Invoice>();
-		commandExecutorService.transactionalExecute(
-				orderCommander.doUpdateOrderStatus(order, OrderStatus.PENDING),
-				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.APPROVED),
-				paymentCommander.doPersistPayment(payment), 
-				paymentCommander.doProcessMoney(parentTransaction),
-				paymentCommander.doProcessMoney(childTransactions),
-				invoiceCommander.doCreateInvoiceAndTransaction(invoices, parentTransaction, order)
-		);
-		// @formatter:on
-		return invoices;
-	}
 
 	/**
 	 * Persist MpgsPaymentOutboxEvent

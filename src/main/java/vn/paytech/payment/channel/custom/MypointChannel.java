@@ -60,14 +60,9 @@ public class MypointChannel extends DefaultCoreChannel {
 	private boolean enableRedirect;
 
 	@Override
-	public void doApprove() throws Exception {
-		log.info("channel mypoint approve.");
-		callbackMypoint();
-	}
-
-	@Override
 	public void doIpn() throws Exception {
-		log.info("[MYPOINT CHANNEL] Skip ipn.");
+		log.info("[CHANNEL {}] Ipn.", config.getChannel());
+		callbackMypoint();
 	}
 
 	@Override

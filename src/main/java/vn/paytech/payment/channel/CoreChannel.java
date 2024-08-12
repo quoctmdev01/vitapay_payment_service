@@ -31,8 +31,6 @@ public abstract class CoreChannel {
 	
 	public abstract boolean isEnableFreeMinAmountNapas();
 
-	public abstract void doApprove() throws Exception;
-
 	public abstract void doIpn() throws Exception;
 
 	public abstract void doPushNotify(String errorCode, String errorMessage) throws Exception;

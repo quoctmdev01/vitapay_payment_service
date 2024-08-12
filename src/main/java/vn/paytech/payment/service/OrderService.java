@@ -65,6 +65,11 @@ public class OrderService {
 	public int updateOrderStatus(String id, OrderStatus status, OrderStatus currentStatus, Date updateDate) {
 		return orderRepository.updateOrderStatus(id, status.name(), currentStatus.name(), updateDate);
 	}
+	
+	@Transactional
+	public int updateOrderTimeout(Date fromDate, OrderStatus status, OrderStatus currentStatus, Date updateDate) {
+		return orderRepository.updateOrderTimeout(fromDate, status.name(), currentStatus.name(), updateDate);
+	}
 
 	public List<Map<String, Object>> getBills(Order order) {
 		List<Map<String, Object>> lstBills = new ArrayList<Map<String, Object>>();

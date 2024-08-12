@@ -146,8 +146,7 @@ public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 		qrCodeResource.setAccountNumber(responseEMoney.getResources().get(0).getAccountNumber());
 		commandExecutorService.transactionalExecute(
 				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.VA_QRCODE_CREATED_SUCCESS),
-				doPersistQRCodeResource(qrCodeResource),
-				orderCommander.doPersistOrder(order)
+				doPersistQRCodeResource(qrCodeResource)
 		);
 		LocalDateTime currentDateTime = LocalDateTime.now();
 		LocalDateTime newDateTime = currentDateTime.plusMinutes(templateSettingVO.getTemplateMerchantMapping().getOperationExpiryTime());
