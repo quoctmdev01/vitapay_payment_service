@@ -39,6 +39,7 @@ import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.DeviceInfoService;
 import vn.paytech.payment.service.PaymentService;
 import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.PaymentCommander;
 import vn.paytech.payment.service.facade.wallet.deposit.adapter.WalletDepositAdapter;
 import vn.paytech.payment.service.facade.wallet.deposit.adapter.vcb.io.VcbIpnRequest;
 import vn.paytech.payment.service.facade.wallet.deposit.service.WalletDepositService;
@@ -56,6 +57,7 @@ public class VietcombankDepositAdapter implements WalletDepositAdapter<VcbIpnReq
 	protected final BankService bankService;
 	protected final BankMessageService bankMessageService;
 	protected final CommandExecutorService commandExecutorService;
+	protected final PaymentCommander paymentCommander;
 	protected final NotificationServiceClient notificationServiceClient;
 	protected final ObjectMapper mapper;
 	protected final Validator validator;
@@ -94,11 +96,6 @@ public class VietcombankDepositAdapter implements WalletDepositAdapter<VcbIpnReq
 		
 		switch (request.getPayload().getState()) {
 		case "approved":
-			payment.setRefId(request.getPayload().getId());
-			payment.setResponseCode(request.getPayload().getResponseCode());
-			payment.setResponseMessage(request.getPayload().getResponseDesc());
-			payment.setTransTime(new Date());
-			
 			walletDepositService.deposit(payment);
 			subject = "Nạp tiền thành công";
 			content = String.format("Bạn vừa nạp tiền thành công %s đ từ ngân hàng %s.", thousandSeparator(payment.getAmount()), bank.getName());
@@ -113,6 +110,18 @@ public class VietcombankDepositAdapter implements WalletDepositAdapter<VcbIpnReq
 		default:
 			subject = "Giao dịch đang chờ xử lý";
 			content = "Giao dịch đang chờ xử lý, vui lòng thử lại sau.";
+		}
+		
+		try {
+			payment.setRefId(request.getPayload().getId());
+			payment.setResponseCode(request.getPayload().getResponseCode());
+			payment.setResponseMessage(request.getPayload().getResponseDesc());
+			payment.setTransTime(new Date());
+			payment.setResponseDate(new Date());
+			commandExecutorService.transactionalExecute(paymentCommander.doPersistPayment(payment));
+		} catch (Exception e) {
+			logger.warn("Có lỗi xảy ra khi persist payment.");
+			logger.error(e.getMessage(), e);
 		}
 		
 		request.getPayload().setResponseCode("00");
