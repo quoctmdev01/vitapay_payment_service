@@ -36,7 +36,6 @@ public class WalletDepositService {
 
 		commandExecutorService.transactionalExecute(
 			paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.APPROVED),
-			paymentCommander.doPersistPayment(payment),
 			paymentCommander.doProcessMoney(transaction),
 			paymentCommander.doProcessMoney(childTransactions)
 		);
