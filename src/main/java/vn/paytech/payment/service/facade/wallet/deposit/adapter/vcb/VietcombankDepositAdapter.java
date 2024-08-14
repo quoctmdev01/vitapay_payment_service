@@ -113,10 +113,8 @@ public class VietcombankDepositAdapter implements WalletDepositAdapter<VcbIpnReq
 		}
 		
 		try {
-			payment.setRefId(request.getPayload().getId());
 			payment.setResponseCode(request.getPayload().getResponseCode());
 			payment.setResponseMessage(request.getPayload().getResponseDesc());
-			payment.setTransTime(new Date());
 			payment.setResponseDate(new Date());
 			commandExecutorService.transactionalExecute(paymentCommander.doPersistPayment(payment));
 		} catch (Exception e) {
@@ -129,10 +127,11 @@ public class VietcombankDepositAdapter implements WalletDepositAdapter<VcbIpnReq
 		request.getPayload().setState("approved");
 		
 		commandExecutorService.asyncExecute(Command.withName("Notify User")
-				.command(() -> { 
-					pushNotification(payment, deviceInfo, subject, content);
-					return null;
-				}));
+			.command(() -> { 
+				pushNotification(payment, deviceInfo, subject, content);
+				return null;
+			})
+		);
 		
 		return request;
 		// @formatter:on

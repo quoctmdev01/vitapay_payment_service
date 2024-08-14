@@ -11,7 +11,7 @@ import vn.paytech.payment.entity.User;
 
 @Repository
 @Transactional
-public interface UserRepository extends JpaRepository<User, String> {
+public interface UserRepository extends JpaRepository<User, Long> {
 	
 	@Query("SELECT u FROM User u WHERE UPPER(u.userName) = UPPER(?1)")
 	public Optional<User> findByUserName(String userName);
