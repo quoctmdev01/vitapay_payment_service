@@ -143,7 +143,7 @@ public class VietcombankDepositAdapter implements WalletDepositAdapter<VcbIpnReq
 	protected void pushNotification(Payment payment, DeviceInfo deviceInfo, String subject, String content) {
 		// @formatter:off
 		Map<String, String> data = new HashMap<>();
-		data.put("notification", mapper.writeValueAsString(NotifyContent.builder().type("transaction_detail").param(payment.getId()).build()));
+		data.put("notification", mapper.writeValueAsString(NotifyContent.builder().type("transaction_detail").id(payment.getId()).build()));
 		NotificationRequest request = NotificationRequest.builder()
 			.token(deviceInfo.getTokenCode())
 			.subject(subject)
