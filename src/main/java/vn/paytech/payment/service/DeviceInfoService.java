@@ -17,5 +17,9 @@ public class DeviceInfoService {
 	public Optional<DeviceInfo> findById(Long id) {
 		return deviceInfoRepository.findById(id);
 	}
-	
+
+	public Optional<DeviceInfo> findDevice(String deviceId) {
+		return deviceInfoRepository.findDeviceInfo(deviceId);
+	}
+
 }
