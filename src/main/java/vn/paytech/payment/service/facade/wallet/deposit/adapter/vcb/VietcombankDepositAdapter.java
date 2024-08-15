@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -29,6 +30,7 @@ import vn.paytech.payment.entity.Bank;
 import vn.paytech.payment.entity.BankMessage;
 import vn.paytech.payment.entity.DeviceInfo;
 import vn.paytech.payment.entity.Payment;
+import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.io.notification.NotificationRequest;
@@ -38,6 +40,7 @@ import vn.paytech.payment.service.BankService;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.DeviceInfoService;
 import vn.paytech.payment.service.PaymentService;
+import vn.paytech.payment.service.UserService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.PaymentCommander;
 import vn.paytech.payment.service.facade.wallet.deposit.adapter.WalletDepositAdapter;
@@ -53,6 +56,7 @@ public class VietcombankDepositAdapter implements WalletDepositAdapter<VcbIpnReq
 
 	protected final WalletDepositService walletDepositService;
 	protected final PaymentService paymentService;
+	protected final UserService userService;
 	protected final DeviceInfoService deviceInfoService;
 	protected final BankService bankService;
 	protected final BankMessageService bankMessageService;
@@ -91,8 +95,11 @@ public class VietcombankDepositAdapter implements WalletDepositAdapter<VcbIpnReq
 			.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy payment."));
 		bank = bankService.findBank(payment.getBankCode())
 			.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy Bank với bankCode : " + payment.getBankCode()));
-		deviceInfo = deviceInfoService.findById(payment.getUserId())
-			.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy DeviceInfo với id : " + payment.getUserId()));
+		deviceInfo = userService.findById(Long.valueOf(payment.getPayerId()))
+			.map(User::getDeviceId)
+			.filter(StringUtils::hasText)
+			.flatMap(deviceInfoService::findDevice)
+			.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy DeviceInfo"));
 		
 		switch (request.getPayload().getState()) {
 		case "approved":
