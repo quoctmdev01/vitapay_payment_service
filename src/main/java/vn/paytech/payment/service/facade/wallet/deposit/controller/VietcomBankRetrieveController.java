@@ -11,7 +11,7 @@ import vn.paytech.payment.service.facade.wallet.deposit.adapter.vcb.VietcombankD
 import vn.paytech.payment.service.facade.wallet.deposit.adapter.vcb.io.VcbIpnRequest;
 
 @RestController
-@RequestMapping(value = "/api/v1/ipn/vcb")
+@RequestMapping(value = "/payment-service/api/v1/ipn/vcb")
 @RequiredArgsConstructor
 public class VietcomBankRetrieveController {
 
