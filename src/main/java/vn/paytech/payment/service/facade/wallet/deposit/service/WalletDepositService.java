@@ -1,6 +1,7 @@
 package vn.paytech.payment.service.facade.wallet.deposit.service;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -13,7 +14,10 @@ import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.io.notification.BalanceChangeAction;
+import vn.paytech.payment.io.notification.TransactionVO;
 import vn.paytech.payment.service.CommandExecutorService;
+import vn.paytech.payment.service.NotificationService;
 import vn.paytech.payment.service.TransactionService;
 import vn.paytech.payment.service.UserService;
 import vn.paytech.payment.service.command.Command;
@@ -27,6 +31,7 @@ public class WalletDepositService {
 
 	protected final TransactionService transactionService;
 	protected final UserService userService;
+	protected final NotificationService notificationService;
 	protected final CommandExecutorService commandExecutorService;
 	protected final PaymentCommander paymentCommander;
 
@@ -34,21 +39,43 @@ public class WalletDepositService {
 		// @formatter:off
 		AssertUtil.isTrue(payment.getStatus().equals(PaymentStatus.REQUIRE_AUTHORIZE.name()), "Trạng thái của Payment không hợp lệ");
 		Transaction transaction;
-		List<Transaction> childTransactions;
-
+		Transaction childTransaction;
+		
 		transaction = transactionService.findById(payment.getId());
-		childTransactions = transactionService.findByParentId(transaction.getId());
+		childTransaction = Optional.of(transaction.getId())
+			.map(transactionService::findByParentId)
+			.filter(lst -> lst.size() == 1)
+			.map(lst -> lst.get(0))
+			.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR, "Không tìm thấy giao dịch nạp tiền"));
 		
 		AssertUtil.isTrue(transaction.getStatus().equals(TransactionStatus.PASSWORD.name()), "Trạng thái của Payment không hợp lệ");
 
 		commandExecutorService.transactionalExecute(
 			paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.APPROVED),
+			paymentCommander.doPersistPayment(payment),
 			paymentCommander.doProcessMoney(transaction)
 		);
 		
 		commandExecutorService.transactionalExecute(
 			checkUserStatus(Long.valueOf(payment.getPayerId())),
-			paymentCommander.doProcessMoney(childTransactions)
+			paymentCommander.doProcessMoney(childTransaction),
+			Command.withName("Push Notify").command(() -> {
+				notificationService.publishBalanceChangeNotify(
+					BalanceChangeAction.DEPOSIT_FROM_USER, 
+					TransactionVO.builder()
+						.id(childTransaction.getId())
+						.fromUserId(childTransaction.getFromUserId())
+						.toUserId(childTransaction.getToUserId())
+						.bankCode(payment.getBankCode())
+						.amount(childTransaction.getAmount())
+						.fee(Optional.ofNullable(childTransaction.getFee()).orElse(0l))
+						.discount2(Optional.ofNullable(childTransaction.getDiscount()).orElse(0l))
+						.createDate(childTransaction.getCreateDate())
+						.build(), 
+					childTransaction.getAmount()
+				);
+				return null;
+			})
 		);
 		// @formatter:on
 	}
@@ -66,6 +93,7 @@ public class WalletDepositService {
 		
 		commandExecutorService.transactionalExecute(
 			paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
+			paymentCommander.doPersistPayment(payment),
 			paymentCommander.doUpdateTransactionStatus(transaction, TransactionStatus.FAILED),
 			paymentCommander.doUpdateTransactionStatus(childTransactions, TransactionStatus.FAILED)
 		);
