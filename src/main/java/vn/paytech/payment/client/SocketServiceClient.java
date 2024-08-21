@@ -1,6 +1,12 @@
 package vn.paytech.payment.client;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import javax.annotation.PostConstruct;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.slf4j.Logger;
@@ -45,9 +51,6 @@ public class SocketServiceClient extends BaseServiceClient {
 
 	@Value("${socket-service.redirectUrl}")
 	private String redirectUrl;
-	
-	@Value("${socket-service.redirectUrlV2}")
-	private String redirectUrlV2;
 
 	@Value("${socket-service.checksum.key}")
 	private String key;
@@ -58,8 +61,26 @@ public class SocketServiceClient extends BaseServiceClient {
 	@Value("${socket-service.path.prefix:VITAPAY_WEBVIEW}")
 	private String pathPrefix;
 
+	@Value("${socket-service.v2.redirectUrl}")
+	private String redirectUrlV2;
+
+	@Value("${socket-service.v2.channel}")
+	private String[] channelV2;
+
+	private Set<String> channelV2Set;
+
 	public SocketServiceClient(RestTemplate restTemplate, Environment env, ObjectMapper mapper) {
 		super(restTemplate, env, mapper);
+	}
+
+	@PostConstruct
+	protected void init() {
+		// @formatter:off
+		channelV2Set = Optional.ofNullable(channelV2)
+				.map(Arrays::stream)
+				.map(s -> s.collect(Collectors.toSet()))
+				.orElse(Collections.emptySet());
+		// @formatter:on
 	}
 
 	// --------------- REDIRECT ---------------
@@ -200,9 +221,10 @@ public class SocketServiceClient extends BaseServiceClient {
 	private String generateChecksum(String data) {
 		return DigestUtils.md5Hex(data);
 	}
-	
+
 	protected String getRedirectUrl(CoreChannel coreChannel) {
-		return Optional.ofNullable(coreChannel).map(CoreChannel::getConfig).map(Merchant::getChannel).filter("MYPOINT"::equals).map(s -> redirectUrlV2).orElse(redirectUrl);
+		return Optional.ofNullable(coreChannel).map(CoreChannel::getConfig).map(Merchant::getChannel)
+				.filter(channelV2Set::contains).map(s -> redirectUrlV2).orElse(redirectUrl);
 	}
 
 }
