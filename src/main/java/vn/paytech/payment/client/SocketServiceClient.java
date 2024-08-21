@@ -29,6 +29,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
+import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.entity.Merchant;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
@@ -51,6 +52,9 @@ public class SocketServiceClient extends BaseServiceClient {
 
 	@Value("${socket-service.redirectUrl}")
 	private String redirectUrl;
+	
+	@Value("${socket-service.redirectBufferUrl}")
+	private String redirectBufferUrl;
 
 	@Value("${socket-service.checksum.key}")
 	private String key;
@@ -63,6 +67,9 @@ public class SocketServiceClient extends BaseServiceClient {
 
 	@Value("${socket-service.v2.redirectUrl}")
 	private String redirectUrlV2;
+
+	@Value("${socket-service.v2.redirectBufferUrl}")
+	private String redirectBufferUrlV2;
 
 	@Value("${socket-service.v2.channel}")
 	private String[] channelV2;
@@ -93,7 +100,15 @@ public class SocketServiceClient extends BaseServiceClient {
 		return redirectUser(
 				Optional.ofNullable(coreChannel).filter(c -> c.getConfig().isEnablePostPaymentRedirect())
 						.map(CoreChannel::getOrder)
-						.map(order -> resultCode == PaymentResultCode.OK ? order.getReturnUrl() : order.getBackUrl())
+						.map(order -> {
+							return Optional.ofNullable(coreChannel)
+								.map(CoreChannel::getTransaction)
+								.map(Transaction::getMethod)
+								.filter(Method.INTERNATIONAL_CARD.name()::equals)
+								.map(m -> {
+									return generateRedirectUrl(getRedirectBufferUrl(coreChannel), resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), Optional.ofNullable(coreChannel).map(CoreChannel::getPayment).map(Payment::getAmount).orElse(coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l)), coreChannel.getTransaction().getMethod(), forceMessage);
+								}).orElse(resultCode == PaymentResultCode.OK ? order.getReturnUrl() : order.getBackUrl());
+						})
 						.orElse(
 							generateRedirectUrl(getRedirectUrl(coreChannel), resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), Optional.ofNullable(coreChannel).map(CoreChannel::getPayment).map(Payment::getAmount).orElse(coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l)), coreChannel.getTransaction().getMethod(), forceMessage)
 						),
@@ -183,7 +198,15 @@ public class SocketServiceClient extends BaseServiceClient {
 		return Optional.ofNullable(coreChannel)
 					.filter(c -> c.getConfig().isEnablePostPaymentRedirect())
 					.map(CoreChannel::getOrder)
-					.map(order -> resultCode == PaymentResultCode.OK ? order.getReturnUrl() : order.getBackUrl())
+					.map(order -> {
+						return Optional.ofNullable(coreChannel)
+							.map(CoreChannel::getTransaction)
+							.map(Transaction::getMethod)
+							.filter(Method.INTERNATIONAL_CARD.name()::equals)
+							.map(m -> {
+								return generateRedirectUrl(getRedirectBufferUrl(coreChannel), resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), Optional.ofNullable(coreChannel).map(CoreChannel::getPayment).map(Payment::getAmount).orElse(coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l)), coreChannel.getTransaction().getMethod(), forceMessage);
+							}).orElse(resultCode == PaymentResultCode.OK ? order.getReturnUrl() : order.getBackUrl());
+					})
 					.orElse(
 							generateRedirectUrl(getRedirectUrl(coreChannel), resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), Optional.ofNullable(coreChannel).map(CoreChannel::getPayment).map(Payment::getAmount).orElse(coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l)), coreChannel.getTransaction().getMethod(), forceMessage)
 					);
@@ -226,5 +249,10 @@ public class SocketServiceClient extends BaseServiceClient {
 		return Optional.ofNullable(coreChannel).map(CoreChannel::getConfig).map(Merchant::getChannel)
 				.filter(channelV2Set::contains).map(s -> redirectUrlV2).orElse(redirectUrl);
 	}
-
+	
+	protected String getRedirectBufferUrl(CoreChannel coreChannel) {
+		return Optional.ofNullable(coreChannel).map(CoreChannel::getConfig).map(Merchant::getChannel)
+				.filter(channelV2Set::contains).map(s -> redirectBufferUrlV2).orElse(redirectBufferUrl);
+	}
+	
 }
