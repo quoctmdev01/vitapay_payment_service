@@ -23,6 +23,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
+import vn.paytech.payment.entity.Merchant;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.Transaction;
@@ -44,6 +45,9 @@ public class SocketServiceClient extends BaseServiceClient {
 
 	@Value("${socket-service.redirectUrl}")
 	private String redirectUrl;
+	
+	@Value("${socket-service.redirectUrlV2}")
+	private String redirectUrlV2;
 
 	@Value("${socket-service.checksum.key}")
 	private String key;
@@ -70,7 +74,7 @@ public class SocketServiceClient extends BaseServiceClient {
 						.map(CoreChannel::getOrder)
 						.map(order -> resultCode == PaymentResultCode.OK ? order.getReturnUrl() : order.getBackUrl())
 						.orElse(
-							generateRedirectUrl(redirectUrl, resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), Optional.ofNullable(coreChannel).map(CoreChannel::getPayment).map(Payment::getAmount).orElse(coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l)), coreChannel.getTransaction().getMethod(), forceMessage)
+							generateRedirectUrl(getRedirectUrl(coreChannel), resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), Optional.ofNullable(coreChannel).map(CoreChannel::getPayment).map(Payment::getAmount).orElse(coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l)), coreChannel.getTransaction().getMethod(), forceMessage)
 						),
 				coreChannel.getOrder());
 	}
@@ -160,7 +164,7 @@ public class SocketServiceClient extends BaseServiceClient {
 					.map(CoreChannel::getOrder)
 					.map(order -> resultCode == PaymentResultCode.OK ? order.getReturnUrl() : order.getBackUrl())
 					.orElse(
-							generateRedirectUrl(redirectUrl, resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), Optional.ofNullable(coreChannel).map(CoreChannel::getPayment).map(Payment::getAmount).orElse(coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l)), coreChannel.getTransaction().getMethod(), forceMessage)
+							generateRedirectUrl(getRedirectUrl(coreChannel), resultCode, message, coreChannel.getOrder(), coreChannel.getTransaction().getId(), Optional.ofNullable(coreChannel).map(CoreChannel::getPayment).map(Payment::getAmount).orElse(coreChannel.getTransaction().getAmount() + Optional.ofNullable(coreChannel.getTransaction()).map(Transaction::getFee).orElse(0l)), coreChannel.getTransaction().getMethod(), forceMessage)
 					);
 	}
 
@@ -195,6 +199,10 @@ public class SocketServiceClient extends BaseServiceClient {
 
 	private String generateChecksum(String data) {
 		return DigestUtils.md5Hex(data);
+	}
+	
+	protected String getRedirectUrl(CoreChannel coreChannel) {
+		return Optional.ofNullable(coreChannel).map(CoreChannel::getConfig).map(Merchant::getChannel).filter("MYPOINT"::equals).map(s -> redirectUrlV2).orElse(redirectUrl);
 	}
 
 }
