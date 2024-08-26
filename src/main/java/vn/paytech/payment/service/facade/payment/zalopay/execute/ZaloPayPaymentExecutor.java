@@ -167,11 +167,18 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 				doDeleteZaloPayPaymentOutboxEvent(outboxEvent)
 		);
 		
-		commandExecutorService.asyncExecute(
-				doRedirectUser(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.")
-		);
 		
-		postPaymentSuccess(order, payment, invoices, coreChannel);
+		try {
+			postPaymentSuccess(order, payment, invoices, coreChannel);
+			commandExecutorService.asyncExecute(
+					doRedirectUser(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.")
+			);
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+			commandExecutorService.asyncExecute(
+					doRedirectUser(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang chờ xử lý.")
+			);
+		}
 		// @formatter:on
 	}
 

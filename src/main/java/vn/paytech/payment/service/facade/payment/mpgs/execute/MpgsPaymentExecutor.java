@@ -172,7 +172,11 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 				doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
 		);
 
-		postPaymentSuccess(order, payment, invoices, coreChannel);
+		try {
+			postPaymentSuccess(order, payment, invoices, coreChannel);
+		} catch (Exception e) {
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.");
+		}
 		// @formatter:on
 
 		// @formatter:on
@@ -334,7 +338,11 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 				throw e;
 			}
 			
-			postPaymentSuccess(order, payment, invoices, coreChannel);
+			try {
+				postPaymentSuccess(order, payment, invoices, coreChannel);
+			} catch (Exception e) {
+				logger.error(e.getMessage(), e);
+			}
 			// @formatter:on
 		case APPROVED:
 			break;

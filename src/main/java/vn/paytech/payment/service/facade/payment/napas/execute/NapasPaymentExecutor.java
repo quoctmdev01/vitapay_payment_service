@@ -174,7 +174,11 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 		// @formatter:on
 
 		// PAY BILL
-		postPaymentSuccess(order, payment, invoices, coreChannel);
+		try {
+			postPaymentSuccess(order, payment, invoices, coreChannel);
+		} catch (Exception e) {
+			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.");
+		}
 
 		return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.");
 	}
@@ -200,7 +204,11 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 			throw new FailureResultRestException(CommonCode.SYSTEM_ERROR);
 		}
 		
-		postPaymentSuccess(executeData.getOrder(), executeData.getPayment(), invoices, executeData.getCoreChannel());
+		try {
+			postPaymentSuccess(executeData.getOrder(), executeData.getPayment(), invoices, executeData.getCoreChannel());
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+		}
 		// @formatter:on
 	}
 

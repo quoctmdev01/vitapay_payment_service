@@ -112,7 +112,7 @@ public class DefaultPaymentProcessor {
 
 	// @formatter:off
 	protected void postPaymentSuccess(Order order, Payment payment, List<Invoice> invoices, CoreChannel coreChannel) {
-		commandExecutorService.asyncExecute(
+		commandExecutorService.execute(
 				Command.withName("Payout Order[" + order.getId() + "] - Payment[" + payment.getId() + "]").command(() -> {
 						payoutProcessor.payout(order, payment, invoices, coreChannel);
 						return null;

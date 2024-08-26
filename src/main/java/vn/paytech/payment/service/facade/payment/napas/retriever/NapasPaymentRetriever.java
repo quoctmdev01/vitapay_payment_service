@@ -111,7 +111,11 @@ public class NapasPaymentRetriever extends DefaultPaymentProcessor {
 			List<Invoice> invoices = executePayment(order, payment, parentTransaction, childTransactions);
 			commandExecutorService.transactionalExecute(doPersistNapasPayment(napasPayment));
 			// PAY BILL
-			postPaymentSuccess(order, payment, invoices, coreChannel);
+			try {
+				postPaymentSuccess(order, payment, invoices, coreChannel);
+			} catch (Exception e) {
+				logger.error(e.getMessage(), e);
+			}
 		default:
 			logger.info("Payment[{}] status [{}] -> Done.", payment.getId(), payment.getStatus());
 		}

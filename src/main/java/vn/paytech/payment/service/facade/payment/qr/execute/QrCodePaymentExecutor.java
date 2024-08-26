@@ -100,7 +100,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
 			commandExecutorService.asyncExecute(
-					doRedirectClient(coreChannel, PaymentResultCode.PENDING, "Hệ thống đang bận, hãy thử lại sau.")
+					doRedirectClient(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.")
 			);
 			return new EmoneyIpnResponse(EmoneyIpnResponseCode.BUS, EmoneyIpnResponseCode.BUS.name());
 		}
@@ -108,11 +108,16 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 
 		// @formatter:off - Gạch nợ
 		// Điều hướng user
-		commandExecutorService.asyncExecute(
+		try {
+			postPaymentSuccess(order, payment, invoices, coreChannel);
+			commandExecutorService.asyncExecute(
 				doRedirectClient(coreChannel, PaymentResultCode.OK, "Thanh toán thành công.")
-		);
-		
-		postPaymentSuccess(order, payment, invoices, coreChannel);
+			);
+		} catch (Exception e) {
+			commandExecutorService.asyncExecute(
+				doRedirectClient(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.")
+			);
+		}
 		// @formatter:on
 		return new EmoneyIpnResponse(EmoneyIpnResponseCode.SUC, EmoneyIpnResponseCode.SUC.name());
 
