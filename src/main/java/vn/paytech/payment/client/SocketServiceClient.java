@@ -52,7 +52,7 @@ public class SocketServiceClient extends BaseServiceClient {
 
 	@Value("${socket-service.redirectUrl}")
 	private String redirectUrl;
-	
+
 	@Value("${socket-service.redirectBufferUrl}")
 	private String redirectBufferUrl;
 
@@ -73,6 +73,12 @@ public class SocketServiceClient extends BaseServiceClient {
 
 	@Value("${socket-service.v2.channel}")
 	private String[] channelV2;
+
+	@Value("${socket-service.v3.redirectUrl}")
+	private String redirectUrlV3;
+
+	@Value("${socket-service.v3.redirectBufferUrl}")
+	private String redirectBufferUrlV3;
 
 	private Set<String> channelV2Set;
 
@@ -246,13 +252,21 @@ public class SocketServiceClient extends BaseServiceClient {
 	}
 
 	protected String getRedirectUrl(CoreChannel coreChannel) {
+		if (StringUtils.hasText(coreChannel.getConfig().getMerchantConfig())
+				&& coreChannel.getConfig().getMerchantConfig().equals("NEW")) {
+			return redirectUrlV3;
+		}
 		return Optional.ofNullable(coreChannel).map(CoreChannel::getConfig).map(Merchant::getChannel)
 				.filter(channelV2Set::contains).map(s -> redirectUrlV2).orElse(redirectUrl);
 	}
-	
+
 	protected String getRedirectBufferUrl(CoreChannel coreChannel) {
+		if (StringUtils.hasText(coreChannel.getConfig().getMerchantConfig())
+				&& coreChannel.getConfig().getMerchantConfig().equals("NEW")) {
+			return redirectBufferUrlV3;
+		}
 		return Optional.ofNullable(coreChannel).map(CoreChannel::getConfig).map(Merchant::getChannel)
 				.filter(channelV2Set::contains).map(s -> redirectBufferUrlV2).orElse(redirectBufferUrl);
 	}
-	
+
 }
