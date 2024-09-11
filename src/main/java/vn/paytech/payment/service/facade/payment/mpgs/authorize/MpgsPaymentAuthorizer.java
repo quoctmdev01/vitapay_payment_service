@@ -3,6 +3,7 @@ package vn.paytech.payment.service.facade.payment.mpgs.authorize;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Date;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import javax.annotation.PostConstruct;
@@ -67,6 +68,9 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 
 	@Value("${web-order.v1.url}")
 	protected String webUrl;
+	
+	@Value("${web-order.v3.url}")
+	protected String webUrlV3;
 
 	@Value("${mpgs.tokenization.enable:false}")
 	protected boolean enableMpgsTokenization;
@@ -266,7 +270,13 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 		try {
 			mpgsConnect.initAuthentication(payment, merchant, authorizeCredential);
 	
-			String redirectResponseUrl = UriComponentsBuilder.fromHttpUrl(webUrl).path("/templates/mpgs-process.html")
+			String redirectResponseUrl = UriComponentsBuilder.fromHttpUrl(
+						Optional.ofNullable(coreChannel.getConfig())
+							.map(Merchant::getMerchantConfig)
+							.filter(StringUtils::hasText)
+							.map("NEW"::equals)
+							.orElse(false) ? webUrl + "/templates/mpgs-process.html" : webUrlV3 + "/mpgs-process"
+					)
 					.queryParam("scheme", authorizeCredential.getAuthenticationScheme().name())
 					.queryParam("signature", UriUtils.encode(
 							coreChannel.getAuthenticator().generateSignature(
