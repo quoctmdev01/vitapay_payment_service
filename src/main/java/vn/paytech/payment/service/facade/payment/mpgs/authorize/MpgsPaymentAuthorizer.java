@@ -275,7 +275,7 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 							.map(Merchant::getMerchantConfig)
 							.filter(StringUtils::hasText)
 							.map("NEW"::equals)
-							.orElse(false) ? webUrl + "/templates/mpgs-process.html" : webUrlV3 + "/mpgs-process"
+							.orElse(false) ? webUrlV3 + "/mpgs-process" : webUrl + "/templates/mpgs-process.html"
 					)
 					.queryParam("scheme", authorizeCredential.getAuthenticationScheme().name())
 					.queryParam("signature", UriUtils.encode(
