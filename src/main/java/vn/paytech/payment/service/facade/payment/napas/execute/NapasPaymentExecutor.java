@@ -23,6 +23,7 @@ import vn.paytech.payment.common.JCode.PaymentCode;
 import vn.paytech.payment.common.JCode.PaymentResultCode;
 import vn.paytech.payment.common.JCode.ProviderCode;
 import vn.paytech.payment.common.JConstants.CardTokenStatus;
+import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
@@ -241,7 +242,9 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 		}
 
 		try {
-			payment.setBankCode(ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getBrand());
+			if(!payment.getMethod().equals(Method.DOMESTIC_BANK_ACCOUNT_NUMBER.name())) {
+				payment.setBankCode(ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getBrand());
+			}
 			napasPayment.setBankCode(payment.getBankCode());
 			parentTransaction.setBankCode(payment.getBankCode());
 			payment.setCardNumber(ipnData.getPaymentResult().getSourceOfFunds().getProvided().getCard().getNumber());

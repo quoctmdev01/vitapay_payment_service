@@ -93,7 +93,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 
 	@Value("${napas.authorize.htmlForm.redirectUrl}")
 	protected String htmlFormRedirectUrl;
-
+	
 	@Value("${napas.authorize.htmlForm.prefix:napas_html_form_}")
 	protected String htmlFormRedirectUrlPrefix;
 	
@@ -151,13 +151,6 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		
 		Date date = new Date();
 		merchant = coreChannel.getConfig();
-		bankCode = request.getBankCode().toLowerCase();
-		if (bankCode.contains("_")) {
-			String[] lst = bankCode.split("\\_");
-			if (lst.length == 2) {
-				bankCode = lst[1];
-			}
-		}
 		
 		request.setAtmCardNo(request.getAtmCardNo().replaceAll(" ", ""));
 		encryptedCardNumber = encryptCardNumber(request.getAtmCardNo());
@@ -389,6 +382,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 								.queryParam("signature", UriUtils.encode(coreChannel.getAuthenticator().generateSignature(getSignatureRawData(payment.getId(), coreChannel.getConfig().getChannel(), outboxEvent.getId(), authorizeCredential.getAuthenticationScheme())), StandardCharsets.UTF_8))
 								.build().toUriString());
 				redisTemplate.opsForValue().set(redirectHtml, Base64.getEncoder().encodeToString(napasForm.getBytes()), 1800, TimeUnit.SECONDS);
+				
 				redirectUrl = UriComponentsBuilder.fromHttpUrl(htmlFormRedirectUrl).queryParam("form", redirectHtml).build().toUriString();
 			} catch (Exception e) {
 				logger.error(e.getMessage(), e);
