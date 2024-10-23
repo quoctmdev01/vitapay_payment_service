@@ -19,7 +19,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.retry.annotation.Backoff;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 
@@ -59,6 +63,7 @@ public class MypointChannel extends DefaultCoreChannel {
 	@Value("${mypoint.enableRedirect:false}")
 	private boolean enableRedirect;
 
+	@Retryable(value = { HttpStatusCodeException.class, ResourceAccessException.class }, maxAttempts = 5, backoff = @Backoff(delay = 60000, multiplier = 1))
 	@Override
 	public void doIpn() throws Exception {
 		log.info("[CHANNEL {}] Ipn.", config.getChannel());
@@ -204,6 +209,7 @@ public class MypointChannel extends DefaultCoreChannel {
 			}
 		} catch (Exception e) {
 			log.error(e.getMessage(), e);
+			throw e;
 		}
 	}
 

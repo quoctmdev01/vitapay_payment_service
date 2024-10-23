@@ -25,7 +25,7 @@ public class PaymentAuthorizeRequest {
 
 	private String sessionId;
 
-	@NotBlank(message = "Thông tin tài khoản không hợp lệ, vui lòng kiểm tra và thử lại.", groups = { NapasAuthorizeRequestCardValidation.class, NapasAuthorizeRequestAccountValidation.class })
+	@NotBlank(message = "Thông tin tài khoản không hợp lệ, vui lòng kiểm tra và thử lại.", groups = { NapasAuthorizeRequestAccountValidation.class })
 	private String bankCode;
 
 	@NotBlank(message = "Tên chủ thẻ không hợp lệ", groups = NapasAuthorizeRequestCardValidation.class)

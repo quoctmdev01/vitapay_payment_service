@@ -26,10 +26,13 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.retry.annotation.Backoff;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
@@ -106,7 +109,7 @@ public class DefaultCoreChannel extends CoreChannel {
 	public CorePromotion getCorePromotion() {
 		return corePromotion;
 	}
-	
+
 	/**
 	 * Tìm và khởi tạo CorePromotion
 	 */
@@ -121,6 +124,7 @@ public class DefaultCoreChannel extends CoreChannel {
 		this.corePromotion = corePromotion;
 	}
 
+	@Retryable(value = { HttpStatusCodeException.class, ResourceAccessException.class }, maxAttempts = 5, backoff = @Backoff(delay = 60000, multiplier = 1))
 	@Override
 	public void doIpn() throws Exception {
 		logger.info("[CHANNEL {}] Ipn.", config.getChannel());
@@ -196,11 +200,14 @@ public class DefaultCoreChannel extends CoreChannel {
 		} catch (HttpClientErrorException | HttpServerErrorException e) {
 			response = e.getResponseBodyAsString();
 			logger.error(e.getMessage(), e);
+			throw e;
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
+			throw e;
+		} finally {
+			logger.info("[{}]: Ipn Response Body : {}", config.getChannel(), response);
 		}
 
-		logger.info("[{}]: Ipn Response Body : {}", config.getChannel(), response);
 	}
 
 	@Override
@@ -250,37 +257,17 @@ public class DefaultCoreChannel extends CoreChannel {
 		HttpEntity<R> requestEntity = new HttpEntity<>(requestObj, headers);
 
 		try {
-			ResponseEntity<T> responseEntity = restTemplate.exchange(url, HttpMethod.POST, requestEntity, responseType);
-
-			// Get response
-			response = responseEntity.getBody();
-
-//            logger.info("{} response: {}", responseType.getSimpleName(), mapper.writeValueAsString(response));
-
-			return response;
-		} catch (HttpClientErrorException e) {
+			ResponseEntity<String> responseEntity = restTemplate.exchange(url, HttpMethod.POST, requestEntity, String.class);
+			responseStr = responseEntity.getBody();
+		} catch (HttpClientErrorException | HttpServerErrorException e) {
 			responseStr = e.getResponseBodyAsString();
-			// Handle HTTP client error
-			logger.error("HTTP client error: {}", e.getMessage());
-		} catch (HttpServerErrorException e) {
-			responseStr = e.getResponseBodyAsString();
-			// Handle HTTP server error
-			logger.error("HTTP server error: {}", e.getMessage());
-		} catch (ResourceAccessException e) {
-			// Handle resource access error
-			response = null;
-			logger.error("Resource access error: {}", e.getMessage());
-		} catch (HttpMessageNotReadableException e) {
-			// Handle message not readable error
-			response = null;
-			logger.error("Message not readable error: {}", e.getMessage());
+			logger.error(e.getMessage(), e);
+			throw e;
 		} catch (Exception e) {
 			response = null;
-			// Handle error
 			logger.error(e.getMessage(), e);
+			throw e;
 		}
-
-//        logger.info("{} response: {}", responseType.getSimpleName(), responseStr);
 
 		if (responseStr != null) {
 			try {
@@ -311,5 +298,5 @@ public class DefaultCoreChannel extends CoreChannel {
 	public void setIpnBodyRequestFields(String[] ipnBodyRequestFields) {
 		this.ipnBodyRequestFields = ipnBodyRequestFields;
 	}
-	
+
 }

@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServic
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.client.RestTemplate;
@@ -19,6 +20,7 @@ import vn.paytech.payment.config.ObjectToUrlEncodedConverter;
 @SpringBootApplication(exclude= {UserDetailsServiceAutoConfiguration.class})
 //@EnableFeignClients
 @EnableAsync
+@EnableRetry
 @ComponentScan
 @EnableScheduling
 @EnableJpaRepositories

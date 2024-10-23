@@ -68,7 +68,10 @@ public class PayoutProcessor {
 		// @formatter:off
 		commandExecutorService.execute(
 				doApproveVoucher(coreChannel),
-				invoiceCommander.doApproveInvoices(invoices, payment),
+				invoiceCommander.doApproveInvoices(invoices, payment)
+		);
+		
+		commandExecutorService.execute(
 				doIpn(coreChannel)
 		);
 		// @formatter:on
