@@ -7,11 +7,13 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.client.EMoneyServiceClient;
+import vn.paytech.payment.client.NotificationServiceClient;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.OrderCode;
 import vn.paytech.payment.common.JCode.PaymentCode;
@@ -32,6 +34,7 @@ import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.io.emoney.EmoneyIpnResponse;
 import vn.paytech.payment.io.emoney.EmoneyIpnResponseCode;
 import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
+import vn.paytech.payment.io.notification.NotificationRequest;
 import vn.paytech.payment.service.QRCodeResourceService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.service.command.NamedCommand;
@@ -42,6 +45,7 @@ import vn.paytech.payment.service.facade.refund.RefundFacade;
 import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
 import vn.paytech.payment.utils.AssertUtil;
 import vn.paytech.payment.utils.CommonUtils;
+import vn.paytech.payment.utils.Utils;
 
 @RequiredArgsConstructor
 @Component
@@ -50,9 +54,19 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	private static final Logger logger = LoggerFactory.getLogger(QrCodePaymentExecutor.class);
 
 	protected final RefundFacade refundFacade;
+	protected final NotificationServiceClient notificationServiceClient;
 
 	protected final QRCodeResourceService qrCodeResourceService;
 	protected final EMoneyServiceClient emoneyServiceClient;
+	
+	@Value("${qrcode.warn.botId:5677511406}")
+	protected String BOT_ID;
+	
+	@Value("${qrcode.warn.chatId:-1002202271832}")
+	protected String CHAT_ID;
+	
+	@Value("${qrcode.warn.threadId:0}")
+	protected String THREAD_ID;
 
 	public EmoneyIpnResponse execute(QRCodeVAIPNRequest request) throws Exception {
 		Payment payment = null;
@@ -220,7 +234,10 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 					doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
 			);
 			commandExecutorService.asyncExecute(
-					doCreateRequestRefund(invalidPayment, order, coreChannel)
+					doCreateRequestRefund(invalidPayment, order, coreChannel, reason)
+			);
+			commandExecutorService.asyncExecute(
+					doWarn(invalidPayment, order, reason)
 			);
 			coreChannel.setTransaction(invalidTransaction);
 			coreChannel.setPayment(invalidPayment);
@@ -275,12 +292,34 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	/**
 	 * Tạo refund request
 	 */
-	private NamedCommand<Void> doCreateRequestRefund(Payment payment, Order order, CoreChannel coreChannel) {
+	private NamedCommand<Void> doCreateRequestRefund(Payment payment, Order order, CoreChannel coreChannel, String reason) {
 		// @formatter:off
 		return Command.withName("Request Refund Tự Động.").command(() -> {
 			try {
-				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, "Giao dịch hết hạn thanh toán."), coreChannel);
+				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, reason), coreChannel);
 //				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), coreChannel);
+			} catch (Exception e) {
+				logger.info(e.getMessage(), e);
+			}
+			return null;
+		});
+		// @formatter:on
+	}
+	
+	/**
+	 * Tạo refund request
+	 */
+	private NamedCommand<Void> doWarn(Payment payment, Order order, String reason) {
+		// @formatter:off
+		return Command.withName("Request Cảnh Báo Tự Động.").command(() -> {
+			try {
+				StringBuilder sb = new StringBuilder();
+				sb.append("*GIAO DỊCH QRCODE BẤT THƯỜNG*\n");
+				sb.append("Transaction Id : " + payment.getId() + "\n");
+				sb.append("Order Id : " + order.getId() + "\n");
+				sb.append("Số tiền : " + Utils.vnd(payment.getAmount()) + "\n");
+				sb.append("Nguyên nhân : " + reason);
+				notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
 			} catch (Exception e) {
 				logger.info(e.getMessage(), e);
 			}
