@@ -98,4 +98,17 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 	List<FraudPaymentProjection> findFraudUserPayments(String payerId, String channel, Date fromDate);
 	// @formatter:on
 	
+	// @formatter:off
+	@Query(value = 
+			"select p.id as id, p.method as method, p.order_id as \"orderId\", p.payer_id as \"payerId\", c.channel as channel, p.amount as amount, p.card_number as \"cardNumber\", p.bank_account_name as \"cardName\", p.update_date as \"updateDate\" " + 
+					"from bank_schema.payment p  " + 
+					"join bank_schema.card_token c on p.authorization_id = c.id " + 
+					"where p.amount >= :minAmount " +
+					"and c.channel IN :channels " + 
+					"and p.status = 'APPROVED' " + 
+					"and p.type = 'PAYMENT' " + 
+					"and p.update_date >= :fromDate", nativeQuery = true)
+	List<FraudPaymentProjection> findFraudAmountPayments(long minAmount, List<String> channels, Date fromDate);
+	// @formatter:on
+	
 }

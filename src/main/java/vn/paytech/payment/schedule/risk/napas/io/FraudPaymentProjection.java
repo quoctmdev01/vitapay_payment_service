@@ -5,6 +5,7 @@ import java.util.Date;
 public interface FraudPaymentProjection {
 
 	String getId();
+	String getMethod();
 	String getOrderId();
 	String getPayerId();
 	String getChannel();

@@ -120,7 +120,7 @@ public class NapasUserRiskTask {
 				sb.append(content);
 			}
 			sb.append("```");
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.asyncExecute(
 				Command.withName("Send Telegram Message")
 					.command(() -> {
 						notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
