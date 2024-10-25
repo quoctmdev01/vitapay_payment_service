@@ -1,0 +1,145 @@
+package vn.paytech.payment.schedule.risk.napas;
+
+import java.text.DateFormat;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import javax.annotation.PostConstruct;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.util.StringUtils;
+
+import lombok.RequiredArgsConstructor;
+import vn.paytech.payment.client.NotificationServiceClient;
+import vn.paytech.payment.repository.PaymentRepository;
+import vn.paytech.payment.schedule.risk.napas.io.FraudPaymentProjection;
+import vn.paytech.payment.schedule.risk.napas.io.NapasRiskCardProjection;
+import vn.paytech.payment.service.CommandExecutorService;
+import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.utils.Utils;
+
+@Configuration
+@EnableScheduling
+@RequiredArgsConstructor
+public class NapasCardRiskTask {
+
+	private static final Logger logger = LoggerFactory.getLogger(NapasCardRiskTask.class);
+
+	protected final PaymentRepository paymentRepository;
+	protected final NotificationServiceClient notificationServiceClient;
+	protected final CommandExecutorService commandExecutorService;
+
+	@Value("${scheduling.napas-card-risk.period.interval:3}")
+	private long interval;
+
+	@Value("${scheduling.napas-card-risk.timeUnit:DAYS}")
+	private TimeUnit timeUnit;
+	
+	@Value("${scheduling.napas-card-risk.count:2}")
+	private int countMin;
+	
+	@Value("${scheduling.napas-card-risk.amount:2000}")
+	private long amountMin;
+	
+	@Value("${scheduling.napas-card-risk.general-warn:false}")
+	private boolean generalWarn;
+
+	@Value("${scheduling.napas-card-risk.warn.botId:0}")
+	protected String BOT_ID;
+
+	@Value("${scheduling.napas-card-risk.warn.chatId:0}")
+	protected String CHAT_ID;
+
+	@Value("${scheduling.napas-card-risk.warn.threadId:0}")
+	protected String THREAD_ID;
+	
+	protected DateFormat formatter;
+	
+	@PostConstruct
+	void init() {
+		formatter = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+	}
+
+	@Scheduled(cron = "${scheduling.napas-card-risk.cron:-}")
+	public void doTask() {
+		// @formatter:off
+		logger.info("[SCHEDULED] Process Check Napas Card Risk : Period[{} {}]", interval, timeUnit.name());
+		Date now = new Date();
+		Date fromDate = new Date(now.getTime() - timeUnit.toMillis(interval));
+
+		List<NapasRiskCardProjection> cards = paymentRepository.findNapasRiskCards(countMin, amountMin, fromDate);
+		
+		if(cards.isEmpty()) {
+			return;
+		}
+		
+		if(generalWarn) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("*CẢNH BÁO THẺ DÙNG BỞI NHIỀU KHÁCH HÀNG*\n");
+			sb.append("```\n");
+			sb.append(String.format("%s | %s | %s \n", getAlignedString("SỐ THẺ", 19), getAlignedString("TÊN CHỦ THẺ", 22), "SỐ KHÁCH HÀNG"));
+			sb.append(String.format("---------------------------------------------------------------\n"));
+			for (NapasRiskCardProjection card : cards) {
+				sb.append(String.format("%s | %s | %s \n", getAlignedString(card.getNumber(), 19), getAlignedString(card.getName(), 22), card.getCount()));
+			}
+			sb.append("```");
+			commandExecutorService.transactionalExecute(
+				Command.withName("Send Telegram Message")
+					.command(() -> {
+						notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
+						return null;
+					})
+			);
+		}
+		
+		for (NapasRiskCardProjection card : cards) {
+			if(!StringUtils.hasText(card.getNumber()) || !StringUtils.hasLength(card.getName())) {
+				continue;
+			}
+			List<FraudPaymentProjection> payments = paymentRepository.findFraudPayments(card.getNumber(), card.getName(), fromDate);
+			StringBuilder sb = new StringBuilder();
+			sb.append("*CẢNH BÁO THẺ DÙNG BỞI NHIỀU KHÁCH HÀNG*\n");
+			sb.append(String.format("%s : *%s*\n", "SỐ THẺ", card.getNumber()));
+			sb.append(String.format("%s : *%s*\n", "TÊN CHỦ THẺ", card.getName()));
+			sb.append("```\n");
+			sb.append(String.format("%s | %s | %s | %s | %s | %s\n", getAlignedString("GIAO DỊCH", 15), getAlignedString("ĐƠN HÀNG", 15), getAlignedString("SỐ TIỀN", 10), getAlignedString("MÃ KHÁCH HÀNG", 15), getAlignedString("KÊNH", 12), getAlignedString("THỜI GIAN", 15)));
+			sb.append("-----------------------------------------------------------------------------------------------------------------\n");
+			for (FraudPaymentProjection payment : payments) {
+				String content = String.format("%s | %s | %s | %s | %s | %s\n", getAlignedString(payment.getId(), 15), getAlignedString(payment.getOrderId(), 15), getAlignedString(Utils.vnd(payment.getAmount()), 10), getAlignedString(payment.getPayerId(), 15), getAlignedString(payment.getChannel(), 12), getAlignedString(formatter.format(payment.getUpdateDate()), 15));
+				if(sb.length() + content.length() > 4000) {
+					sb.append("...");
+					break;
+				}
+				sb.append(content);
+			}
+			sb.append("```");
+			commandExecutorService.transactionalExecute(
+				Command.withName("Send Telegram Message")
+					.command(() -> {
+						notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
+						return null;
+					})
+			);
+		}
+		// @formatter:on
+	}
+	
+	protected String getAlignedString(String text, int size) {
+		if (StringUtils.hasText(text)) {
+			text = text.trim();
+			if (text.length() >= size) {
+				return text;
+			}
+			return text.concat(new String(new char[size - text.length()]));
+		}
+		return new String(new char[size]);
+	}
+
+}
