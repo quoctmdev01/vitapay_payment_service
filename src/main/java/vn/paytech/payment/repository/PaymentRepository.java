@@ -37,7 +37,7 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 	// @formatter:off
 	@Query(value = 
 			"select " + 
-			"p.bank_account_name as name, p.card_number as number, count(p.payer_id) as count " + 
+			"p.bank_account_name as name, p.card_number as number, count(distinct(p.payer_id)) as count " + 
 			"from bank_schema.payment p  " + 
 			"where p.method = 'CARD' " + 
 			"AND p.type = 'PAYMENT' " + 
@@ -46,15 +46,15 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 			"and p.card_number is not null " + 
 			"and p.amount >= :amount " + 
 			"group by p.bank_account_name, p.card_number " + 
-			"having count(p.payer_id) >= :count " + 
-			"order by count(p.payer_id) desc", nativeQuery = true)
+			"having count(distinct(p.payer_id)) >= :count " + 
+			"order by count desc", nativeQuery = true)
 	List<NapasRiskCardProjection> findNapasRiskCards(int count, long amount, Date fromDate);
 	// @formatter:on
 
 	// @formatter:off
 	@Query(value = 
 			"select  " + 
-			"p.payer_id as id, c.channel as channel, COUNT(p.bank_account_name || '_' || p.card_number) " + 
+			"p.payer_id as id, c.channel as channel, count(distinct(p.bank_account_name, p.card_number)) as count " + 
 			"from bank_schema.payment p " + 
 			"join bank_schema.card_token c on p.authorization_id = c.id " + 
 			"where p.\"method\" = 'CARD' " + 
@@ -64,7 +64,7 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 			"and p.create_date >= :fromDate " + 
 			"and p.amount >= :amount " + 
 			"group by p.payer_id, c.channel " + 
-			"having COUNT(p.bank_account_name || '_' || p.card_number) >= :count " + 
+			"having count(distinct(p.bank_account_name, p.card_number)) >= :count " + 
 			"order by count desc", nativeQuery = true)
 	List<NapasRiskUserProjection> findNapasRiskUsers(int count, long amount, Date fromDate);
 	// @formatter:on

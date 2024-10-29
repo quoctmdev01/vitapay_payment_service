@@ -74,6 +74,10 @@ public class NapasAmountRiskTask {
 		Date now = new Date();
 		Date fromDate = new Date(now.getTime() - timeUnit.toMillis(interval));
 		List<FraudPaymentProjection> payments = paymentRepository.findFraudAmountPayments(amountMin, Arrays.asList(channels), fromDate);
+		
+		if(payments.isEmpty()) {
+			return;
+		}
 
 		StringBuilder sb = new StringBuilder();
 		sb.append(String.format("*CẢNH BÁO GIAO DỊCH THANH TOÁN TRÊN %s*\n", Utils.VND(amountMin)));

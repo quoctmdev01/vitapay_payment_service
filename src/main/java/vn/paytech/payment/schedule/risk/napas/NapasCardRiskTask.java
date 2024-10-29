@@ -4,6 +4,7 @@ import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import javax.annotation.PostConstruct;
@@ -12,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.util.StringUtils;
@@ -35,6 +37,7 @@ public class NapasCardRiskTask {
 	protected final PaymentRepository paymentRepository;
 	protected final NotificationServiceClient notificationServiceClient;
 	protected final CommandExecutorService commandExecutorService;
+	protected final RedisTemplate<String, String> redisTemplate;
 
 	@Value("${scheduling.napas-card-risk.period.interval:3}")
 	private long interval;
@@ -59,6 +62,12 @@ public class NapasCardRiskTask {
 
 	@Value("${scheduling.napas-card-risk.warn.threadId:0}")
 	protected String THREAD_ID;
+	
+	@Value("${scheduling.napas-card-risk.rewarn.interval:3}")
+	private long rewarnInterval;
+
+	@Value("${scheduling.napas-card-risk.rewarn.timeUnit:DAYS}")
+	private TimeUnit rewarnTimeUnit;
 	
 	protected DateFormat formatter;
 	
@@ -120,6 +129,11 @@ public class NapasCardRiskTask {
 				sb.append(content);
 			}
 			sb.append("```");
+			
+			if(isCached(getCacheKey(card.getNumber() + "-" + card.getName()), sb.toString())) {
+				continue;
+			}
+			
 			commandExecutorService.asyncExecute(
 				Command.withName("Send Telegram Message")
 					.command(() -> {
@@ -127,8 +141,21 @@ public class NapasCardRiskTask {
 						return null;
 					})
 			);
+			cache(getCacheKey(card.getNumber() + "-" + card.getName()), sb.toString());
 		}
 		// @formatter:on
+	}
+	
+	protected void cache(String key, String value) {
+		redisTemplate.opsForValue().set(key, value, rewarnInterval, rewarnTimeUnit);
+	}
+	
+	protected boolean isCached(String key, String value) {
+		return Optional.ofNullable(key).map(redisTemplate.opsForValue()::get).map(value::equals).orElse(false);
+	}
+	
+	protected String getCacheKey(String id) {
+		return "napas-card-risk-" + id;
 	}
 	
 	protected String getAlignedString(String text, int size) {
