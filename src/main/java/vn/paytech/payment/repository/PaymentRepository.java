@@ -12,8 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.schedule.risk.napas.io.FraudPaymentProjection;
-import vn.paytech.payment.schedule.risk.napas.io.NapasRiskCardProjection;
-import vn.paytech.payment.schedule.risk.napas.io.NapasRiskUserProjection;
+import vn.paytech.payment.schedule.risk.napas.io.RiskCardProjection;
+import vn.paytech.payment.schedule.risk.napas.io.RiskUserProjection;
 
 @Repository
 @Transactional
@@ -39,7 +39,7 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 			"select " + 
 			"p.bank_account_name as name, p.card_number as number, count(distinct(p.payer_id)) as count " + 
 			"from bank_schema.payment p  " + 
-			"where p.method = 'CARD' " + 
+			"where p.method = :method " + 
 			"AND p.type = 'PAYMENT' " + 
 			"and p.status = 'APPROVED' " + 
 			"and p.create_date >= :fromDate " + 
@@ -48,7 +48,7 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 			"group by p.bank_account_name, p.card_number " + 
 			"having count(distinct(p.payer_id)) >= :count " + 
 			"order by count desc", nativeQuery = true)
-	List<NapasRiskCardProjection> findNapasRiskCards(int count, long amount, Date fromDate);
+	List<RiskCardProjection> findRiskCards(int count, long amount, String method, Date fromDate);
 	// @formatter:on
 
 	// @formatter:off
@@ -57,7 +57,7 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 			"p.payer_id as id, c.channel as channel, count(distinct(p.bank_account_name, p.card_number)) as count " + 
 			"from bank_schema.payment p " + 
 			"join bank_schema.card_token c on p.authorization_id = c.id " + 
-			"where p.\"method\" = 'CARD' " + 
+			"where p.method = :method " + 
 			"and p.type = 'PAYMENT' " + 
 			"and p.status = 'APPROVED' " + 
 			"and c.channel in ('MYPOINT', 'EPOINT') " + 
@@ -66,7 +66,7 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 			"group by p.payer_id, c.channel " + 
 			"having count(distinct(p.bank_account_name, p.card_number)) >= :count " + 
 			"order by count desc", nativeQuery = true)
-	List<NapasRiskUserProjection> findNapasRiskUsers(int count, long amount, Date fromDate);
+	List<RiskUserProjection> findRiskUsers(int count, long amount, String method, Date fromDate);
 	// @formatter:on
 	
 	// @formatter:off
@@ -77,11 +77,11 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 			  "where " + 
 			  "p.status = 'APPROVED' " + 
 			  "and p.type = 'PAYMENT' " + 
-			  "and p.method = 'CARD' " + 
+			  "and p.method = :method " + 
 			  "and p.card_number = :cardNumber " + 
 			  "and p.bank_account_name = :bankAccountName " + 
 			  "and p.update_date >= :fromDate", nativeQuery = true)
-	List<FraudPaymentProjection> findFraudPayments(String cardNumber, String bankAccountName, Date fromDate);
+	List<FraudPaymentProjection> findFraudPayments(String cardNumber, String bankAccountName, String method, Date fromDate);
 	// @formatter:on
 	
 	// @formatter:off
@@ -93,21 +93,21 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 			"and c.channel = :channel " + 
 			"and p.status = 'APPROVED' " + 
 			"and p.type = 'PAYMENT' " + 
-			"and p.method = 'CARD' " + 
+			"and p.method = :method " + 
 			"and p.update_date >= :fromDate", nativeQuery = true)
-	List<FraudPaymentProjection> findFraudUserPayments(String payerId, String channel, Date fromDate);
+	List<FraudPaymentProjection> findFraudUserPayments(String payerId, String channel, String method, Date fromDate);
 	// @formatter:on
 	
 	// @formatter:off
 	@Query(value = 
 			"select p.id as id, p.method as method, p.order_id as \"orderId\", p.payer_id as \"payerId\", c.channel as channel, p.amount as amount, p.card_number as \"cardNumber\", p.bank_account_name as \"cardName\", p.update_date as \"updateDate\" " + 
-					"from bank_schema.payment p  " + 
-					"join bank_schema.card_token c on p.authorization_id = c.id " + 
-					"where p.amount >= :minAmount " +
-					"and c.channel IN :channels " + 
-					"and p.status = 'APPROVED' " + 
-					"and p.type = 'PAYMENT' " + 
-					"and p.update_date >= :fromDate", nativeQuery = true)
+			"from bank_schema.payment p  " + 
+			"join bank_schema.card_token c on p.authorization_id = c.id " + 
+			"where p.amount >= :minAmount " +
+			"and c.channel IN :channels " + 
+			"and p.status = 'APPROVED' " + 
+			"and p.type = 'PAYMENT' " + 
+			"and p.update_date >= :fromDate", nativeQuery = true)
 	List<FraudPaymentProjection> findFraudAmountPayments(long minAmount, List<String> channels, Date fromDate);
 	// @formatter:on
 	

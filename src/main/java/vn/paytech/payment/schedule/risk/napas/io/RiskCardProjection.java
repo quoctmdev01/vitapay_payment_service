@@ -1,6 +1,6 @@
 package vn.paytech.payment.schedule.risk.napas.io;
 
-public interface NapasRiskCardProjection {
+public interface RiskCardProjection {
 
 	String getName();
 

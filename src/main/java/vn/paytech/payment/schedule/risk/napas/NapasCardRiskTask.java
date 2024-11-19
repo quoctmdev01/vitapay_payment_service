@@ -2,6 +2,7 @@ package vn.paytech.payment.schedule.risk.napas;
 
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
@@ -20,9 +21,10 @@ import org.springframework.util.StringUtils;
 
 import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.client.NotificationServiceClient;
+import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.repository.PaymentRepository;
 import vn.paytech.payment.schedule.risk.napas.io.FraudPaymentProjection;
-import vn.paytech.payment.schedule.risk.napas.io.NapasRiskCardProjection;
+import vn.paytech.payment.schedule.risk.napas.io.RiskCardProjection;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.utils.Utils;
@@ -44,13 +46,13 @@ public class NapasCardRiskTask {
 
 	@Value("${scheduling.napas-card-risk.timeUnit:DAYS}")
 	private TimeUnit timeUnit;
-	
+
 	@Value("${scheduling.napas-card-risk.count:2}")
 	private int countMin;
-	
+
 	@Value("${scheduling.napas-card-risk.amount:2000}")
 	private long amountMin;
-	
+
 	@Value("${scheduling.napas-card-risk.general-warn:false}")
 	private boolean generalWarn;
 
@@ -62,15 +64,15 @@ public class NapasCardRiskTask {
 
 	@Value("${scheduling.napas-card-risk.warn.threadId:0}")
 	protected String THREAD_ID;
-	
+
 	@Value("${scheduling.napas-card-risk.rewarn.interval:3}")
 	private long rewarnInterval;
 
 	@Value("${scheduling.napas-card-risk.rewarn.timeUnit:DAYS}")
 	private TimeUnit rewarnTimeUnit;
-	
+
 	protected DateFormat formatter;
-	
+
 	@PostConstruct
 	void init() {
 		formatter = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
@@ -83,7 +85,7 @@ public class NapasCardRiskTask {
 		Date now = new Date();
 		Date fromDate = new Date(now.getTime() - timeUnit.toMillis(interval));
 
-		List<NapasRiskCardProjection> cards = paymentRepository.findNapasRiskCards(countMin, amountMin, fromDate);
+		List<RiskCardProjection> cards = paymentRepository.findRiskCards(countMin, amountMin, Method.CARD.name(), fromDate);
 		
 		if(cards.isEmpty()) {
 			return;
@@ -91,11 +93,11 @@ public class NapasCardRiskTask {
 		
 		if(generalWarn) {
 			StringBuilder sb = new StringBuilder();
-			sb.append("*CẢNH BÁO THẺ DÙNG BỞI NHIỀU KHÁCH HÀNG*\n");
+			sb.append("*CẢNH BÁO THẺ NỘI ĐỊA DÙNG BỞI NHIỀU KHÁCH HÀNG*\n");
 			sb.append("```\n");
 			sb.append(String.format("%s | %s | %s \n", getAlignedString("SỐ THẺ", 19), getAlignedString("TÊN CHỦ THẺ", 22), "SỐ KHÁCH HÀNG"));
 			sb.append(String.format("---------------------------------------------------------------\n"));
-			for (NapasRiskCardProjection card : cards) {
+			for (RiskCardProjection card : cards) {
 				sb.append(String.format("%s | %s | %s \n", getAlignedString(card.getNumber(), 19), getAlignedString(card.getName(), 22), card.getCount()));
 			}
 			sb.append("```");
@@ -108,13 +110,17 @@ public class NapasCardRiskTask {
 			);
 		}
 		
-		for (NapasRiskCardProjection card : cards) {
+		for (RiskCardProjection card : cards) {
 			if(!StringUtils.hasText(card.getNumber()) || !StringUtils.hasLength(card.getName())) {
 				continue;
 			}
-			List<FraudPaymentProjection> payments = paymentRepository.findFraudPayments(card.getNumber(), card.getName(), fromDate);
+			List<FraudPaymentProjection> payments = paymentRepository.findFraudPayments(card.getNumber(), card.getName(), Method.CARD.name(), fromDate);
+			if(payments.isEmpty()) {
+				return;
+			}
+			Collections.sort(payments, (p1, p2) -> p1.getUpdateDate().compareTo(p2.getUpdateDate()));
 			StringBuilder sb = new StringBuilder();
-			sb.append("*CẢNH BÁO THẺ DÙNG BỞI NHIỀU KHÁCH HÀNG*\n");
+			sb.append("*CẢNH BÁO THẺ NỘI ĐỊA DÙNG BỞI NHIỀU KHÁCH HÀNG*\n");
 			sb.append(String.format("%s : *%s*\n", "SỐ THẺ", card.getNumber()));
 			sb.append(String.format("%s : *%s*\n", "TÊN CHỦ THẺ", card.getName()));
 			sb.append("```\n");
@@ -134,7 +140,7 @@ public class NapasCardRiskTask {
 				continue;
 			}
 			
-			commandExecutorService.asyncExecute(
+			commandExecutorService.execute(
 				Command.withName("Send Telegram Message")
 					.command(() -> {
 						notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
@@ -145,19 +151,19 @@ public class NapasCardRiskTask {
 		}
 		// @formatter:on
 	}
-	
+
 	protected void cache(String key, String value) {
 		redisTemplate.opsForValue().set(key, value, rewarnInterval, rewarnTimeUnit);
 	}
-	
+
 	protected boolean isCached(String key, String value) {
 		return Optional.ofNullable(key).map(redisTemplate.opsForValue()::get).map(value::equals).orElse(false);
 	}
-	
+
 	protected String getCacheKey(String id) {
 		return "napas-card-risk-" + id;
 	}
-	
+
 	protected String getAlignedString(String text, int size) {
 		if (StringUtils.hasText(text)) {
 			text = text.trim();

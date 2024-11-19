@@ -2,10 +2,12 @@ package vn.paytech.payment.schedule.risk.napas;
 
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import javax.annotation.PostConstruct;
 
@@ -20,9 +22,10 @@ import org.springframework.util.StringUtils;
 
 import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.client.NotificationServiceClient;
+import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.repository.PaymentRepository;
 import vn.paytech.payment.schedule.risk.napas.io.FraudPaymentProjection;
-import vn.paytech.payment.schedule.risk.napas.io.NapasRiskUserProjection;
+import vn.paytech.payment.schedule.risk.napas.io.RiskUserProjection;
 import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.command.Command;
 import vn.paytech.payment.utils.Utils;
@@ -83,7 +86,7 @@ public class NapasUserRiskTask {
 		Date now = new Date();
 		Date fromDate = new Date(now.getTime() - timeUnit.toMillis(interval));
 
-		List<NapasRiskUserProjection> users = paymentRepository.findNapasRiskUsers(countMin, amountMin, fromDate);
+		List<RiskUserProjection> users = paymentRepository.findRiskUsers(countMin, amountMin, Method.CARD.name(), fromDate);
 		
 		if(users.isEmpty()) {
 			return;
@@ -95,7 +98,7 @@ public class NapasUserRiskTask {
 			sb.append("```\n");
 			sb.append(String.format("%s | %s | %s \n", getAlignedString("MÃ KHÁCH HÀNG", 15), getAlignedString("KÊNH", 12), "SỐ LƯỢNG THẺ"));
 			sb.append(String.format("-----------------------------------------------\n"));
-			for (NapasRiskUserProjection user : users) {
+			for (RiskUserProjection user : users) {
 				sb.append(String.format("%s | %s | %s \n", getAlignedString(user.getId(), 15), getAlignedString(user.getChannel(), 12), user.getCount()));
 			}
 			sb.append("```");
@@ -108,8 +111,15 @@ public class NapasUserRiskTask {
 			);
 		}
 		
-		for (NapasRiskUserProjection user : users) {
-			List<FraudPaymentProjection> payments = paymentRepository.findFraudUserPayments(user.getId(), user.getChannel(), fromDate);
+		for (RiskUserProjection user : users) {
+			List<FraudPaymentProjection> payments = paymentRepository.findFraudUserPayments(user.getId(), user.getChannel(), Method.CARD.name(), fromDate);
+			if(payments.stream().map(FraudPaymentProjection::getCardName).collect(Collectors.toSet()).size() == 1) {
+				continue;
+			}
+			if(payments.isEmpty()) {
+				return;
+			}
+			Collections.sort(payments, (p1, p2) -> p1.getUpdateDate().compareTo(p2.getUpdateDate()));
 			StringBuilder sb = new StringBuilder();
 			sb.append("*CẢNH BÁO KHÁCH HÀNG THANH TOÁN BẰNG NHIỀU THẺ*\n");
 			sb.append(String.format("%s : *%s*\n", "MÃ KHÁCH HÀNG", user.getId()));
@@ -134,7 +144,7 @@ public class NapasUserRiskTask {
 				continue;
 			}
 			
-			commandExecutorService.asyncExecute(
+			commandExecutorService.execute(
 				Command.withName("Send Telegram Message")
 					.command(() -> {
 						notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
