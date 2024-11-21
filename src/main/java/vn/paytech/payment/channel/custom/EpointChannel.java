@@ -160,8 +160,6 @@ public class EpointChannel extends DefaultCoreChannel {
 		params.put("merchant_code", order.getProvider().getName());
 		params.put("provider_name", order.getProvider().getName());
 		params.put("transaction_id", transaction.getId());
-		params.put("order_id", order.getId());
-		params.put("bill_id", order.getBillId());
 		params.put("amount", transaction.getAmount());
 		params.put("fee", Optional.ofNullable(transaction.getFee()).orElse(0l));
 		params.put("merchant_transaction_id", order.getRefId());
@@ -224,6 +222,10 @@ public class EpointChannel extends DefaultCoreChannel {
 		String path = "customerEvnPaymentVitapayPostbackRequest";
 		if (!order.getProviderCode().equalsIgnoreCase("EVN")) {
 			path = "customerPartnerPaymentVitapayPostbackRequest";
+			params.put("order_id", order.getId());
+			params.put("bill_id", order.getBillId());
+		} else {
+			params.put("order_id", order.getBillId());
 		}
 
 		String apiEpoint = String.format(baseUrl, path);
