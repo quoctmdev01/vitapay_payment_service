@@ -88,6 +88,18 @@ public class NapasCardRiskTask {
 		List<RiskCardProjection> cards = paymentRepository.findRiskCards(countMin, amountMin, Method.CARD.name(), fromDate);
 		
 		if(cards.isEmpty()) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("*CẢNH BÁO THẺ NỘI ĐỊA DÙNG BỞI NHIỀU KHÁCH HÀNG*\n");
+			sb.append("```\n");
+			sb.append("No records");
+			sb.append("```");
+			commandExecutorService.transactionalExecute(
+				Command.withName("Send Telegram Message")
+					.command(() -> {
+						notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
+						return null;
+					})
+			);
 			return;
 		}
 		

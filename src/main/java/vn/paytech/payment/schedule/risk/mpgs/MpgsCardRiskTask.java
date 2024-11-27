@@ -88,6 +88,18 @@ public class MpgsCardRiskTask {
 		List<RiskCardProjection> cards = paymentRepository.findRiskCards(countMin, amountMin, Method.INTERNATIONAL_CARD.name(), fromDate);
 		
 		if(cards.isEmpty()) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("*CẢNH BÁO THẺ QUỐC TẾ DÙNG BỞI NHIỀU KHÁCH HÀNG*\n");
+			sb.append("```\n");
+			sb.append("No records");
+			sb.append("```");
+			commandExecutorService.transactionalExecute(
+				Command.withName("Send Telegram Message")
+					.command(() -> {
+						notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
+						return null;
+					})
+			);
 			return;
 		}
 		
