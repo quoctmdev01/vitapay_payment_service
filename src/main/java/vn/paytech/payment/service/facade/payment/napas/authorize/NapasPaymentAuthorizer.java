@@ -296,6 +296,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		// bổ sung phần chặn đầu thẻ với merchant 97041546,97041547
 		String prefix = !cardToken.getPrefix().isEmpty() ? cardToken.getPrefix().substring(0, 8) : null;
 		String[] newArray = new String[] {"97041546","97041547"}; 
+		logger.info("Prefix token : ", prefix);
 		if(prefix != null && ArrayUtils.contains(newArray, prefix) && cardToken.getChannel().equals("MYPOINT") && order.getAmount() >= 2000000) {
 			throw new RestException(CommonCode.REQUEST_INVALID, "Hệ thống bận. Vui lòng thử lại sau!");
 		} else if (prefix != null && ArrayUtils.contains(newArray, prefix) && order.getAmount() >= 500000) {
