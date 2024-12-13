@@ -298,8 +298,10 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		String[] newArray = new String[] {"97041546","97041547"}; 
 		logger.info("Prefix token : ", prefix);
 		if(prefix != null && ArrayUtils.contains(newArray, prefix) && cardToken.getChannel().equals("MYPOINT") && order.getAmount() >= 2000000) {
+			logger.info("block card token");
 			throw new RestException(CommonCode.REQUEST_INVALID, "Hệ thống bận. Vui lòng thử lại sau!");
-		} else if (prefix != null && ArrayUtils.contains(newArray, prefix) && order.getAmount() >= 500000) {
+		} else if (prefix != null && ArrayUtils.contains(newArray, prefix) && order.getAmount() >= 5000000) {
+			logger.info("block card token");
 			throw new RestException(CommonCode.REQUEST_INVALID, "Hệ thống bận. Vui lòng thử lại sau!");
 		}
 	
