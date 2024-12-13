@@ -2,6 +2,7 @@ package vn.paytech.payment.service.facade.payment.napas.authorize;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.sql.Array;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Optional;
@@ -9,6 +10,7 @@ import java.util.concurrent.TimeUnit;
 
 import javax.annotation.PostConstruct;
 
+import org.apache.commons.lang3.ArrayUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -288,6 +290,16 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 				cardToken.getChannel().equals(coreChannel.getConfig().getChannel()), 
 				CommonCode.REQUEST_INVALID
 		);
+		
+		// bổ sung phần chặn đầu thẻ với merchant 97041546,97041547
+		String prefix = cardToken.getCardNumber().substring(0, 8);
+		String[] newArray = new String[] {"97041546","97041547"}; 
+		if(ArrayUtils.contains(newArray, prefix) && cardToken.getChannel().equals("MYPOINT") && order.getAmount() >= 2000000) {
+			throw new RestException(CommonCode.REQUEST_INVALID, "Hệ thống bận. Vui lòng thử lại sau!");
+		} else if (ArrayUtils.contains(newArray, prefix) && order.getAmount() >= 500000) {
+			throw new RestException(CommonCode.REQUEST_INVALID, "Hệ thống bận. Vui lòng thử lại sau!");
+		}
+	
 		
 		NapasAuthorizeCredential authorizeCredential = new NapasAuthorizeCredential();
 		BeanUtils.copyProperties(request, authorizeCredential);
