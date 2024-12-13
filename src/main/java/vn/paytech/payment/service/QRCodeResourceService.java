@@ -14,7 +14,7 @@ public class QRCodeResourceService {
 	@Autowired
 	private QRCodeResourceRepository qrCodeResourceRepository;
 
-	public Optional<QRCodeResource> findById(String id) {
+	public Optional<QRCodeResource> findById(Long id) {
 		return qrCodeResourceRepository.findById(id);
 	}
 	
