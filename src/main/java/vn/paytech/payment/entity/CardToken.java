@@ -51,6 +51,7 @@ public class CardToken {
 	private String cardBrand;
 	private String cardFundingMethod;
 	private String cardScheme;
+	private String prefix;
 	
 	@Enumerated(EnumType.STRING)
 	private CardTokenStatus status;

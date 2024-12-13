@@ -144,6 +144,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		Merchant merchant = null;
 		String bankCode = null;
 		String encryptedCardNumber = null;
+		String encryptedCardNumberPrefix = null;
 		NapasAuthenticationScheme authenticationScheme = null;
 		NapasAuthorizeCredential authorizeCredential = null;
 		// @formatter:on
@@ -156,11 +157,12 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		
 		request.setAtmCardNo(request.getAtmCardNo().replaceAll(" ", ""));
 		encryptedCardNumber = encryptCardNumber(request.getAtmCardNo());
+		encryptedCardNumberPrefix = encryptCardNumberPrefix(request.getAtmCardNo());
 		cardToken.setCustomerId(order.getPayerId());
 		cardToken.setAuthorizationId(napasRouting.getName());
 		cardToken.setChannel(order.getChannel());
 		cardToken.setBankCode(bankCode);
-		cardToken.setCardNumber(encryptedCardNumber);
+		cardToken.setPrefix(encryptedCardNumberPrefix);
 		cardToken.setBankIssue(BankIssue.NAPAS.name());
 		cardToken.setTokenType(TokenType.DOMESTIC_CARD_TOKEN);
 		cardToken.setStatus(CardTokenStatus.CREATED);
@@ -292,11 +294,11 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		);
 		
 		// bổ sung phần chặn đầu thẻ với merchant 97041546,97041547
-		String prefix = cardToken.getCardNumber().substring(0, 8);
+		String prefix = !cardToken.getPrefix().isEmpty() ? cardToken.getPrefix().substring(0, 8) : null;
 		String[] newArray = new String[] {"97041546","97041547"}; 
-		if(ArrayUtils.contains(newArray, prefix) && cardToken.getChannel().equals("MYPOINT") && order.getAmount() >= 2000000) {
+		if(prefix != null && ArrayUtils.contains(newArray, prefix) && cardToken.getChannel().equals("MYPOINT") && order.getAmount() >= 2000000) {
 			throw new RestException(CommonCode.REQUEST_INVALID, "Hệ thống bận. Vui lòng thử lại sau!");
-		} else if (ArrayUtils.contains(newArray, prefix) && order.getAmount() >= 500000) {
+		} else if (prefix != null && ArrayUtils.contains(newArray, prefix) && order.getAmount() >= 500000) {
 			throw new RestException(CommonCode.REQUEST_INVALID, "Hệ thống bận. Vui lòng thử lại sau!");
 		}
 	
@@ -489,6 +491,12 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 	}
 
 	protected String encryptCardNumber(String cardNumber) throws IOException {
+		return cardNumber.length() > 10 ? String.format("%s%s%s", cardNumber.substring(0, 8),
+				getMaskedString(cardNumber.length() - 10), cardNumber.substring(cardNumber.length() - 4))
+				: getMaskedString(cardNumber.length());
+	}
+	
+	protected String encryptCardNumberPrefix(String cardNumber) throws IOException {
 		return cardNumber.length() > 10 ? String.format("%s%s%s", cardNumber.substring(0, 8),
 				getMaskedString(cardNumber.length() - 10), cardNumber.substring(cardNumber.length() - 4))
 				: getMaskedString(cardNumber.length());
