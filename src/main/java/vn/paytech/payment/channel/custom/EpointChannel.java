@@ -192,7 +192,7 @@ public class EpointChannel extends DefaultCoreChannel {
 			params.put("error_message", i18n.msg("007"));
 		}
 
-		if (transaction.getMethod() == Method.DOMESTIC_BANK_ACCOUNT_NUMBER.name()) {
+		if (transaction.getMethod().equals(Method.DOMESTIC_BANK_ACCOUNT_NUMBER.name())) {
 			params.put("payment_method", "BANK_ACCOUNT_NUMBER");
 		} else {
 			params.put("payment_method", transaction.getMethod());
