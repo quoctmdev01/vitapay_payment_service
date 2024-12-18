@@ -191,12 +191,14 @@ public class EpointChannel extends DefaultCoreChannel {
 			params.put("error_code", "001");
 			params.put("error_message", i18n.msg("007"));
 		}
+		
+		params.put("payment_method", transaction.getMethod());
 
-		if (transaction.getMethod() == Method.CARD.name()) {
-			params.put("payment_method", "ATM");
-		} else {
-			params.put("payment_method", "MBANKING");
-		}
+//		if (transaction.getMethod() == Method.CARD.name()) {
+//			params.put("payment_method", "ATM");
+//		} else {
+//			params.put("payment_method", "MBANKING");
+//		}
 
 		params.put("utm_source", order.getPayerId());
 		params.put("utm_campaign", order.getCustomerId());
