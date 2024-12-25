@@ -494,7 +494,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 	}
 
 	protected String encryptCardNumber(String cardNumber) throws IOException {
-		return cardNumber.length() > 10 ? String.format("%s%s%s", cardNumber.substring(0, 8),
+		return cardNumber.length() > 10 ? String.format("%s%s%s", cardNumber.substring(0, 6),
 				getMaskedString(cardNumber.length() - 10), cardNumber.substring(cardNumber.length() - 4))
 				: getMaskedString(cardNumber.length());
 	}
