@@ -1,4 +1,4 @@
-package vn.paytech.payment.service.command;
+package vn.paytech.payment.service.commander;
 
 import java.util.Date;
 import java.util.List;
@@ -35,7 +35,9 @@ import vn.paytech.payment.io.vitapay.ApprovePaymentResponse;
 import vn.paytech.payment.service.InvoiceService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.TransactionService;
-import vn.paytech.payment.service.CommandExecutorService;
+import vn.paytech.payment.service.command.Commands;
+import vn.paytech.payment.service.command.NamedCommand;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 
 @Service
 public class InvoiceCommander {
@@ -73,7 +75,7 @@ public class InvoiceCommander {
 	// @formatter:off
 	public NamedCommand<Void> doCreateInvoiceAndTransaction(final List<Invoice> invoices, final Transaction parentTransaction, final Order order) {
 	// @formatter:on
-		return new NamedCommand<>("Create và Persist Invoice & Child Transaction", () -> {
+		return Commands.withName(() ->"Create và Persist Invoice & Child Transaction").command(() -> {
 			List<Map<String, Object>> listBills = orderService.getBills(order);
 			if (listBills.isEmpty()) {
 				throw new RestException(OrderCode.BILL_NOT_FOUND, "Không tìm thấy hóa đơn");
@@ -116,7 +118,7 @@ public class InvoiceCommander {
 
 	// @formatter:off
 	public NamedCommand<Void> doUpdateInvoiceStatus(Invoice invoice, InvoiceStatus status) {
-		return new NamedCommand<>("Update Invoice[" + invoice.getId() + "] status -> " + status.name(), () -> {
+		return Commands.withName(() ->"Update Invoice[" + invoice.getId() + "] status -> " + status.name()).command(() -> {
 			invoice.setUpdateDate(new Date());
 			if (invoiceService.updateInvoiceStatus(invoice.getId(), status, InvoiceStatus.valueOf(invoice.getStatus()), invoice.getUpdateDate()) != 1) {
 				logger.error("Update invoice status failed. Id : {}, Current Status : {}, Incoming Status : {}", invoice.getId(), invoice.getStatus(), status.name());
@@ -129,7 +131,7 @@ public class InvoiceCommander {
 	// @formatter:on
 
 	public NamedCommand<Void> doApproveInvoice(final Invoice invoice, final Payment payment) {
-		return new NamedCommand<>("Approve Invoice[" + invoice.getId() + "]", () -> {
+		return Commands.withName(() ->"Approve Invoice[" + invoice.getId() + "]").command(() -> {
 			ApprovePaymentResponse response = vitapayServiceClient.approvePayment(payment);
 			if (response == null) {
 				throw new RestException(ProviderCode.PROVIDER_PENDING_RESULT,
@@ -145,7 +147,7 @@ public class InvoiceCommander {
 	}
 
 	public NamedCommand<Void> doCancelInvoice(String invoiceId) throws Exception {
-		return new NamedCommand<>("Hủy sang nhà cung cấp Invoice[" + invoiceId + "]", () -> {
+		return Commands.withName(() ->"Hủy sang nhà cung cấp Invoice[" + invoiceId + "]").command(() -> {
 			Rest<?> response = invoiceServiceClient.revertInvoice(invoiceId);
 
 			if (response == null) {
@@ -187,7 +189,7 @@ public class InvoiceCommander {
 	 */
 	// @formatter:off
 	public NamedCommand<Void> doApproveInvoices(List<Invoice> invoices, Payment payment) {
-		return new NamedCommand<>("PAY BILL : Approve " + invoices.size() +" Invoices, with Payment[" + payment.getId() + "], Order[" + payment.getOrderId() + "]", () -> {
+		return Commands.withName(() -> "PAY BILL : Approve " + invoices.size() +" Invoices, with Payment[" + payment.getId() + "], Order[" + payment.getOrderId() + "]").command(() -> {
 			Transaction transaction = null;
 			for (Invoice invoice : invoices) {
 				transaction = transactionService.findById(invoice.getId());
@@ -195,12 +197,12 @@ public class InvoiceCommander {
 				case APPROVED:
 					continue;
 				case PROCESSING:
-					transactionalExecutorService.transactionalExecute(
+					transactionalExecutorService.transactional().execute(
 							paymentCommander.doUpdateTransactionStatus(transaction, TransactionStatus.PENDING),
 							doUpdateInvoiceStatus(invoice, InvoiceStatus.PENDING)
 					);
 				case PENDING:
-					transactionalExecutorService.transactionalExecute(
+					transactionalExecutorService.transactional().execute(
 							doApproveInvoice(invoice, payment)
 					);
 					break;

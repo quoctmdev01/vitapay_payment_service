@@ -30,7 +30,7 @@ import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
 import vn.paytech.payment.outbox.zalopay.ZaloPayPaymentOutboxData;
 import vn.paytech.payment.service.UserService;
 import vn.paytech.payment.service.ZaloPayPaymentOutboxEventService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
 import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
@@ -103,9 +103,9 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 		// @formatter:on
 
 		// @formatter:off
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				paymentCommander.doPersistTransaction(parentTransaction), 
-				Command.withName ("Set Id Payment & Merchant Fee Transaction").command(() -> {
+				Commands.withName ("Set Id Payment & Merchant Fee Transaction").command(() -> {
 					payment.setId(parentTransaction.getId());
 					payment.setRefId(zaloPayConnect.getRefId(payment));
 					try {
@@ -117,7 +117,7 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 					return null;
 				}), 
 				paymentCommander.doPersistPayment(payment),
-				Optional.ofNullable(merchantFeeTransaction).map(paymentCommander::doPersistTransaction).orElse(Command.skip("Persist Merchant Fee Transaction")),
+				Optional.ofNullable(merchantFeeTransaction).map(paymentCommander::doPersistTransaction).orElse(Commands.skip("Persist Merchant Fee Transaction")),
 				doPersistZaloPayPaymentOutboxEvent(outboxEvent)
 		);
 		// @formatter:on
@@ -125,7 +125,7 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 	}
 
 	protected NamedCommand<?> doPersistZaloPayPaymentOutboxEvent(ZaloPayPaymentOutboxEvent outboxEvent) {
-		return new NamedCommand<>("Persist ZaloPayPaymentOutboxEvent", () -> {
+		return Commands.withName("Persist ZaloPayPaymentOutboxEvent").command(() -> {
 			return zaloPayPaymentOutboxEventService.save(outboxEvent);
 		});
 	}

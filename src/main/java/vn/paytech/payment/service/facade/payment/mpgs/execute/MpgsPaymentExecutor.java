@@ -46,7 +46,7 @@ import vn.paytech.payment.io.mpgs.RiskDto;
 import vn.paytech.payment.io.mpgs.RiskResponseDto;
 import vn.paytech.payment.outbox.mpgs.MpgsPaymentOutboxData;
 import vn.paytech.payment.service.MpgsPaymentOutboxEventService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
 import vn.paytech.payment.service.facade.payment.mpgs.connect.MpgsConnect;
@@ -110,12 +110,12 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 							() -> new RestException(CommonCode.SYSTEM_ERROR, "Payment Authorization Id Invalid")))
 					.orElseThrow(() -> new RestException(CommonCode.SYSTEM_ERROR));
 			AssertUtil.isTrue(payment.getStatus().equals(PaymentStatus.CREATED.name()), "Trạng thái Payment không hợp lệ : " + payment.getStatus());
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING),
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.PENDING)
 			);
 			
-			outboxEventFuture = commandExecutorService.supplyAsync(doPersistMpgsPaymentOutboxEvent(payment, ipnResult.getAuthenticationScheme(), CommonUtils.getNumericUUID()));
+			outboxEventFuture = commandExecutorService.asynchronous().execute(doPersistMpgsPaymentOutboxEvent(payment, ipnResult.getAuthenticationScheme(), CommonUtils.getNumericUUID()));
 		} catch (RestException e) {
 			logger.error(e.getMessage(), e);
 			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang được xử lý.");
@@ -142,7 +142,7 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 			invoices = executePayment(order, payment, parentTransaction, childTransactions);
 		} catch (FailureResultRestException e) {
 			logger.error(e.getMessage(), e);
-			commandExecutorService.transactionalAsyncExecute(
+			commandExecutorService.transactional().asynchronous().execute(
 					doUnlockVoucher(coreChannel),
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
 					paymentCommander.doPersistPayment(payment),
@@ -152,7 +152,7 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 			return socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, "Giao dịch thất bại.");
 		} catch (PaymentReviewException e) {
 			logger.error(e.getMessage(), e);
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING_MPGS),
 					paymentCommander.doPersistPayment(payment), 
 					paymentCommander.doProcessMoney(parentTransaction),
@@ -168,7 +168,7 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 		// @formatter:on
 
 		// @formatter:off - Pay Bill
-		commandExecutorService.transactionalAsyncExecute(
+		commandExecutorService.transactional().asynchronous().execute(
 				doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
 		);
 
@@ -314,14 +314,14 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 				invoices = executePayment(order, payment, parentTransaction, childTransactions);
 			} catch (FailureResultRestException e) {
 				logger.error(e.getMessage(), e);
-				commandExecutorService.transactionalAsyncExecute(
+				commandExecutorService.transactional().asynchronous().execute(
 						doUnlockVoucher(coreChannel),
 						paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED),
 						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED)
 				);
 				return;
 			} catch (PaymentReviewException e) {
-				commandExecutorService.transactionalExecute(
+				commandExecutorService.transactional().execute(
 						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING_MPGS),
 						paymentCommander.doPersistPayment(payment), 
 						paymentCommander.doProcessMoney(parentTransaction),
@@ -381,7 +381,7 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 	protected NamedCommand<MpgsPaymentOutboxEvent> doPersistMpgsPaymentOutboxEvent(Payment payment,
 			MpgsAuthenticationScheme authenticationScheme, String id) {
 		// @formatter:off
-		return Command.withName("Persist MpgsPaymentOutboxEvent[" + id + "]").command(() -> {
+		return Commands.withName("Persist MpgsPaymentOutboxEvent[" + id + "]").command(() -> {
 			try {
 				Date date = new Date();
 				MpgsPaymentOutboxEvent outboxEvent = new MpgsPaymentOutboxEvent();
@@ -403,10 +403,10 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 	/**
 	 * Update MpgsPaymentOutboxEvent status
 	 */
-	public NamedCommand<Void> doUpdateMpgsPaymentOutboxEvent(MpgsPaymentOutboxEvent outboxEvent,
+	public NamedCommand<Object> doUpdateMpgsPaymentOutboxEvent(MpgsPaymentOutboxEvent outboxEvent,
 			OutboxEventStatus status) {
 		// @formatter:off
-		return Command.withName("Update MpgsPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
+		return Commands.withName("Update MpgsPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
 			outboxEvent.setUpdatedTime(new Date());
 			if (mpgsPaymentOutboxEventService.updateMpgsPaymentOutboxEventStatus(outboxEvent.getId(), status, outboxEvent.getStatus(), outboxEvent.getUpdatedTime()) != 1) {
 				logger.error("Update MpgsPaymentOutboxEvent[{}] status failed. Current Status : {}, Incoming Status : {}", outboxEvent.getId(), outboxEvent.getStatus(), status.name());
@@ -424,7 +424,7 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 	private NamedCommand<Void> doDeleteMpgsPaymentOutboxEvent(
 			CompletableFuture<MpgsPaymentOutboxEvent> outboxEventFuture) {
 		// @formatter:off
-		return Command.withName("Delete MpgsPaymentOutboxEvent.").command(() -> {
+		return Commands.withName("Delete MpgsPaymentOutboxEvent.").command(() -> {
 			MpgsPaymentOutboxEvent outboxEvent = null;
 			try {
 				outboxEvent = outboxEventFuture.get();

@@ -17,9 +17,9 @@ import org.springframework.stereotype.Component;
 import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.entity.NapasPaymentOutboxEvent;
 import vn.paytech.payment.outbox.OutboxEventProjection;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.NapasPaymentOutboxEventService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 import vn.paytech.payment.service.facade.payment.napas.authorize.NapasPaymentAuthorizer;
 
 @ConditionalOnProperty(value = "outbox.napas.enable", havingValue = "true")
@@ -67,9 +67,9 @@ public class NapasPaymentOutboxEventProducer {
 				"[NAPAS PAYMENT INQUIRY PRODUCER] : NapasPaymentOutboxEvent[{}] - Original Trace[{}] - Payment[{}] - Reload[{}]",
 				outboxEvent.getId(), outboxEvent.getTraceId(), outboxEvent.getData(), outboxEvent.getReload());
 		// @formatter:off
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				napasPaymentAuthorizer.doUpdateNapasPaymentOutboxEvent(outboxEvent, OutboxEventStatus.APPROVED),
-				Command.withName("Publish NapasPaymentOutboxEvent[" + outboxEvent.getId() + "] to Topic[" + napasOutboxEventTopic + "]").command(() -> {
+				Commands.withName("Publish NapasPaymentOutboxEvent[" + outboxEvent.getId() + "] to Topic[" + napasOutboxEventTopic + "]").command(() -> {
 					kafkaTemplate.send(napasOutboxEventTopic, outboxEvent);
 					return null;
 				})

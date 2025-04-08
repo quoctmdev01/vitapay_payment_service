@@ -63,7 +63,7 @@ public class ZaloPayPaymentRetriever extends DefaultPaymentProcessor {
 			try {
 				response = zaloPayConnect.retrieve(payment);
 			} catch (FailureResultRestException e) {
-				commandExecutorService.transactionalExecute(
+				commandExecutorService.transactional().execute(
 						doUnlockVoucher(coreChannel),
 						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
 						paymentCommander.doPersistPayment(payment),

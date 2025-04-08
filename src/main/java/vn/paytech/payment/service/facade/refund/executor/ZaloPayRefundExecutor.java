@@ -14,7 +14,7 @@ import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.service.PaymentService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.ZaloPayConnect;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.io.ZaloPayRefundResponse;
@@ -39,7 +39,7 @@ public class ZaloPayRefundExecutor extends DefaultRefundExecutor {
 	@Override
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
 		// @formatter:off
-		return Command.withName("[ZALOPAY REFUND] Request Refund.").command(() -> {
+		return Commands.withName("[ZALOPAY REFUND] Request Refund.").command(() -> {
 			ZaloPayRefundResponse refundResponse = null;
 			Payment payment = paymentService.findById(refundRequest.getTransactionId());
 			long refundAmount = refundRequest.getAmount() + refundRequest.getUserFee();
@@ -53,7 +53,7 @@ public class ZaloPayRefundExecutor extends DefaultRefundExecutor {
 				throw new RestException(CommonCode.SYSTEM_ERROR);
 			}
 			refundRequest.setRefundResponseId(Optional.ofNullable(refundResponse).map(ZaloPayRefundResponse::getRefundId).map(String::valueOf).orElseThrow(() -> new RestException(ProviderCode.PROVIDER_RESPONSE_ERROR, "Yêu cầu hoàn tiền đang chờ xử lý, vui lòng thử lại sau.")));
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					doPersistTransactionRefundRequest(refundRequest)
 			);
 			return null;
@@ -64,7 +64,7 @@ public class ZaloPayRefundExecutor extends DefaultRefundExecutor {
 	@Override
 	protected NamedCommand<Void> doRetrieveCancelResultWithBank(TransactionRefundRequest refundRequest) {
 		// @formatter:off
-		return Command.withName("[ZALOPAY RETRIEVE REFUND] Retrieve Refund.").command(() -> {
+		return Commands.withName("[ZALOPAY RETRIEVE REFUND] Retrieve Refund.").command(() -> {
 			try {
 				zaloPayConnect.retrieveRefund(refundRequest.getRefundRequestId());
 			} catch (RestException e) {

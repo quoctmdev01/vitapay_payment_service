@@ -25,8 +25,8 @@ import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.repository.PaymentRepository;
 import vn.paytech.payment.schedule.risk.napas.io.FraudPaymentProjection;
 import vn.paytech.payment.schedule.risk.napas.io.RiskCardProjection;
-import vn.paytech.payment.service.CommandExecutorService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 import vn.paytech.payment.utils.Utils;
 
 @Configuration
@@ -93,8 +93,8 @@ public class MpgsCardRiskTask {
 			sb.append("```\n");
 			sb.append("No records");
 			sb.append("```");
-			commandExecutorService.transactionalExecute(
-				Command.withName("Send Telegram Message")
+			commandExecutorService.transactional().execute(
+				Commands.withName("Send Telegram Message")
 					.command(() -> {
 						notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
 						return null;
@@ -113,8 +113,8 @@ public class MpgsCardRiskTask {
 				sb.append(String.format("%s | %s | %s \n", getAlignedString(card.getNumber(), 19), getAlignedString(card.getName(), 22), card.getCount()));
 			}
 			sb.append("```");
-			commandExecutorService.transactionalExecute(
-				Command.withName("Send Telegram Message")
+			commandExecutorService.transactional().execute(
+				Commands.withName("Send Telegram Message")
 					.command(() -> {
 						notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
 						return null;
@@ -150,7 +150,7 @@ public class MpgsCardRiskTask {
 			}
 			
 			commandExecutorService.execute(
-				Command.withName("Send Telegram Message")
+				Commands.withName("Send Telegram Message")
 					.command(() -> {
 						notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
 						return null;

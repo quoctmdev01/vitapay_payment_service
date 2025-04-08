@@ -24,10 +24,10 @@ import vn.paytech.payment.io.token.RetrieveTokenRequest;
 import vn.paytech.payment.io.token.SavedTokenVO;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.CardTokenService;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.OrderService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 
 @Service
 public abstract class TokenFacade {
@@ -137,7 +137,7 @@ public abstract class TokenFacade {
 	 */
 	public void deleteToken(CardToken cardToken, CoreChannel coreChannel) throws Exception {
 		preDeleteToken(cardToken, coreChannel);
-		commandExecutorService.transactionalExecute(doUpdateCardTokenStatus(cardToken, CardTokenStatus.INACTIVE));
+		commandExecutorService.transactional().execute(doUpdateCardTokenStatus(cardToken, CardTokenStatus.INACTIVE));
 	}
 
 	// ------------------- UTILS -------------------
@@ -147,7 +147,7 @@ public abstract class TokenFacade {
 	 */
 	protected NamedCommand<Void> doUpdateCardTokenStatus(CardToken cardToken, CardTokenStatus status) {
 		// @formatter:off
-		return Command.withName("Update CardToken[" + cardToken.getId() + "] status -> " + status.name()).command(() -> {
+		return Commands.withName("Update CardToken[" + cardToken.getId() + "] status -> " + status.name()).command(() -> {
 			cardToken.setUpdateDate(new Date());
 			if (cardTokenService.updateCardTokenStatus(cardToken.getId(), status, cardToken.getStatus(), cardToken.getUpdateDate()) != 1) {
 				logger.error("Update CardToken status failed. Id : {}, Current Status : {}, Incoming Status : {}", cardToken.getId(), cardToken.getStatus(), status.name());

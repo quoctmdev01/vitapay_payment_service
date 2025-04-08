@@ -19,10 +19,10 @@ import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.entity.ZaloPayPaymentOutboxEvent;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.outbox.OutboxEventProjection;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.ZaloPayPaymentOutboxEventService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 
 @ConditionalOnProperty(value = "outbox.zalopay.enable", havingValue = "true")
 @Component
@@ -66,9 +66,9 @@ public class ZaloPayPaymentOutboxEventProducer {
 				"[ZALOPAY RETRIEVE EVENT PRODUCER] : ZaloPayPaymentOutboxEvent[{}] - Original Trace[{}] - Payment[{}] - Reload[{}]",
 				outboxEvent.getId(), outboxEvent.getTraceId(), outboxEvent.getData(), outboxEvent.getReload());
 		// @formatter:off
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				doUpdateOutboxEventStatus(outboxEvent, OutboxEventStatus.APPROVED),
-				Command.withName("Publish ZaloPayPaymentOutboxEvent[" + outboxEvent.getId() + "] to Topic[" + outboxEventTopic + "]").command(() -> {
+				Commands.withName("Publish ZaloPayPaymentOutboxEvent[" + outboxEvent.getId() + "] to Topic[" + outboxEventTopic + "]").command(() -> {
 					kafkaTemplate.send(outboxEventTopic, outboxEvent);
 					return null;
 				})
@@ -88,7 +88,7 @@ public class ZaloPayPaymentOutboxEventProducer {
 	public NamedCommand<Void> doUpdateOutboxEventStatus(ZaloPayPaymentOutboxEvent outboxEvent,
 			OutboxEventStatus status) {
 		// @formatter:off
-		return Command.withName("Update ZaloPayPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
+		return Commands.withName("Update ZaloPayPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
 			outboxEvent.setUpdatedTime(new Date());
 			if (zaloPayPaymentOutboxEventService.updateOutboxEventStatus(outboxEvent.getId(), status, outboxEvent.getStatus(), outboxEvent.getUpdatedTime()) != 1) {
 				logger.error("Update ZaloPayPaymentOutboxEvent[{}] status failed. Current Status : {}, Incoming Status : {}", outboxEvent.getId(), outboxEvent.getStatus(), status.name());

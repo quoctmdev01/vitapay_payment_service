@@ -18,13 +18,13 @@ import vn.paytech.payment.entity.Invoice;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.exception.RestException;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.OrderService;
-import vn.paytech.payment.service.command.Command;
-import vn.paytech.payment.service.command.InvoiceCommander;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
-import vn.paytech.payment.service.command.OrderCommander;
-import vn.paytech.payment.service.command.PaymentCommander;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
+import vn.paytech.payment.service.commander.InvoiceCommander;
+import vn.paytech.payment.service.commander.OrderCommander;
+import vn.paytech.payment.service.commander.PaymentCommander;
 import vn.paytech.payment.service.promotion.CorePromotion;
 
 @Service
@@ -56,13 +56,13 @@ public class PayoutProcessor {
 	public void payout(Order order, Payment payment, List<Invoice> invoices, CoreChannel coreChannel) {
 		if(order.getAvailableOn().before(new Date())) {
 			logger.warn("[PAYOUT] Overdue");
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.OVERDUE)
 			);
 			return;
 		}
 		logger.info("[PAYOUT] Start");
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				orderCommander.doUpdateOrderStatus(order, OrderStatus.PENDING)
 		);
 		// @formatter:off
@@ -79,7 +79,7 @@ public class PayoutProcessor {
 	
 	protected NamedCommand<Void> doIpn(CoreChannel channelOrder) {
 		// @formatter:off
-		return Command.withName("Channel " + channelOrder.getConfig().getChannel() + " ipn.").command(() -> {
+		return Commands.withName("Channel " + channelOrder.getConfig().getChannel() + " ipn.").command(() -> {
 			try {
 				channelOrder.doIpn();
 			} catch (Exception e) {
@@ -99,7 +99,7 @@ public class PayoutProcessor {
 				.map(List::isEmpty)
 				.map(x -> !x)
 				.orElse(false) && approvePromotions ? 
-			Command.withName("Approve Vouchers : Size[" + coreChannel.getCorePromotion().getPromotions().size() + "]").command(() -> {
+			Commands.withName("Approve Vouchers : Size[" + coreChannel.getCorePromotion().getPromotions().size() + "]").command(() -> {
 				try {
 					coreChannel.getCorePromotion().doApprove();
 				} catch (Exception e) {
@@ -107,7 +107,7 @@ public class PayoutProcessor {
 					throw new RestException(CommonCode.SYSTEM_ERROR, "Có lỗi xảy ra khi approve promotion.");
 				}
 				return null;
-			}) : Command.skip("Approve Vouchers");
+			}) : Commands.skip("Approve Vouchers");
 		// @formatter:on
 	}
 

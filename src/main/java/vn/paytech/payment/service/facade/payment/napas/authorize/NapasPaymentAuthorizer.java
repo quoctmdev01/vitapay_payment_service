@@ -2,7 +2,6 @@ package vn.paytech.payment.service.facade.payment.napas.authorize;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.sql.Array;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Optional;
@@ -58,7 +57,7 @@ import vn.paytech.payment.outbox.napas.NapasPaymentOutboxData;
 import vn.paytech.payment.service.InMemoryNapasRoutingService;
 import vn.paytech.payment.service.NapasPaymentOutboxEventService;
 import vn.paytech.payment.service.NapasPaymentService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
 import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
@@ -183,8 +182,8 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		// @formatter:on
 
 		// @formatter:off - Execute
-		commandExecutorService.transactionalExecute(
-				Command.withName("Persist CardToken").command(() -> {
+		commandExecutorService.transactional().execute(
+				Commands.withName("Persist CardToken").command(() -> {
 					return cardTokenService.save(cardToken);
 				})
 		);
@@ -192,8 +191,8 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		PaymentAuthorizeResponse authorizeVO = authorize(order, Method.CARD, cardToken, coreChannel, authorizeCredential);
 		cardToken.setPaymentId(authorizeVO.getId());
 		
-		commandExecutorService.transactionalExecute(
-				Command.withName("Persist CardToken").command(() -> {
+		commandExecutorService.transactional().execute(
+				Commands.withName("Persist CardToken").command(() -> {
 					return cardTokenService.save(cardToken);
 				})
 		);
@@ -235,8 +234,8 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		cardToken.setCreateDate(date);
 		cardToken.setUpdateDate(date);
 		
-		commandExecutorService.transactionalExecute(
-				Command.withName("Persist CardToken").command(() -> {
+		commandExecutorService.transactional().execute(
+				Commands.withName("Persist CardToken").command(() -> {
 					return cardTokenService.save(cardToken);
 				})
 		);
@@ -362,9 +361,9 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 		coreChannel.setPayment(payment);
 
 		// @formatter:off - Persist : Parent Transaction và Payment
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				paymentCommander.doPersistTransaction(parentTransaction),
-				Command.withName("Set Id Payment & Merchant Fee Transaction").command(() -> {
+				Commands.withName("Set Id Payment & Merchant Fee Transaction").command(() -> {
 					payment.setId(parentTransaction.getId());
 					napasPayment.setId(parentTransaction.getId());
 					Optional.ofNullable(merchantFeeTransaction).ifPresent(t -> t.setParentId(parentTransaction.getId()));
@@ -376,12 +375,12 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 					}
 					return null;
 				}), 
-				Command.withName("Persist NapasPaymentOutboxEvent[" + outboxEvent.getId() + "]").command(() -> {
+				Commands.withName("Persist NapasPaymentOutboxEvent[" + outboxEvent.getId() + "]").command(() -> {
 					return napasPaymentOutboxEventService.save(outboxEvent);
 				}),
 				paymentCommander.doPersistPayment(payment),
 				doPersistNapasPayment(napasPayment),
-				Optional.ofNullable(merchantFeeTransaction).map(paymentCommander::doPersistTransaction).orElse(Command.skip("Persist Merchant Fee Transaction"))
+				Optional.ofNullable(merchantFeeTransaction).map(paymentCommander::doPersistTransaction).orElse(Commands.skip("Persist Merchant Fee Transaction"))
 		);
 		// @formatter:on
 
@@ -404,19 +403,19 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 				redirectUrl = UriComponentsBuilder.fromHttpUrl(htmlFormRedirectUrl).queryParam("form", redirectHtml).build().toUriString();
 			} catch (Exception e) {
 				logger.error(e.getMessage(), e);
-				commandExecutorService.asyncExecute(
+				commandExecutorService.asynchronous().execute(
 						doUnlockVoucher(coreChannel)
 				);
 				throw e;
 			} finally {
-				commandExecutorService.transactionalAsyncExecute(
+				commandExecutorService.transactional().asynchronous().execute(
 						doPersistNapasPayment(napasPayment)
 				);
 			}
 		} else if (coreChannel.isEnableFreeMinAmountNapas()) {
 			logger.info("[NAPAS FREE PAYMENT] Payment <= MinAmount[{}] & Enable Free MinAmount.", minAmount);
 			try {
-				commandExecutorService.transactionalAsyncExecute(doDeleteNapasPaymentOutboxEvent(outboxEvent));
+				commandExecutorService.transactional().asynchronous().execute(doDeleteNapasPaymentOutboxEvent(outboxEvent));
 				napasPaymentExecutor.selfExecutePayment(
 						NapasExecuteData.builder()
 						.order(order)
@@ -430,7 +429,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 			} catch (FailureResultRestException e) {
 				logger.warn(e.getMessage(), e);
 				redirectUrl = socketServiceClient.generateRedirectUrl(coreChannel, PaymentResultCode.FAILED, "Giao dịch thất bại.");
-				commandExecutorService.asyncExecute(
+				commandExecutorService.asynchronous().execute(
 						doUnlockVoucher(coreChannel)
 				);
 			} catch (RestException e) {
@@ -525,7 +524,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 	// ------------------- COMMANDS ------------------
 
 	protected NamedCommand<Void> doPersistNapasPayment(NapasPayment payment) {
-		return Command.withName("Persist NapasPayment").command(() -> {
+		return Commands.withName("Persist NapasPayment").command(() -> {
 			napasPaymentService.save(payment);
 			return null;
 		});
@@ -533,7 +532,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 
 	protected NamedCommand<Void> doDeleteNapasPaymentOutboxEvent(NapasPaymentOutboxEvent outboxEvent) {
 		// @formatter:off
-		return Command.withName("Delete NapasPaymentOutboxEvent.").command(() -> {
+		return Commands.withName("Delete NapasPaymentOutboxEvent.").command(() -> {
 			if (napasPaymentOutboxEventService.deleteNapasPaymentOutboxEvent(outboxEvent.getId()) != 1) {
 				logger.error("Delete NapasPaymentOutboxEvent[{}] failed.", outboxEvent.getId());
 				throw new RestException(CommonCode.SYSTEM_ERROR, "Delete NapasPaymentOutboxEvent thất bại.");
@@ -549,7 +548,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 	public NamedCommand<Void> doUpdateNapasPaymentOutboxEvent(NapasPaymentOutboxEvent outboxEvent,
 			OutboxEventStatus status) {
 		// @formatter:off
-		return Command.withName("Update NapasPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
+		return Commands.withName("Update NapasPaymentOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
 			outboxEvent.setUpdatedTime(new Date());
 			if (napasPaymentOutboxEventService.updateNapasPaymentOutboxEventStatus(outboxEvent.getId(), status, outboxEvent.getStatus(), outboxEvent.getUpdatedTime()) != 1) {
 				logger.error("Update NapasPaymentOutboxEvent[{}] status failed. Current Status : {}, Incoming Status : {}", outboxEvent.getId(), outboxEvent.getStatus(), status.name());

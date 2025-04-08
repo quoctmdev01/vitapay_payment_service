@@ -17,9 +17,9 @@ import org.springframework.stereotype.Component;
 import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.entity.MpgsPaymentOutboxEvent;
 import vn.paytech.payment.outbox.OutboxEventProjection;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.MpgsPaymentOutboxEventService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 import vn.paytech.payment.service.facade.payment.mpgs.execute.MpgsPaymentExecutor;
 
 @ConditionalOnProperty(value = "outbox.mpgs.enable", havingValue = "true")
@@ -65,9 +65,9 @@ public class MpgsPaymentOutboxEventProducer {
 		logger.info("[MPGS PRODUCER] : MpgsPaymentOutboxEvent[{}] - Original Trace[{}] - Payment[{}] - Reload[{}]",
 				outboxEvent.getId(), outboxEvent.getTraceId(), outboxEvent.getData(), outboxEvent.getReload());
 		// @formatter:off
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				mpgsPaymentExecutor.doUpdateMpgsPaymentOutboxEvent(outboxEvent, OutboxEventStatus.APPROVED),
-				Command.withName("Publish MpgsPaymentOutboxEvent[" + outboxEvent.getId() + "] to Topic[" + mpgsPaymentOutboxEventTopic + "]").command(() -> {
+				Commands.withName("Publish MpgsPaymentOutboxEvent[" + outboxEvent.getId() + "] to Topic[" + mpgsPaymentOutboxEventTopic + "]").command(() -> {
 					kafkaTemplate.send(mpgsPaymentOutboxEventTopic, outboxEvent);
 					return null;
 				})

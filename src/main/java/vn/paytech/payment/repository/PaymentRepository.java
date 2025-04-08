@@ -104,7 +104,7 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 			"from bank_schema.payment p  " + 
 			"join bank_schema.card_token c on p.authorization_id = c.id " + 
 			"where p.amount >= :minAmount " +
-			"and c.channel IN :channels " + 
+			"and c.channel IN (:channels) " + 
 			"and p.status = 'APPROVED' " + 
 			"and p.type = 'PAYMENT' " + 
 			"and p.update_date >= :fromDate", nativeQuery = true)

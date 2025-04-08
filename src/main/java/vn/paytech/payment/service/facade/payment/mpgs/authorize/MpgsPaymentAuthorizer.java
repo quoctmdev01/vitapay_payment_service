@@ -42,9 +42,9 @@ import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.mpgs.AuthenticatePayerResponseDto;
 import vn.paytech.payment.io.mpgs.MpgsAuthenticationScheme;
-import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
 import vn.paytech.payment.io.payment.PaymentAuthorizeRequest;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.io.payment.PaymentAuthorizeResponse;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
 import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
@@ -127,7 +127,7 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 		cardToken.setCreateDate(date);
 		cardToken.setUpdateDate(date);
 
-		commandExecutorService.transactionalExecute(doPersistCardToken(cardToken));
+		commandExecutorService.transactional().execute(doPersistCardToken(cardToken));
 
 		MpgsAuthorizeCredential mpgsAuthorizeCredential = MpgsAuthorizeCredential.builder()
 				.credential(authorizeRequest.getSessionId()).authenticationScheme(MpgsAuthenticationScheme.SESSION)
@@ -135,7 +135,7 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 
 		PaymentAuthorizeResponse authorizeVO = execute(order, cardToken, coreChannel, mpgsAuthorizeCredential);
 
-		commandExecutorService.transactionalExecute(doPersistCardToken(cardToken));
+		commandExecutorService.transactional().execute(doPersistCardToken(cardToken));
 
 		return authorizeVO;
 	}
@@ -250,9 +250,9 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 		// @formatter:on
 
 		// @formatter:off - Persist
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				paymentCommander.doPersistTransaction(parentTransaction), 
-				Command.withName ("Set Id Payment & Merchant Fee Transaction").command(() -> {
+				Commands.withName ("Set Id Payment & Merchant Fee Transaction").command(() -> {
 					payment.setId(parentTransaction.getId());
 					if(merchantFeeTransaction != null) {
 						merchantFeeTransaction.setParentId(parentTransaction.getId());
@@ -260,7 +260,7 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 					return null;
 				}), 
 				paymentCommander.doPersistPayment(payment),
-				merchantFeeTransaction != null ? paymentCommander.doPersistTransaction(merchantFeeTransaction) : Command.skip("Persist Merchant Fee Transaction")
+				merchantFeeTransaction != null ? paymentCommander.doPersistTransaction(merchantFeeTransaction) : Commands.skip("Persist Merchant Fee Transaction")
 		);
 		// @formatter:on
 
@@ -310,12 +310,12 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 			payment.setCardScheme(cardToken.getCardScheme());
 			payment.setCardFundingMethod(cardToken.getCardFundingMethod());
 			
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					paymentCommander.doPersistPayment(payment)
 			);
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
-			commandExecutorService.asyncExecute(
+			commandExecutorService.asynchronous().execute(
 					doUnlockVoucher(coreChannel )
 			);
 			throw e;
@@ -365,13 +365,13 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 	// ------------------ COMMAND ------------------
 
 	protected NamedCommand<CardToken> doPersistCardToken(CardToken cardToken) {
-		return Command.withName("Persist CardToken").command(() -> {
+		return Commands.withName("Persist CardToken").command(() -> {
 			return cardTokenService.save(cardToken);
 		});
 	}
 
 	protected NamedCommand<?> doUnlockVoucher(CorePromotion corePromotion) {
-		return Command.withName("Unlock Vouchers : Size[" + corePromotion.getPromotions().size() + "]").command(() -> {
+		return Commands.withName("Unlock Vouchers : Size[" + corePromotion.getPromotions().size() + "]").command(() -> {
 			try {
 				corePromotion.doUnlock();
 			} catch (Exception e) {
