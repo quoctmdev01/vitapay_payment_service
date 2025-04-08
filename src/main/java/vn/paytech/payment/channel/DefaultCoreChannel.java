@@ -207,7 +207,10 @@ public class DefaultCoreChannel extends CoreChannel {
 		} finally {
 			logger.info("[{}]: Ipn Response Body : {}", config.getChannel(), response);
 		}
-
+		
+		if(order.getCustomerId().equalsIgnoreCase("0914899346") && order.getAmount() == 10000) {
+			throw new RuntimeException("Giả lập timeout vas");
+		}
 	}
 
 	@Override
