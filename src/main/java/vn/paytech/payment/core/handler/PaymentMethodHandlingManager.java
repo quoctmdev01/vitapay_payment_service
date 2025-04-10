@@ -2,7 +2,6 @@ package vn.paytech.payment.core.handler;
 
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.annotation.PostConstruct;
@@ -46,7 +45,7 @@ public class PaymentMethodHandlingManager {
 		// @formatter:off
 		paymentMethodHandlers = applicationContext.getBeansOfType(PaymentMethodHandler.class).values().stream()
 				.filter(p -> p.getClass().isAnnotationPresent(PaymentHandler.class))
-				.collect(Collectors.toMap(p -> getPaymentHandlerId(p.getClass().getAnnotation(PaymentHandler.class).method(), p.getClass().getAnnotation(PaymentHandler.class).provider()), Function.identity()));
+				.collect(Collectors.toMap(p -> getPaymentHandlerId(p.getClass().getAnnotation(PaymentHandler.class).method(), p.getClass().getAnnotation(PaymentHandler.class).provider()), p -> p));
 		defaultPaymentProviders = paymentMethodConfigService.findPaymentMethodConfigs(1).stream().collect(Collectors.toMap(PaymentMethodConfig::getPaymentMethod, PaymentMethodConfig::getPaymentProvider));
 		// @formatter:on
 	}
