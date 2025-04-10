@@ -362,7 +362,7 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 
 		// @formatter:off - Persist : Parent Transaction và Payment
 		commandExecutorService.transactional().execute(
-				paymentCommander.doPersistTransaction(parentTransaction),
+				paymentCommander.doPersist(parentTransaction),
 				Commands.withName("Set Id Payment & Merchant Fee Transaction").command(() -> {
 					payment.setId(parentTransaction.getId());
 					napasPayment.setId(parentTransaction.getId());
@@ -378,9 +378,9 @@ public class NapasPaymentAuthorizer extends DefaultPaymentProcessor implements P
 				Commands.withName("Persist NapasPaymentOutboxEvent[" + outboxEvent.getId() + "]").command(() -> {
 					return napasPaymentOutboxEventService.save(outboxEvent);
 				}),
-				paymentCommander.doPersistPayment(payment),
+				paymentCommander.doPersist(payment),
 				doPersistNapasPayment(napasPayment),
-				Optional.ofNullable(merchantFeeTransaction).map(paymentCommander::doPersistTransaction).orElse(Commands.skip("Persist Merchant Fee Transaction"))
+				Optional.ofNullable(merchantFeeTransaction).map(paymentCommander::doPersist).orElse(Commands.skip("Persist Merchant Fee Transaction"))
 		);
 		// @formatter:on
 

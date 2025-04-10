@@ -122,7 +122,7 @@ public class SocketServiceClient extends BaseServiceClient {
 	}
 	// @formatter:on
 
-	protected Rest<?> redirectUser(String destinationUrl, Order order) {
+	public Rest<?> redirectUser(String destinationUrl, Order order) {
 		Rest<?> response = null;
 		String responseStr = null;
 

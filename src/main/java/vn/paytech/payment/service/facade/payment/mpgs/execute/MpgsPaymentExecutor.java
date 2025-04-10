@@ -145,7 +145,7 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 			commandExecutorService.transactional().asynchronous().execute(
 					doUnlockVoucher(coreChannel),
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
-					paymentCommander.doPersistPayment(payment),
+					paymentCommander.doPersist(payment),
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED),
 					doDeleteMpgsPaymentOutboxEvent(outboxEventFuture)
 			);
@@ -154,7 +154,7 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 			logger.error(e.getMessage(), e);
 			commandExecutorService.transactional().execute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING_MPGS),
-					paymentCommander.doPersistPayment(payment), 
+					paymentCommander.doPersist(payment), 
 					paymentCommander.doProcessMoney(parentTransaction),
 					paymentCommander.doProcessMoney(childTransactions),
 					invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), parentTransaction, order),
@@ -323,7 +323,7 @@ public class MpgsPaymentExecutor extends DefaultPaymentProcessor {
 			} catch (PaymentReviewException e) {
 				commandExecutorService.transactional().execute(
 						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING_MPGS),
-						paymentCommander.doPersistPayment(payment), 
+						paymentCommander.doPersist(payment), 
 						paymentCommander.doProcessMoney(parentTransaction),
 						paymentCommander.doProcessMoney(childTransactions),
 						invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), parentTransaction, order)

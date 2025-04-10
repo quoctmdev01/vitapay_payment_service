@@ -134,11 +134,11 @@ public class DefaultPaymentProcessor {
 		List<Invoice> invoices = new ArrayList<Invoice>();
 		commandExecutorService.transactional().execute(
 				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.APPROVED),
-				paymentCommander.doPersistPayment(payment), 
+				paymentCommander.doPersist(payment), 
 				paymentCommander.doProcessMoney(parentTransaction),
-				paymentCommander.doPersistTransaction(parentTransaction),
+				paymentCommander.doPersist(parentTransaction),
 				paymentCommander.doProcessMoney(childTransactions),
-				paymentCommander.doPersistTransaction(childTransactions),
+				paymentCommander.doPersist(childTransactions),
 				invoiceCommander.doCreateInvoiceAndTransaction(invoices, parentTransaction, order)
 		);
 		// @formatter:on

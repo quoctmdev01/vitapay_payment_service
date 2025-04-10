@@ -185,7 +185,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 		// @formatter:off - Xử lý giao dịch
 		commandExecutorService.transactional().execute(
 				doPersistQRCodeResource(qrCodeResource),
-				paymentCommander.doPersistPayment(payment),
+				paymentCommander.doPersist(payment),
 				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.APPROVED),
 				paymentCommander.doProcessMoney(parentTransaction),
 				paymentCommander.doProcessMoney(childTransactions),
@@ -222,12 +222,12 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 
 			// @formatter:off 
 			commandExecutorService.transactional().execute(
-					paymentCommander.doPersistTransaction(invalidTransaction),
+					paymentCommander.doPersist(invalidTransaction),
 					Commands.withName("Set invalid payment id với transaction id.").command(() -> {
 						invalidPayment.setId(invalidTransaction.getId());
 						return null;
 					}),
-					paymentCommander.doPersistPayment(invalidPayment),
+					paymentCommander.doPersist(invalidPayment),
 					invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), invalidTransaction, order),
 					paymentCommander.doProcessMoney(invalidTransaction),
 					doCheckPaymentDuplicate(request.getTransactionId(), order.getId())

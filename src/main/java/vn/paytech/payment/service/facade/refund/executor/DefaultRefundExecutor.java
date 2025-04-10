@@ -161,7 +161,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		commandExecutorService.transactional().execute(
 				doCheckActiveRefundRequest(transactionRefundRequest.getTransactionId()),
 				doCheckAmountRefundedRequest(transactionRefundRequest, parentTransaction),
-				paymentCommander.doPersistTransaction(refundFeeTransactions), 
+				paymentCommander.doPersist(refundFeeTransactions), 
 				doPersistTransactionRefundRequest(transactionRefundRequest)
 		);
 		// @formatter:on
@@ -640,14 +640,14 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				transaction.setUpdateDate(date);
 				
 				commandExecutorService.transactional().execute(
-						paymentCommander.doPersistTransaction(transaction),
+						paymentCommander.doPersist(transaction),
 						paymentCommander.doProcessMoney(transaction)
 				);
 				return null;
 			case REVERT:
 				for (Transaction trans : transactions) {
 					commandExecutorService.transactional().execute(
-							paymentCommander.doRefundTransaction(trans)
+							paymentCommander.doRefund(trans)
 					);
 				}
 				return null;
@@ -696,7 +696,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			switch (response.getStatus()) {
 			case "000":
 			case "804": // INVOICE_REFUNDED
-				commandExecutorService.transactional().execute(paymentCommander.doRefundTransaction(childTransaction));
+				commandExecutorService.transactional().execute(paymentCommander.doRefund(childTransaction));
 				return null;
 			case "003": // NOT_FOUND
 			case "009": // FEATURE_NOT_AVAILABLE
@@ -741,7 +741,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			transaction.setUpdateDate(date);
 			// @formatter:off
 			commandExecutorService.transactional().execute(
-					paymentCommander.doPersistTransaction(transaction),
+					paymentCommander.doPersist(transaction),
 					paymentCommander.doProcessMoney(transaction)
 			);
 			// @formatter:on

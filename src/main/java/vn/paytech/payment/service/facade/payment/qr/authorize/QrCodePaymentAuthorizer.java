@@ -109,7 +109,7 @@ public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 		// @formatter:off - Persist Payment & Transaction
 		try {
 			commandExecutorService.transactional().execute(
-					paymentCommander.doPersistTransaction(parentTransaction),
+					paymentCommander.doPersist(parentTransaction),
 					Commands.withName("Set id payment & merchant fee").command(() -> {
 						payment.setId(parentTransaction.getId());
 						qrCodeResource.setPaymentId(parentTransaction.getId());
@@ -118,8 +118,8 @@ public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 						}
 						return null;
 					}),
-					paymentCommander.doPersistPayment(payment),
-					merchantFeeTransaction != null ? paymentCommander.doPersistTransaction(merchantFeeTransaction) : Commands.skip("Persist Merchant Fee Transaction"),
+					paymentCommander.doPersist(payment),
+					merchantFeeTransaction != null ? paymentCommander.doPersist(merchantFeeTransaction) : Commands.skip("Persist Merchant Fee Transaction"),
 					doPersistQRCodeResource(qrCodeResource)
 			);
 		} catch (Exception e) {

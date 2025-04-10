@@ -104,7 +104,7 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 
 		// @formatter:off
 		commandExecutorService.transactional().execute(
-				paymentCommander.doPersistTransaction(parentTransaction), 
+				paymentCommander.doPersist(parentTransaction), 
 				Commands.withName ("Set Id Payment & Merchant Fee Transaction").command(() -> {
 					payment.setId(parentTransaction.getId());
 					payment.setRefId(zaloPayConnect.getRefId(payment));
@@ -116,8 +116,8 @@ public class ZaloPayPaymentAuthorizer extends DefaultPaymentProcessor implements
 					Optional.ofNullable(merchantFeeTransaction).ifPresent(trans -> trans.setParentId(parentTransaction.getId()));
 					return null;
 				}), 
-				paymentCommander.doPersistPayment(payment),
-				Optional.ofNullable(merchantFeeTransaction).map(paymentCommander::doPersistTransaction).orElse(Commands.skip("Persist Merchant Fee Transaction")),
+				paymentCommander.doPersist(payment),
+				Optional.ofNullable(merchantFeeTransaction).map(paymentCommander::doPersist).orElse(Commands.skip("Persist Merchant Fee Transaction")),
 				doPersistZaloPayPaymentOutboxEvent(outboxEvent)
 		);
 		// @formatter:on

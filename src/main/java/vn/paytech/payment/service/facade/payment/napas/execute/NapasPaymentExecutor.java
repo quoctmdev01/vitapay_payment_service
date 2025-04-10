@@ -144,7 +144,7 @@ public class NapasPaymentExecutor extends DefaultPaymentProcessor {
 //			commandExecutorService.transactional().asynchronous().execute(
 //					doUnlockVoucher(coreChannel),
 //					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
-//					paymentCommander.doPersistPayment(payment),
+//					paymentCommander.doPersist(payment),
 //					doPersistNapasPayment(napasPayment),
 //					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
 //			);

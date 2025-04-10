@@ -50,7 +50,7 @@ public class TokenController extends BaseController {
 	@GetMapping(value = "/retrieve")
 	public ResponseEntity<?> retrieveTokens(
 			@RequestParam(name = "orderId") String id,
-			@RequestParam(name = "tokenType") TokenType tokenType,
+			@RequestParam(name = "tokenType", required = false) TokenType tokenType,
 			@RequestHeader(name = "orderKey") String orderKey) throws Exception {
 		return response(getTokenFacade(tokenType).getSavedToken(id, orderKey));
 	}

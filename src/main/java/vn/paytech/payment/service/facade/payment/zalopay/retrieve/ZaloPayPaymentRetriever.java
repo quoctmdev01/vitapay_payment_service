@@ -66,7 +66,7 @@ public class ZaloPayPaymentRetriever extends DefaultPaymentProcessor {
 				commandExecutorService.transactional().execute(
 						doUnlockVoucher(coreChannel),
 						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
-						paymentCommander.doPersistPayment(payment),
+						paymentCommander.doPersist(payment),
 						paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
 				);
 				break;

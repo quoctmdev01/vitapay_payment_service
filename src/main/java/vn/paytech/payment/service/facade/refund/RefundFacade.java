@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.SneakyThrows;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
@@ -41,8 +42,8 @@ public class RefundFacade {
 	private final ZaloPayRefundExecutor zaloPayRefundExecutor;
 	private final CommandExecutorService commandExecutorService;
 
-	public TransactionRefundRequest requestRefundTransaction(RefundRequest refundRequest, CoreChannel coreChannel)
-			throws Exception {
+	@SneakyThrows
+	public TransactionRefundRequest requestRefundTransaction(RefundRequest refundRequest, CoreChannel coreChannel) {
 		Transaction parentTransaction = transactionService
 				.findTransaction(refundRequest.getTransactionId(), null,
 						coreChannel.isAdmin() ? null : coreChannel.getConfig().getChannel(), null,

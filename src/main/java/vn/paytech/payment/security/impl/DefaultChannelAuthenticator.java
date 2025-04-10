@@ -12,6 +12,7 @@ import org.apache.commons.codec.digest.DigestUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import lombok.SneakyThrows;
 import vn.paytech.payment.security.ChannelAuthenticator;
 
 /**
@@ -34,30 +35,33 @@ public abstract class DefaultChannelAuthenticator implements ChannelAuthenticato
 		return false;
 	}
 
+	@SneakyThrows
 	@Override
-	public String generateSignature(String data) throws Exception {
+	public String generateSignature(String data) {
 		Signature rsa = Signature.getInstance("SHA256withRSA");
 		rsa.initSign(getPrivateKey());
 		rsa.update(data.getBytes());
 		return Base64.getEncoder().encodeToString(rsa.sign());
 	}
 
+	@SneakyThrows
 	@Override
-	public String encrypt(String data) throws Exception {
+	public String encrypt(String data) {
 		Cipher cipher = Cipher.getInstance("RSA");
 		cipher.init(Cipher.ENCRYPT_MODE, getPublicKey());
 		return Base64.getEncoder().encodeToString(cipher.doFinal(data.getBytes(StandardCharsets.UTF_8)));
 	}
 
+	@SneakyThrows
 	@Override
-	public String decrypt(String encryptedData) throws Exception {
+	public String decrypt(String encryptedData) {
 		Cipher cipher = Cipher.getInstance("RSA");
 		cipher.init(Cipher.DECRYPT_MODE, getPrivateKey());
 		return new String(cipher.doFinal(Base64.getDecoder().decode(encryptedData)), StandardCharsets.UTF_8);
 	}
 
 	@Override
-	public String generateChecksum(String data) throws Exception {
+	public String generateChecksum(String data) {
 		return DigestUtils.md5Hex(data + getSecretKey()).toUpperCase();
 	}
 
@@ -66,8 +70,9 @@ public abstract class DefaultChannelAuthenticator implements ChannelAuthenticato
 		return true;
 	}
 
+	@SneakyThrows
 	@Override
-	public String generateResponseSignature(String data) throws Exception {
+	public String generateResponseSignature(String data) {
 		Signature rsa = Signature.getInstance("SHA256withRSA");
 		rsa.initSign(getMerchantPrivateKey());
 		rsa.update(data.getBytes());
@@ -85,7 +90,7 @@ public abstract class DefaultChannelAuthenticator implements ChannelAuthenticato
 	protected abstract PrivateKey getPrivateKey();
 
 	protected abstract PublicKey getMerchantPublicKey();
-	
+
 	protected abstract PrivateKey getMerchantPrivateKey();
 
 }

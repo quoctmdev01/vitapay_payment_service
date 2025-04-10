@@ -322,12 +322,14 @@ public class JCode {
 	}
 
 	public static enum PaymentResultCode implements ServiceResponseCode {
-		OK("000"), PENDING("001"), FAILED("002"), AMOUNT_INVALID("003"), OVERDUE_PAYMENT("006");
+		OK("000", "Thanh toán thành công."), PENDING("001", "Giao dịch đang được xử lý."), FAILED("002", "Giao dịch thất bại."), AMOUNT_INVALID("003", "Giao dịch sai số tiền."), OVERDUE_PAYMENT("006", "Giao dịch thanh toán quá hạn.");
 
 		private final String code;
+		private final String description;
 
-		private PaymentResultCode(String code) {
+		private PaymentResultCode(String code, String description) {
 			this.code = code;
+			this.description = description;
 		}
 
 		@Override
@@ -338,6 +340,10 @@ public class JCode {
 		@Override
 		public String getName() {
 			return this.name();
+		}
+		
+		public String getDescription() {
+			return description;
 		}
 	}
 

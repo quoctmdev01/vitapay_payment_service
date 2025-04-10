@@ -25,5 +25,6 @@ public class URI {
 	public static final String MOCKUP 				= "/mockup";
 	
 	public static final String MPGS					= "/mpgs";
-	public static final String ZALO_PAY					= "/zalo-pay";
+	public static final String ZALO_PAY				= "/zalo-pay";
+	public static final String FPT_PAY				= "/fpt-pay";
 }

@@ -16,7 +16,7 @@ public interface ChannelAuthenticator {
 	 * <p>
 	 * Sử dụng key nội bộ
 	 */
-	String generateSignature(String data) throws Exception;
+	String generateSignature(String data);
 
 	/**
 	 * <p>
@@ -24,7 +24,7 @@ public interface ChannelAuthenticator {
 	 * <p>
 	 * Sử dụng key nội bộ
 	 */
-	String encrypt(String data) throws Exception;
+	String encrypt(String data);
 
 	/**
 	 * <p>
@@ -32,7 +32,7 @@ public interface ChannelAuthenticator {
 	 * <p>
 	 * Sử dụng key nội bộ
 	 */
-	String decrypt(String encryptedData) throws Exception;
+	String decrypt(String encryptedData);
 
 	/**
 	 * <p>
@@ -40,7 +40,7 @@ public interface ChannelAuthenticator {
 	 * <p>
 	 * Sử dụng key đối xứng
 	 */
-	String generateChecksum(String data) throws Exception;
+	String generateChecksum(String data);
 
 	/**
 	 * <p>
@@ -56,6 +56,6 @@ public interface ChannelAuthenticator {
 	 * <p>
 	 * Sử dụng private key với merchant
 	 */
-	String generateResponseSignature(String data) throws Exception;
+	String generateResponseSignature(String data);
 
 }

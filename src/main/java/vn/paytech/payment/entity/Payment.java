@@ -70,6 +70,9 @@ public class Payment {
     @Column(name = "method", length = 50)
     private String method;
     
+    @Column(name = "provider", length = 50)
+    private String provider;
+    
     private String bankAccountName;
     private String bankAccountNumber;
     private String cardNumber;

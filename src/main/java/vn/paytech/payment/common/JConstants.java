@@ -268,7 +268,7 @@ public class JConstants {
 	}
 
 	public static enum Method {
-		FORM("Form input"), WEB("WebPay"), WALLET("Wallet"), CARD("CARD"), QRCODE_VA("QRCODE_VA"),
+		FORM("Form input"), WEB("WebPay"), WALLET("Wallet"), CARD("CARD"), QRCODE_VA("QRCODE_VA"), VA_QRCODE("VA_QRCODE"),
 		INTERNATIONAL_CARD("INTERNATIONAL_CARD"), DOMESTIC_BANK_ACCOUNT_NUMBER("DOMESTIC_BANK_ACCOUNT_NUMBER"), ZALOPAY("ZALOPAY");
 
 		public final String value;
@@ -335,7 +335,7 @@ public class JConstants {
 	}
 
 	public enum BankIssue {
-		NAPAS, MPGS, ZALOPAY;
+		NAPAS, MPGS, ZALOPAY, FPT_PAY;
 	}
 
 	public enum TokenType {

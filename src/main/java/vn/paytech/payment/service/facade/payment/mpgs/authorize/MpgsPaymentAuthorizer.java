@@ -251,7 +251,7 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 
 		// @formatter:off - Persist
 		commandExecutorService.transactional().execute(
-				paymentCommander.doPersistTransaction(parentTransaction), 
+				paymentCommander.doPersist(parentTransaction), 
 				Commands.withName ("Set Id Payment & Merchant Fee Transaction").command(() -> {
 					payment.setId(parentTransaction.getId());
 					if(merchantFeeTransaction != null) {
@@ -259,8 +259,8 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 					}
 					return null;
 				}), 
-				paymentCommander.doPersistPayment(payment),
-				merchantFeeTransaction != null ? paymentCommander.doPersistTransaction(merchantFeeTransaction) : Commands.skip("Persist Merchant Fee Transaction")
+				paymentCommander.doPersist(payment),
+				merchantFeeTransaction != null ? paymentCommander.doPersist(merchantFeeTransaction) : Commands.skip("Persist Merchant Fee Transaction")
 		);
 		// @formatter:on
 
@@ -311,7 +311,7 @@ public class MpgsPaymentAuthorizer extends DefaultPaymentProcessor implements Pa
 			payment.setCardFundingMethod(cardToken.getCardFundingMethod());
 			
 			commandExecutorService.transactional().execute(
-					paymentCommander.doPersistPayment(payment)
+					paymentCommander.doPersist(payment)
 			);
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);

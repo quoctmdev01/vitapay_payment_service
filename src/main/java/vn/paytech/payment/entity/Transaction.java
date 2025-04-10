@@ -111,6 +111,12 @@ public class Transaction {
 
 	@Column(name = "note")
 	private String note;
+	
+	@Column(name = "reload_date")
+	private Date reloadDate;
+	
+	@Column(name = "reload_count")
+	private int reloadCount;
 
 	public Transaction(TransactionCreateRequest request) {
 		BeanUtils.copyProperties(request, this);
