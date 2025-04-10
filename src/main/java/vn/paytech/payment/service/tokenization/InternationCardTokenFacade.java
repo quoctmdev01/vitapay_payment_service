@@ -10,15 +10,12 @@ import vn.paytech.payment.io.token.RetrieveTokenRequest;
 
 @Service
 @RequiredArgsConstructor
+@TokenFacadeHandler(TokenType.INTERNATIONAL_CARD_TOKEN)
 public class InternationCardTokenFacade extends TokenFacade {
 
 	@Override
 	protected String getAuthorizationId(RetrieveTokenRequest retrieveTokenRequest, CoreChannel coreChannel) {
-		return BankIssue.MPGS.name();
+		return BankIssue.FPT_PAY.name();
 	}
-
-	protected TokenType getTokenType() {
-		return TokenType.INTERNATIONAL_CARD_TOKEN;
-	};
 
 }

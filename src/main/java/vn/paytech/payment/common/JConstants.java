@@ -1,9 +1,6 @@
 package vn.paytech.payment.common;
 
 import lombok.Getter;
-import vn.paytech.payment.service.tokenization.InternationCardTokenFacade;
-import vn.paytech.payment.service.tokenization.NapasTokenFacade;
-import vn.paytech.payment.service.tokenization.TokenFacade;
 
 public class JConstants {
 	public static final String WATER = "WATER";
@@ -339,18 +336,7 @@ public class JConstants {
 	}
 
 	public enum TokenType {
-
-		DOMESTIC_CARD_TOKEN(NapasTokenFacade.class), INTERNATIONAL_CARD_TOKEN(InternationCardTokenFacade.class);
-
-		private final Class<? extends TokenFacade> facadeClass;
-
-		private TokenType(Class<? extends TokenFacade> facadeClass) {
-			this.facadeClass = facadeClass;
-		}
-
-		public Class<? extends TokenFacade> getFacadeClass() {
-			return facadeClass;
-		}
+		DOMESTIC_CARD_TOKEN, INTERNATIONAL_CARD_TOKEN, ALL;
 	}
 
 	public enum CardTokenStatus {

@@ -404,6 +404,7 @@ public class FptPayInternationalCardPaymentMethodHandler
 		cardToken.setCustomerId(customerId);
 		cardToken.setChannel(merchantChannel.getConfig().getChannel());
 		cardToken.setBankIssue(BankIssue.FPT_PAY.name());
+		cardToken.setAuthorizationId(BankIssue.FPT_PAY.name());
 		cardToken.setTokenType(TokenType.INTERNATIONAL_CARD_TOKEN);
 		cardToken.setStatus(CardTokenStatus.CREATED);
 		cardToken.setCardNumber(maskCardNumber(paymentMethod.getCard().getNumber(), 6, 4));

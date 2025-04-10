@@ -136,7 +136,6 @@ public abstract class TokenFacade {
 	 * Hàm hủy token chính
 	 */
 	public void deleteToken(CardToken cardToken, CoreChannel coreChannel) throws Exception {
-		preDeleteToken(cardToken, coreChannel);
 		commandExecutorService.transactional().execute(doUpdateCardTokenStatus(cardToken, CardTokenStatus.INACTIVE));
 	}
 
@@ -168,12 +167,8 @@ public abstract class TokenFacade {
 		return null;
 	}
 
-	protected abstract TokenType getTokenType();
-
-	// --------------------- TEST ---------------------
-
-	protected void preDeleteToken(CardToken cardToken, CoreChannel authenticatedChannel) {
-
+	protected TokenType getTokenType() {
+		return this.getClass().getAnnotation(TokenFacadeHandler.class).value();
 	}
 
 }

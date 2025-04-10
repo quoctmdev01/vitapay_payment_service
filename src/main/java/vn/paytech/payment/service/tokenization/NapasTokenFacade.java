@@ -14,6 +14,7 @@ import vn.paytech.payment.service.InMemoryNapasRoutingService;
 
 @Service
 @RequiredArgsConstructor
+@TokenFacadeHandler(TokenType.DOMESTIC_CARD_TOKEN)
 public class NapasTokenFacade extends TokenFacade {
 
 	private final InMemoryNapasRoutingService napasRoutingService;
@@ -26,9 +27,5 @@ public class NapasTokenFacade extends TokenFacade {
 								() -> new RestException(CommonCode.REQUEST_INVALID, "providerCode is required.")))
 				.orElseThrow(() -> new RestException(CommonCode.FEATURE_NOT_AVAILABLE)).getName();
 	}
-
-	protected TokenType getTokenType() {
-		return TokenType.DOMESTIC_CARD_TOKEN;
-	};
 
 }
