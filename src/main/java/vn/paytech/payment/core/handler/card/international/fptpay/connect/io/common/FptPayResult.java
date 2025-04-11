@@ -1,4 +1,4 @@
-package vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common;
+package vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -11,17 +11,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 @NoArgsConstructor
 @AllArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class FptPayTxn {
+public class FptPayResult {
 
     @JsonProperty("code")
     private String code;
 
-    @JsonProperty("amount")
-    private String amount;
-
-    @JsonProperty("fee")
-    private String fee;
-
-    @JsonProperty("currency")
-    private String currency;
+    @JsonProperty("explicit_code")
+    private String explicitCode;
 }

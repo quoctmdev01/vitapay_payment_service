@@ -5,11 +5,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayOrder;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayPayment;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayResult;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayToken;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayTxn;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayOrder;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayPayment;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayResult;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayToken;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayTxn;
 
 @Data
 @NoArgsConstructor

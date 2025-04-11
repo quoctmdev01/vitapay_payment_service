@@ -26,15 +26,16 @@ import vn.paytech.payment.common.JConstants.CardTokenStatus;
 import vn.paytech.payment.common.JConstants.Method;
 import vn.paytech.payment.common.JConstants.PaymentStatus;
 import vn.paytech.payment.common.JConstants.TokenType;
+import vn.paytech.payment.core.common.MixInMapper;
 import vn.paytech.payment.core.handler.DefaultPaymentMethodHandler;
 import vn.paytech.payment.core.handler.PaymentHandler;
 import vn.paytech.payment.core.handler.PaymentProvider;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.FptPayConnect;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayOrder;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayPayment;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayResult;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayToken;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayTxn;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayOrder;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayPayment;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayResult;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayToken;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayTxn;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.request.FtpPayRequestParam;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.response.FptPayResponse;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.ipn.FptPayIpnRequest;
@@ -76,6 +77,7 @@ public class FptPayInternationalCardPaymentMethodHandler
 	protected final OrderService orderService;
 	protected final CardTokenService cardTokenService;
 	protected final CoreChannelFactory coreChannelFactory;
+	protected final MixInMapper mixInMapper;
 
 	protected final CommandExecutorService commandExecutorService;
 	protected final PaymentCommander paymentCommander;
@@ -84,6 +86,7 @@ public class FptPayInternationalCardPaymentMethodHandler
 	protected Integer PAYMENT_METHOD_OPTION;
 
 	protected DateFormat formatter;
+	
 
 	@PostConstruct
 	protected void init() {
@@ -93,7 +96,7 @@ public class FptPayInternationalCardPaymentMethodHandler
 	// @formatter:off
 	@Override
 	public PaymentOperation<PaymentOperationData> attempt(String id, long amount, Order order, PaymentMethod paymentMethod, PaymentOption paymentOption, CoreChannel merchantChannel) {
-		logger.info("[PaymentMethodHandler] Attempt Request : Channel[{}] Payment[{}] Amount[{}] PaymentMethod[{}] PaymentOption[{}]", merchantChannel.getConfig().getChannel(), id, amount, paymentMethod, paymentOption);
+		logger.info("[PaymentMethodHandler] Attempt Request : Channel[{}] Payment[{}] Amount[{}] PaymentMethod[{}] PaymentOption[{}]", merchantChannel.getConfig().getChannel(), id, amount, mixInMapper.apply(paymentMethod), mixInMapper.apply(paymentOption));
 		final Payment payment = createPayment(id, amount, order, paymentMethod);
 		payment.setParentId(id);
 		
@@ -483,5 +486,5 @@ public class FptPayInternationalCardPaymentMethodHandler
 
 		return masked.toString();
 	}
-
+	
 }

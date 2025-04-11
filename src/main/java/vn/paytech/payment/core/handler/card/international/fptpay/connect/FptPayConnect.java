@@ -2,6 +2,8 @@ package vn.paytech.payment.core.handler.card.international.fptpay.connect;
 
 import java.util.Optional;
 
+import javax.annotation.PostConstruct;
+
 import org.apache.commons.codec.digest.DigestUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,23 +18,30 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestTemplate;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import io.vavr.control.Try;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import vn.paytech.payment.common.JCode.ProviderCode;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayCard;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayCustomer;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayDevice;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayMethod;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayOrder;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayToken;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayCard;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayCustomer;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayDevice;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayMethod;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayOrder;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayToken;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.mixin.FptPayCardMixIn;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.mixin.FptPayTokenMixIn;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.mixin.FtpPayRequestParamMixIn;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.request.FptPayRequest;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.request.FtpPayRequestParam;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.response.FptPayResponse;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.ipn.FptPayIpnRequest;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.retrieve.FptPayRetrieveRequest;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.retrieve.FptPayRetrieveResponse;
+import vn.paytech.payment.core.payment_method.Card;
+import vn.paytech.payment.core.payment_method.mixin.CardMixIn;
 import vn.paytech.payment.exception.RestException;
 
 @Component
@@ -49,7 +58,7 @@ public class FptPayConnect {
 
 	@Value("${fptpay.api.retrieve.endpoint}")
 	protected String RETRIEVE_ENDPOINT;
-	
+
 	@Value("${fptpay.config.token_transaction_type:MIT}")
 	protected String TOKEN_TRANSACTION_TYPE;
 
@@ -68,9 +77,22 @@ public class FptPayConnect {
 	@Value("${fptpay.config.cancel_url}")
 	protected String CANCEL_URL;
 
+	protected ObjectMapper loggingMapper;
+
+	@PostConstruct
+	void init() {
+		loggingMapper = new ObjectMapper();
+		loggingMapper.addMixIn(Card.class, CardMixIn.class);
+		loggingMapper.addMixIn(FtpPayRequestParam.class, FtpPayRequestParamMixIn.class);
+		loggingMapper.addMixIn(FptPayCard.class, FptPayCardMixIn.class);
+		loggingMapper.addMixIn(FptPayToken.class, FptPayTokenMixIn.class);
+		loggingMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+	}
+
 	@SneakyThrows
 	public FptPayResponse init(FtpPayRequestParam param) {
 		// @formatter:off
+		logger.info("[FPT PAY] Init Payment Request Params : {}", toJsonStr(param));
 		String url = INIT_SESSION_ENDPOINT;
 		HttpHeaders headers = new HttpHeaders();
 		FptPayRequest requestDto = FptPayRequest.builder()
@@ -109,7 +131,7 @@ public class FptPayConnect {
 		requestDto.setSignature(generateSignature(requestDto));
 		
 		logger.info("[FPT PAY] Init Payment Request Url    : {}", url);
-		logger.info("[FPT PAY] Init Payment Request Body   : {}", mapper.writeValueAsString(requestDto));
+		logger.info("[FPT PAY] Init Payment Request Body   : {}", toJsonStr(requestDto));
 
 		FptPayResponse response = null;
 		String responseStr = null;
@@ -132,7 +154,7 @@ public class FptPayConnect {
 			}
 		}
 
-		logger.info("[FPT PAY] Init Payment Response Body   : {}", responseStr);
+		logger.info("[FPT PAY] Init Payment Response Body   : {}", toJsonStr(response));
 		
 		if(response == null) {
 			throw new RestException(ProviderCode.PROVIDER_CONNECT_TIMEOUT);
@@ -155,7 +177,7 @@ public class FptPayConnect {
 		requestDto.setSignature(generateSignature(requestDto));
 		
 		logger.info("[FPT PAY] Retrieve Payment Request Url    : {}", url);
-		logger.info("[FPT PAY] Retrieve Payment Request Body   : {}", mapper.writeValueAsString(requestDto));
+		logger.info("[FPT PAY] Retrieve Payment Request Body   : {}", toJsonStr(requestDto));
 
 		FptPayRetrieveResponse response = null;
 		String responseStr = null;
@@ -178,11 +200,11 @@ public class FptPayConnect {
 			}
 		}
 
-		logger.info("[FPT PAY] Retrieve Payment Response Body   : {}", responseStr);
-		
 		if(response == null) {
 			throw new RestException(ProviderCode.PROVIDER_CONNECT_TIMEOUT);
 		}
+		
+		logger.info("[FPT PAY] Retrieve Payment Response Body   : {}", toJsonStr(response));
 		
 		return response;
 		// @formatter:on
@@ -232,4 +254,8 @@ public class FptPayConnect {
 		return true;
 	}
 
+	protected String toJsonStr(Object object) {
+		return Try.of(() -> loggingMapper.writeValueAsString(object)).getOrElse("#ERROR");
+	}
+	
 }

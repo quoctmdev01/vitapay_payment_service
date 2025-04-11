@@ -34,6 +34,7 @@ import vn.paytech.payment.common.JConstants.TransactionRefundType;
 import vn.paytech.payment.common.JConstants.TransactionStatus;
 import vn.paytech.payment.common.JConstants.TransactionType;
 import vn.paytech.payment.common.JConstants.TransferType;
+import vn.paytech.payment.core.common.MixInMapper;
 import vn.paytech.payment.core.handler.PaymentMethodHandler;
 import vn.paytech.payment.core.handler.PaymentMethodHandlingManager;
 import vn.paytech.payment.core.handler.PaymentProvider;
@@ -92,6 +93,7 @@ public class PaymentProcessManager {
 	protected final PaymentCommander paymentCommander;
 	protected final InvoiceCommander invoiceCommander;
 	protected final OrderCommander orderCommander;
+	protected final MixInMapper mixinMapper;
 
 	@Value("${payment.core.retryableTime:300000}")
 	protected long DEFAULT_RETRYABLE_TIME;
@@ -122,7 +124,7 @@ public class PaymentProcessManager {
 	public PaymentAttemptResponse attempt(String orderId, String orderKey, PaymentMethod paymentMethod,
 			PaymentOption paymentOption) {
 		// @formatter:off
-		logger.info("[PaymentProcessManager] Init Payment : Order[{}] PaymentMethod[{}] PaymentOption[{}]", orderId, paymentMethod, paymentOption);
+		logger.info("[PaymentProcessManager] Init Payment : Order[{}] PaymentMethod[{}] PaymentOption[{}]", orderId, mixinMapper.apply(paymentMethod), mixinMapper.apply(paymentOption));
 		final Order order = orderService.findById(orderId);
 		final CoreChannel merchantChannel = coreChannelFactory.createCoreChannel(order);
 		final User channelAccount = userService.findByUserName(order.getChannel().toUpperCase()).orElseThrow(() -> new RestException(CommonCode.REQUEST_INVALID));
@@ -151,7 +153,8 @@ public class PaymentProcessManager {
 		
 		PaymentOperation<PaymentOperationData> paymentOperation = paymentMethodHandlingManager.getPaymentMethodHandler(paymentMethod.getMethod(), paymentProvider)
 			.attempt(transaction.getId(), calculatePaymentFee.getPaymentAmount(), order, paymentMethod, paymentOption, merchantChannel);
-
+		
+		logger.info("[PaymentProcessManager] Attempt Payment : Order[{}] Result[{}]", order.getId(), mixinMapper.apply(paymentOperation));
 		switch (paymentOperation.getResult()) {
 		case REQUIRES_ACTION:
 			transaction.setBankCode(paymentOperation.getData().getPayment().getBankCode());
@@ -239,7 +242,7 @@ public class PaymentProcessManager {
 			merchantChannel.setToken(Optional.ofNullable(operation.getData()).map(PaymentOperationData::getToken).map(SavedTokenVO::new).orElse(null));
 			
 			// Process Transaction
-			logger.info("[PaymentProcessManager] Handler Payment : Order[{}] Result[{}]", order.getId(), operation);
+			logger.info("[PaymentProcessManager] Handler Payment : Order[{}] Result[{}]", order.getId(), mixinMapper.apply(operation));
 			switch (operation.getResult()) {
 				case SUCCEEDED:
 					List<Invoice> invoices = executePayment(order, transaction, childTransactions);

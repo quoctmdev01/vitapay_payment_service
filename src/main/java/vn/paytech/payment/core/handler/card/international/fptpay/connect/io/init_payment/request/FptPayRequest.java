@@ -2,12 +2,12 @@ package vn.paytech.payment.core.handler.card.international.fptpay.connect.io.ini
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayCard;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayCustomer;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayDevice;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayMethod;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayOrder;
-import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.common.FptPayToken;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayCard;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayCustomer;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayDevice;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayMethod;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayOrder;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayToken;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 

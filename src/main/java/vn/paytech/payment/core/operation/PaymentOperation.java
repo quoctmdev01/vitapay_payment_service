@@ -1,5 +1,7 @@
 package vn.paytech.payment.core.operation;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import lombok.Builder;
 import lombok.Data;
 import vn.paytech.payment.core.operation.action.NextAction;
@@ -10,6 +12,7 @@ import vn.paytech.payment.core.operation.inoperative.InoperativeType;
  */
 @Data
 @Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class PaymentOperation<T> {
 
 	private PaymentOperationResult result;
