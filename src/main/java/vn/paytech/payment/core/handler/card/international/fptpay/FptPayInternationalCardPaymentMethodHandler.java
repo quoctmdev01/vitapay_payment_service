@@ -222,7 +222,7 @@ public class FptPayInternationalCardPaymentMethodHandler
 	@Override
 	public PaymentOperation<PaymentOperationData> approve(FptPayIpnRequest ipnRequest) {
 		// @formatter:off
-		logger.info("[PaymentMethodHandler] Approve Request : FptPayIpnRequest[{}]", ipnRequest);
+		logger.info("[PaymentMethodHandler] Approve Request : FptPayIpnRequest[{}]", mixInMapper.apply(ipnRequest));
 		AssertUtil.isTrue(validator.validate(ipnRequest).isEmpty(), "FptPay Ipn Request Not Valid");
 		
 		final Payment payment = paymentService.findById(ipnRequest.getOrder().getId());
@@ -271,7 +271,7 @@ public class FptPayInternationalCardPaymentMethodHandler
 	@Override
 	public PaymentOperation<PaymentOperationData> result(FptPayCallbackRequest resultRequest) {
 		// @formatter:off
-		logger.info("[PaymentMethodHandler] Redirect Request : Data[{}]", resultRequest);
+		logger.info("[PaymentMethodHandler] Redirect Request : Data[{}]", mixInMapper.apply(resultRequest));
 		AssertUtil.isTrue(validator.validate(resultRequest).isEmpty(), "ZaloPay Redirect Params Not Valid");
 		final Payment payment = paymentService.findById(resultRequest.getOrderId());
 		if (PaymentStatus.valueOf(payment.getStatus()) == PaymentStatus.APPROVED) {
