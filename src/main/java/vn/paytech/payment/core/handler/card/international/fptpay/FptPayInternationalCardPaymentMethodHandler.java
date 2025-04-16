@@ -86,7 +86,6 @@ public class FptPayInternationalCardPaymentMethodHandler
 	protected Integer PAYMENT_METHOD_OPTION;
 
 	protected DateFormat formatter;
-	
 
 	@PostConstruct
 	protected void init() {
@@ -153,9 +152,60 @@ public class FptPayInternationalCardPaymentMethodHandler
 					.result(PaymentOperationResult.SUCCEEDED)
 					.data(PaymentOperationData.builder().payment(payment).token(encryptedCardToken).build())
 					.build();
-		default:
+	    case "-107":
+	    case "-84":
+	    case "-83":
+	    case "-2014":
+	    case "-2015":
+	    case "-82":
+	    case "-81":
+	    case "-80":
+	    case "-44":
+	    case "-43":
+	    case "-42":
+	    case "-41":
+	    case "-40":
+	    case "-39":
+	    case "-33":
+	    case "-32":
+	    case "-31":
+	    case "-28":
+	    case "-26":
+	    case "-25":
+	    case "-24":
+	    case "-23":
+	    case "-22":
+	    case "-21":
+	    case "-20":
+	    case "-19":
+	    case "-18":
+	    case "-17":
+	    case "-15":
+	    case "-14":
+	    case "-13":
+	    case "-12":
+	    case "-11":
+	    case "-10":
+	    case "-9":
+	    case "-8":
+	    case "-7":
+	    case "-6":
+	    case "-5":
+	    case "-4":
+	    case "-3":
+	    case "-2":
+	    case "-1":
+	    case "9":
+	    case "-87":
+	    case "-88":
 			return PaymentOperation.<PaymentOperationData>builder()
 					.result(PaymentOperationResult.FAILED)
+					.data(PaymentOperationData.builder().payment(payment).build())
+					.error(new RestException(CommonCode.REQUEST_INVALID))
+					.build();
+		default:
+			return PaymentOperation.<PaymentOperationData>builder()
+					.result(PaymentOperationResult.PENDING)
 					.data(PaymentOperationData.builder().payment(payment).build())
 					.error(new RestException(CommonCode.REQUEST_INVALID))
 					.build();
@@ -486,5 +536,5 @@ public class FptPayInternationalCardPaymentMethodHandler
 
 		return masked.toString();
 	}
-	
+
 }

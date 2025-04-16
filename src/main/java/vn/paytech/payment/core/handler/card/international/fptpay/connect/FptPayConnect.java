@@ -1,5 +1,6 @@
 package vn.paytech.payment.core.handler.card.international.fptpay.connect;
 
+import java.util.Base64;
 import java.util.Optional;
 
 import javax.annotation.PostConstruct;
@@ -30,7 +31,10 @@ import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.comm
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayDevice;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayMethod;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayOrder;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayPayment;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayResult;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayToken;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayTxn;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.mixin.FptPayCardMixIn;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.mixin.FptPayTokenMixIn;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.mixin.FtpPayRequestParamMixIn;
@@ -38,6 +42,14 @@ import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.request.FtpPayRequestParam;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.response.FptPayResponse;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.ipn.FptPayIpnRequest;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.refund.FptPayGetAccessTokenRequest;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.refund.FptPayGetAccessTokenResponse;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.refund.FptPayRefundParam;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.refund.FptPayRefundRequest;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.refund.FptPayRefundResponse;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.refund.FptPayRetrieveRefundParam;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.refund.FptPayRetrieveRefundRequest;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.refund.FptPayRetrieveRefundResponse;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.retrieve.FptPayRetrieveRequest;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.retrieve.FptPayRetrieveResponse;
 import vn.paytech.payment.core.payment_method.Card;
@@ -58,9 +70,21 @@ public class FptPayConnect {
 
 	@Value("${fptpay.api.retrieve.endpoint}")
 	protected String RETRIEVE_ENDPOINT;
+	
+	@Value("${fptpay.api.refund.attempt.endpoint}")
+	protected String REFUND_ENDPOINT;
+	
+	@Value("${fptpay.api.refund.retrieve.endpoint}")
+	protected String RETRIEVE_REFUND_ENDPOINT;
+	
+	@Value("${fptpay.api.auth.endpoint}")
+	protected String GET_ACCESS_TOKEN_ENDPOINT;
 
 	@Value("${fptpay.config.token_transaction_type:MIT}")
 	protected String TOKEN_TRANSACTION_TYPE;
+
+	@Value("${fptpay.config.currency:VND}")
+	protected String CURRENCY;
 
 	@Value("${fptpay.auth.merchant_id}")
 	protected String MERCHANT_ID;
@@ -71,6 +95,12 @@ public class FptPayConnect {
 	@Value("${fptpay.auth.secret_key}")
 	protected String SECRET_KEY;
 
+	@Value("${fptpay.auth.client_id}")
+	protected String CLIENT_ID;
+	
+	@Value("${fptpay.auth.client_secret}")
+	protected String CLIENT_SECRET;
+	
 	@Value("${fptpay.config.return_url}")
 	protected String RETURN_URL;
 
@@ -103,7 +133,7 @@ public class FptPayConnect {
 				FptPayOrder.builder()
 					.id(param.getId())
 					.amount(String.valueOf(param.getAmount()))
-					.currency("VND")
+					.currency(CURRENCY)
 					.build())
 			.card(
 				Optional.ofNullable(param.getCard())
@@ -210,6 +240,148 @@ public class FptPayConnect {
 		// @formatter:on
 	}
 
+	public FptPayRefundResponse refund(FptPayRefundParam param) {
+		// @formatter:off
+		String url = REFUND_ENDPOINT;
+		HttpHeaders headers = new HttpHeaders();
+		headers.setBearerAuth(getAccessToken());
+		FptPayRefundRequest requestDto = FptPayRefundRequest.builder()
+			.merchantId(MERCHANT_ID)
+			.terminalId(TERMINAL_ID)
+			.orderId(param.getPaymentId())
+			.traceId(param.getId())
+			.refundAmount(param.getAmount())
+			.currency(CURRENCY)
+			.refundType(param.isTotal() ? 2 : 1)
+			.description(param.getDescription())
+			.build();
+		requestDto.setSignature(generateSignature(requestDto));
+		
+		logger.info("[FPT PAY] Refund Payment Request Url    : {}", url);
+		logger.info("[FPT PAY] Refund Payment Request Body   : {}", toJsonStr(requestDto));
+
+		FptPayRefundResponse response = null;
+		String responseStr = null;
+
+		try {
+			ResponseEntity<String> responseEntity = restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(requestDto, headers), String.class);
+			responseStr = responseEntity.getBody();
+		} catch (HttpClientErrorException | HttpServerErrorException e) {
+			logger.error(e.getMessage(), e);
+			responseStr = e.getResponseBodyAsString();
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+		}
+		
+		if(StringUtils.hasText(responseStr)) {
+			try {
+				response = mapper.readValue(responseStr, FptPayRefundResponse.class);
+			} catch (Exception e) {
+				logger.warn(e.getMessage(), e);
+			}
+		}
+
+		if(response == null) {
+			throw new RestException(ProviderCode.PROVIDER_CONNECT_TIMEOUT);
+		}
+		
+		logger.info("[FPT PAY] Refund Payment Response Body   : {}", toJsonStr(response));
+		
+		return response;
+		// @formatter:on
+	}
+
+	public FptPayRetrieveRefundResponse retrieveRefund(FptPayRetrieveRefundParam param) {
+		// @formatter:off
+		String url = RETRIEVE_REFUND_ENDPOINT;
+		HttpHeaders headers = new HttpHeaders();
+		headers.setBearerAuth(getAccessToken());
+		FptPayRetrieveRefundRequest requestDto = FptPayRetrieveRefundRequest.builder()
+				.merchantId(MERCHANT_ID)
+				.terminalId(TERMINAL_ID)
+				.orderId(param.getPaymentId())
+				.traceId(param.getId())
+				.refundId(param.getRefundId())
+				.build();
+		requestDto.setSignature(generateSignature(requestDto));
+		
+		logger.info("[FPT PAY] Retrieve Refund Request Url    : {}", url);
+		logger.info("[FPT PAY] Retrieve Refund Request Body   : {}", toJsonStr(requestDto));
+		
+		FptPayRetrieveRefundResponse response = null;
+		String responseStr = null;
+		
+		try {
+			ResponseEntity<String> responseEntity = restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(requestDto, headers), String.class);
+			responseStr = responseEntity.getBody();
+		} catch (HttpClientErrorException | HttpServerErrorException e) {
+			logger.error(e.getMessage(), e);
+			responseStr = e.getResponseBodyAsString();
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+		}
+		
+		if(StringUtils.hasText(responseStr)) {
+			try {
+				response = mapper.readValue(responseStr, FptPayRetrieveRefundResponse.class);
+			} catch (Exception e) {
+				logger.warn(e.getMessage(), e);
+			}
+		}
+		
+		if(response == null) {
+			throw new RestException(ProviderCode.PROVIDER_CONNECT_TIMEOUT);
+		}
+		
+		logger.info("[FPT PAY] Retrieve Refund Response Body   : {}", toJsonStr(response));
+		
+		return response;
+		// @formatter:on
+	}
+
+	protected String getAccessToken() {
+		// @formatter:off
+		String url = GET_ACCESS_TOKEN_ENDPOINT;
+		HttpHeaders headers = new HttpHeaders();
+		headers.set("Authorization", "Basic " + Base64.getEncoder().encodeToString(String.format("%s:%s", CLIENT_ID, CLIENT_SECRET).getBytes()));
+		FptPayGetAccessTokenRequest requestDto = FptPayGetAccessTokenRequest.builder()
+			.grantType("client_credentials")
+			.build();
+		
+		logger.info("[FPT PAY] Get Token Request Url    : {}", url);
+		logger.info("[FPT PAY] Get Token Request Body   : {}", toJsonStr(requestDto));
+
+		FptPayGetAccessTokenResponse response = null;
+		String responseStr = null;
+
+		try {
+			ResponseEntity<String> responseEntity = restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(requestDto, headers), String.class);
+			responseStr = responseEntity.getBody();
+		} catch (HttpClientErrorException | HttpServerErrorException e) {
+			logger.error(e.getMessage(), e);
+			responseStr = e.getResponseBodyAsString();
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+		}
+		
+		if(StringUtils.hasText(responseStr)) {
+			try {
+				response = mapper.readValue(responseStr, FptPayGetAccessTokenResponse.class);
+			} catch (Exception e) {
+				logger.warn(e.getMessage(), e);
+			}
+		}
+
+		if(response == null) {
+			throw new RestException(ProviderCode.PROVIDER_CONNECT_TIMEOUT);
+		}
+		
+		logger.info("[FPT PAY] Get Token Response Body   : {}", toJsonStr(response));
+		
+		return response.getAccess_token();
+		// @formatter:on
+	}
+	
 	protected String generateSignature(FptPayRequest request) {
 		StringBuilder sb = new StringBuilder();
 		sb.append(Optional.ofNullable(request.getMerchantId()).orElse(""));
@@ -250,12 +422,55 @@ public class FptPayConnect {
 		return DigestUtils.sha256Hex(sb.toString());
 	}
 
-	public boolean verify(FptPayIpnRequest ipnRequest) {
-		return true;
+	protected String generateSignature(FptPayRefundRequest request) {
+		String data = String.join("|", request.getMerchantId(), request.getTerminalId(), request.getOrderId(),
+				String.valueOf(request.getRefundAmount()), String.valueOf(request.getRefundType()), SECRET_KEY);
+		return DigestUtils.sha256Hex(data);
+	}
+
+	protected String generateSignature(FptPayRetrieveRefundRequest request) {
+		String data = String.join("|", request.getMerchantId(), request.getTerminalId(), request.getOrderId(),
+				request.getTraceId(), SECRET_KEY);
+		return DigestUtils.sha256Hex(data);
+	}
+
+	public boolean verify(FptPayIpnRequest request) {
+		try {
+			return request.getSignature().equals(generateSignature(request));
+		} catch (Exception e) {
+			logger.error("FPT Pay Ipn Request Invalid Signature.");
+			logger.error(e.getMessage(), e);
+		}
+		return false;
+	}
+	
+	protected String generateSignature(FptPayIpnRequest request) {
+		StringBuilder sb = new StringBuilder();
+		sb.append(Optional.ofNullable(request.getMerchantId()).orElse(""));
+		sb.append(Optional.ofNullable(request.getTerminalId()).orElse(""));
+		sb.append(Optional.ofNullable(request.getOrder()).map(FptPayOrder::getId).orElse(""));
+		sb.append(Optional.ofNullable(request.getOrder()).map(FptPayOrder::getStatus).orElse(""));
+		sb.append(Optional.ofNullable(request.getTxn()).map(FptPayTxn::getCode).orElse(""));
+		sb.append(Optional.ofNullable(request.getTxn()).map(FptPayTxn::getAmount).orElse(""));
+		sb.append(Optional.ofNullable(request.getTxn()).map(FptPayTxn::getFee).orElse(""));
+		sb.append(Optional.ofNullable(request.getTxn()).map(FptPayTxn::getCurrency).orElse(""));
+		sb.append(Optional.ofNullable(request.getPayment()).map(FptPayPayment::getMethod).orElse(""));
+		sb.append(Optional.ofNullable(request.getPayment()).map(FptPayPayment::getCardBrand).orElse(""));
+		sb.append(Optional.ofNullable(request.getPayment()).map(FptPayPayment::getCardBin).orElse(""));
+		sb.append(Optional.ofNullable(request.getPayment()).map(FptPayPayment::getCardSuffix).orElse(""));
+		sb.append(Optional.ofNullable(request.getToken()).map(FptPayToken::getValue).orElse(""));
+		sb.append(Optional.ofNullable(request.getToken()).map(FptPayToken::getCardId).orElse(""));
+		sb.append(Optional.ofNullable(request.getToken()).map(FptPayToken::getCardBrand).orElse(""));
+		sb.append(Optional.ofNullable(request.getToken()).map(FptPayToken::getCardBin).orElse(""));
+		sb.append(Optional.ofNullable(request.getToken()).map(FptPayToken::getCardSuffix).orElse(""));
+		sb.append(Optional.ofNullable(request.getResult()).map(FptPayResult::getCode).orElse(""));
+		sb.append(Optional.ofNullable(request.getResult()).map(FptPayResult::getExplicitCode).orElse(""));
+		sb.append(SECRET_KEY);
+		return DigestUtils.sha256Hex(sb.toString());
 	}
 
 	protected String toJsonStr(Object object) {
 		return Try.of(() -> loggingMapper.writeValueAsString(object)).getOrElse("#ERROR");
 	}
-	
+
 }
