@@ -182,8 +182,14 @@ public class PaymentProcessManager {
 			default:
 				throw new RestException(CommonCode.FEATURE_NOT_AVAILABLE);
 			}
+		case APPROVED:
+			String viewUrl = result(transaction.getId(), () -> paymentOperation, paymentOption);
+			return PaymentAttemptResponse.builder()
+					.id(paymentOperation.getData().getPayment().getId())
+					.amount(paymentOperation.getData().getPayment().getAmount())
+					.nextAction(NextAction.builder().type(ActionType.REDIRECT_TO_URL).url(viewUrl).build())
+					.build();
 		case SUCCEEDED:
-			logger.warn("Chưa xử lý giao dịch bypass");
 			String resultUrl = handle(transaction.getId(), () -> paymentOperation, paymentOption);
 			return PaymentAttemptResponse.builder()
 					.id(paymentOperation.getData().getPayment().getId())

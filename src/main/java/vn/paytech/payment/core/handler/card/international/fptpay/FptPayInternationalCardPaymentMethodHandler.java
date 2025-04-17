@@ -136,22 +136,10 @@ public class FptPayInternationalCardPaymentMethodHandler
 		case "200":
 			AssertUtil.isTrue(Optional.ofNullable(response.getOrder()).map(FptPayOrder::getStatus).orElse("").equals("SUCCESS"), "[FPT PAY] Trạng thái giao dịch không hợp lệ.");
 			AssertUtil.isTrue(Optional.ofNullable(response.getTxn()).map(FptPayTxn::getAmount).map(Long::valueOf).map(Long::longValue).orElse(-1l) == payment.getAmount().longValue(), "[FPT PAY] Số tiền không khớp, vui lòng kiểm tra lại.");
-			payment.setCardBrand(Optional.ofNullable(response.getPayment()).map(FptPayPayment::getCardBrand).orElse(null));
-			payment.setRefId(Optional.ofNullable(response.getTxn()).map(FptPayTxn::getCode).orElse(null));
-			
-			commandExecutorService.transactional().execute(
-				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.APPROVED),
-				paymentCommander.doPersist(payment)
-			);
-			
-			CardToken encryptedCardToken = Optional.ofNullable(response)
-				.map(FptPayResponse::getToken)
-				.flatMap(ipnToken -> Try.of(() -> encryptToken(response.getToken(), cardToken, merchantChannel)).toJavaOptional())
-				.orElse(null);
 			
 			return PaymentOperation.<PaymentOperationData>builder()
-					.result(PaymentOperationResult.SUCCEEDED)
-					.data(PaymentOperationData.builder().payment(payment).token(encryptedCardToken).build())
+					.result(PaymentOperationResult.APPROVED)
+					.data(PaymentOperationData.builder().payment(payment).build())
 					.build();
 	    case "-107":
 	    case "-84":
