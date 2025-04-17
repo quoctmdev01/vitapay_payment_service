@@ -112,8 +112,11 @@ public class Transaction {
 	@Column(name = "note")
 	private String note;
 	
-	@Column(name = "reload_date")
-	private Date reloadDate;
+	@Column(name = "retryable_time")
+	private Date retryableTime;
+	
+	@Column(name = "reload_time")
+	private Date reloadTime;
 	
 	@Column(name = "reload_count")
 	private int reloadCount;
