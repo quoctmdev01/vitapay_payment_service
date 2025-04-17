@@ -376,10 +376,10 @@ public class PaymentProcessManager {
 	/**
 	 * Chuyển trạng thái Transaction sang Retryable Status & thêm reloadTime
 	 */
-	protected void setUpRetry(Transaction transaction, Long retryableTime) {
+	protected void setUpRetry(Transaction transaction, Long retryableValue) {
 		// @formatter:off
-		Date reloadDate = new Date(new Date().getTime() + Optional.ofNullable(retryableTime).orElse(DEFAULT_RETRYABLE_TIME));
-		transaction.setReloadDate(reloadDate);
+		Date retryableTime = new Date(new Date().getTime() + Optional.ofNullable(retryableValue).orElse(DEFAULT_RETRYABLE_TIME));
+		transaction.setRetryableTime(retryableTime);
 		commandExecutorService.transactional().execute(
 			paymentCommander.doUpdateTransactionStatus(transaction, TransactionStatus.AUTHORIZING),
 			paymentCommander.doPersist(transaction)
