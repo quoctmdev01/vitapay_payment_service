@@ -153,6 +153,7 @@ public class PaymentProcessManager {
 		
 		PaymentOperation<PaymentOperationData> paymentOperation = paymentMethodHandlingManager.getPaymentMethodHandler(paymentMethod.getMethod(), paymentProvider)
 			.attempt(transaction.getId(), calculatePaymentFee.getPaymentAmount(), order, paymentMethod, paymentOption, merchantChannel);
+		setUpRetry(transaction, paymentOperation.getRetryableTime());
 		
 		logger.info("[PaymentProcessManager] Attempt Payment : Order[{}] Result[{}]", order.getId(), mixinMapper.apply(paymentOperation));
 		switch (paymentOperation.getResult()) {
@@ -173,7 +174,6 @@ public class PaymentProcessManager {
 			switch (paymentOperation.getNextAction().getType()) {
 			case FORM_AWAIT_AUTHORIZATION:
 			case REDIRECT_TO_URL:
-				setUpRetry(transaction, paymentOperation.getRetryableTime());
 				return PaymentAttemptResponse.builder()
 						.id(paymentOperation.getData().getPayment().getId())
 						.amount(paymentOperation.getData().getPayment().getAmount())
@@ -381,7 +381,6 @@ public class PaymentProcessManager {
 		Date retryableTime = new Date(new Date().getTime() + Optional.ofNullable(retryableValue).orElse(DEFAULT_RETRYABLE_TIME));
 		transaction.setRetryableTime(retryableTime);
 		commandExecutorService.transactional().execute(
-			paymentCommander.doUpdateTransactionStatus(transaction, TransactionStatus.AUTHORIZING),
 			paymentCommander.doPersist(transaction)
 		);
 		// @formatter:on

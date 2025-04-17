@@ -97,6 +97,7 @@ public class FptPayInternationalCardPaymentMethodHandler
 	public PaymentOperation<PaymentOperationData> attempt(String id, long amount, Order order, PaymentMethod paymentMethod, PaymentOption paymentOption, CoreChannel merchantChannel) {
 		logger.info("[PaymentMethodHandler] Attempt Request : Channel[{}] Payment[{}] Amount[{}] PaymentMethod[{}] PaymentOption[{}]", merchantChannel.getConfig().getChannel(), id, amount, mixInMapper.apply(paymentMethod), mixInMapper.apply(paymentOption));
 		final Payment payment = createPayment(id, amount, order, paymentMethod);
+		payment.setBankCode(BankIssue.FPT_PAY.name());
 		payment.setParentId(id);
 		
 		commandExecutorService.transactional().execute(

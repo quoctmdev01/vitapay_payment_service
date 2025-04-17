@@ -84,5 +84,9 @@ public class TransactionService {
 	public void deleteTransactions(List<Transaction> transactions) {
 		transactionRepository.deleteAll(transactions);
 	}
+	
+	public List<Transaction> findRetryableTransactions(String status, Date retryableTime, int reloadCount) {
+		return transactionRepository.findRetryableTransactions(status, retryableTime, reloadCount);
+	}
 
 }
