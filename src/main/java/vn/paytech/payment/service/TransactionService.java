@@ -88,5 +88,9 @@ public class TransactionService {
 	public List<Transaction> findRetryableTransactions(String status, Date retryableTime, int reloadCount) {
 		return transactionRepository.findRetryableTransactions(status, retryableTime, reloadCount);
 	}
+	
+	public int updateReload(String id,  Date reloadTime, int reloadCount, int currentCount) {
+		return transactionRepository.updateReload(id, reloadTime, reloadCount, currentCount);
+	}
 
 }

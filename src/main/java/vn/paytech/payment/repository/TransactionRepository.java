@@ -43,4 +43,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, String
 
 	@Query(value = "SELECT t FROM Transaction t WHERE t.parentId IS NULL AND (:status IS NULL OR t.status = :status) AND t.retryableTime <= :retryableTime AND t.reloadCount < :reloadCount")
 	List<Transaction> findRetryableTransactions(String status, Date retryableTime, int reloadCount);
+	
+	@Modifying
+	@Query(value = "UPDATE Transaction t SET t.reloadTime = :reloadTime, t.reloadCount = :reloadCount WHERE t.id = :id AND t.reloadCount = :currentCount")
+	int updateReload(String id,  Date reloadTime, int reloadCount, int currentCount);
 }
