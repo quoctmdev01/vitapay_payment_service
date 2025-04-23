@@ -15,17 +15,20 @@ import lombok.NoArgsConstructor;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class FptPayRetrieveRefundResponse {
 
-	@JsonProperty("merchant_id")
-	private String merchantId;
+	@JsonProperty("result_code")
+	private String resultCode;
 
-	@JsonProperty("terminal_id")
-	private String terminalId;
+	@JsonProperty("error_code")
+	private String errorCode;
 
-	@JsonProperty("order_id")
-	private String orderId;
+	@JsonProperty("error_description")
+	private String errorDescription;
 	
-	@JsonProperty("trace_id")
-	private String traceId;
+	@JsonProperty("refund_date")
+	private String refundDate;
+	
+	@JsonProperty("refund_id")
+	private Long refundId;
 	
 	@JsonProperty("refund_amount")
 	private Long refundAmount;
@@ -39,7 +42,10 @@ public class FptPayRetrieveRefundResponse {
 	@JsonProperty("description")
 	private String description;
 	
-	@JsonProperty("signature")
-	private String signature;
+	@JsonProperty("reason")
+	private String reason;
+	
+	@JsonProperty("status")
+	private Integer status;
 
 }

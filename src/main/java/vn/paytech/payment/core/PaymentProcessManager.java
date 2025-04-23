@@ -155,17 +155,16 @@ public class PaymentProcessManager {
 			.attempt(transaction.getId(), calculatePaymentFee.getPaymentAmount(), order, paymentMethod, paymentOption, merchantChannel);
 		setUpRetry(transaction, paymentOperation.getRetryableTime());
 		
+		transaction.setBankCode(paymentOperation.getData().getPayment().getBankCode());
+		Optional.ofNullable(merchantFeeTransaction).ifPresent(m -> m.setBankCode(transaction.getBankCode()));
+		commandExecutorService.transactional().execute(
+				paymentCommander.doPersist(transaction),
+				merchantFeeTransaction != null ? paymentCommander.doPersist(merchantFeeTransaction) : Commands.skip("Persist Merchant Fee Transaction")
+		);
+		
 		logger.info("[PaymentProcessManager] Attempt Payment : Order[{}] Result[{}]", order.getId(), mixinMapper.apply(paymentOperation));
 		switch (paymentOperation.getResult()) {
 		case REQUIRES_ACTION:
-			transaction.setBankCode(paymentOperation.getData().getPayment().getBankCode());
-			Optional.ofNullable(merchantFeeTransaction).ifPresent(m -> m.setBankCode(transaction.getBankCode()));
-			
-			commandExecutorService.transactional().execute(
-					paymentCommander.doPersist(transaction),
-					merchantFeeTransaction != null ? paymentCommander.doPersist(merchantFeeTransaction) : Commands.skip("Persist Merchant Fee Transaction")
-			);
-			
 			PaymentAttemptResponse response = new PaymentAttemptResponse();
 			response.setId(paymentOperation.getData().getPayment().getId());
 			response.setAmount(paymentOperation.getData().getPayment().getAmount());
