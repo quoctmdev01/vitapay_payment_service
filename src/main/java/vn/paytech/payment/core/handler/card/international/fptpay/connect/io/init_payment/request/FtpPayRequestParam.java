@@ -20,6 +20,7 @@ public class FtpPayRequestParam {
 	private Card card;
 	private String token;
 	private boolean returnToken;
+	private boolean autoPay;
 	private int paymentMethodOption;
 	
 }

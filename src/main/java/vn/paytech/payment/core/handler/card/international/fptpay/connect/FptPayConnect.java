@@ -42,6 +42,7 @@ import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.request.FtpPayRequestParam;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.init_payment.response.FptPayResponse;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.ipn.FptPayIpnRequest;
+import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.ipn.FptPayRefundIpnRequest;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.refund.FptPayGetAccessTokenRequest;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.refund.FptPayGetAccessTokenResponse;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.refund.FptPayRefundParam;
@@ -70,13 +71,13 @@ public class FptPayConnect {
 
 	@Value("${fptpay.api.retrieve.endpoint}")
 	protected String RETRIEVE_ENDPOINT;
-	
+
 	@Value("${fptpay.api.refund.attempt.endpoint}")
 	protected String REFUND_ENDPOINT;
-	
+
 	@Value("${fptpay.api.refund.retrieve.endpoint}")
 	protected String RETRIEVE_REFUND_ENDPOINT;
-	
+
 	@Value("${fptpay.api.auth.endpoint}")
 	protected String GET_ACCESS_TOKEN_ENDPOINT;
 
@@ -97,10 +98,10 @@ public class FptPayConnect {
 
 	@Value("${fptpay.auth.client_id}")
 	protected String CLIENT_ID;
-	
+
 	@Value("${fptpay.auth.client_secret}")
 	protected String CLIENT_SECRET;
-	
+
 	@Value("${fptpay.config.return_url}")
 	protected String RETURN_URL;
 
@@ -151,7 +152,7 @@ public class FptPayConnect {
 					.map(token -> 
 						FptPayToken.builder()
 							.value(token)
-							.transactionType(TOKEN_TRANSACTION_TYPE)
+							.transactionType(param.isAutoPay() ? "MIT" : "CIT")
 							.build())
 					.orElse(null))
 			.returnToken(param.isReturnToken())
@@ -301,7 +302,7 @@ public class FptPayConnect {
 				.terminalId(TERMINAL_ID)
 				.orderId(param.getPaymentId())
 				.traceId(param.getId())
-				.refundId(param.getRefundId())
+//				.refundId(param.getRefundId())
 				.build();
 		requestDto.setSignature(generateSignature(requestDto));
 		
@@ -381,7 +382,7 @@ public class FptPayConnect {
 		return response.getAccess_token();
 		// @formatter:on
 	}
-	
+
 	protected String generateSignature(FptPayRequest request) {
 		StringBuilder sb = new StringBuilder();
 		sb.append(Optional.ofNullable(request.getMerchantId()).orElse(""));
@@ -434,6 +435,17 @@ public class FptPayConnect {
 		return DigestUtils.sha256Hex(data);
 	}
 
+	protected String generateSignature(FptPayRefundIpnRequest request) {
+		StringBuilder sb = new StringBuilder();
+		sb.append(Optional.ofNullable(request.getRefundDate()).orElse(""));
+		sb.append(Optional.ofNullable(request.getRefundId()).map(String::valueOf).orElse(""));
+		sb.append(Optional.ofNullable(request.getRefundAmount()).map(String::valueOf).orElse(""));
+		sb.append(Optional.ofNullable(request.getRefundType()).map(String::valueOf).orElse(""));
+		sb.append(Optional.ofNullable(request.getStatus()).map(String::valueOf).orElse(""));
+		sb.append(SECRET_KEY);
+		return DigestUtils.sha256Hex(sb.toString());
+	}
+
 	public boolean verify(FptPayIpnRequest request) {
 		try {
 			return request.getSignature().equals(generateSignature(request));
@@ -443,7 +455,17 @@ public class FptPayConnect {
 		}
 		return false;
 	}
-	
+
+	public boolean verify(FptPayRefundIpnRequest request) {
+		try {
+			return request.getSignature().equals(generateSignature(request));
+		} catch (Exception e) {
+			logger.error("FPT Refund Ipn Request Invalid Signature.");
+			logger.error(e.getMessage(), e);
+		}
+		return false;
+	}
+
 	protected String generateSignature(FptPayIpnRequest request) {
 		StringBuilder sb = new StringBuilder();
 		sb.append(Optional.ofNullable(request.getMerchantId()).orElse(""));
