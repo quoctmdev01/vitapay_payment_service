@@ -54,6 +54,7 @@ import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.entity.Payment;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.napas.NapasAuthenticationScheme;
+import vn.paytech.payment.service.BankMessageService;
 import vn.paytech.payment.service.CardTokenService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.PaymentService;
@@ -76,6 +77,7 @@ public class FptPayInternationalCardPaymentMethodHandler
 	protected final PaymentService paymentService;
 	protected final OrderService orderService;
 	protected final CardTokenService cardTokenService;
+	protected final BankMessageService bankMessageService;
 	protected final CoreChannelFactory coreChannelFactory;
 	protected final MixInMapper mixInMapper;
 
@@ -129,8 +131,8 @@ public class FptPayInternationalCardPaymentMethodHandler
 		);
 		
 		FptPayResponse response = fptPayConnect.init(param);
-
-		switch (Optional.ofNullable(response.getResult()).map(FptPayResult::getCode).orElse("")) {
+		String responseCode = Optional.ofNullable(response.getResult()).map(FptPayResult::getCode).orElse("");
+		switch (responseCode) {
 		case "":
 			break;
 		case "200":
@@ -190,13 +192,13 @@ public class FptPayInternationalCardPaymentMethodHandler
 			return PaymentOperation.<PaymentOperationData>builder()
 					.result(PaymentOperationResult.FAILED)
 					.data(PaymentOperationData.builder().payment(payment).build())
-					.error(new RestException(CommonCode.REQUEST_INVALID))
+					.error(getProviderError(responseCode))
 					.build();
 		default:
 			return PaymentOperation.<PaymentOperationData>builder()
 					.result(PaymentOperationResult.PENDING)
 					.data(PaymentOperationData.builder().payment(payment).build())
-					.error(new RestException(CommonCode.REQUEST_INVALID))
+					.error(getProviderError(responseCode))
 					.build();
 		}
 		AssertUtil.isTrue(Optional.ofNullable(response).map(FptPayResponse::getPaymentUrl).map(StringUtils::hasText).orElse(false), new RestException(ProviderCode.PROVIDER_CONNECT_TIMEOUT));
@@ -524,6 +526,12 @@ public class FptPayInternationalCardPaymentMethodHandler
 		masked.append(suffix);
 
 		return masked.toString();
+	}
+
+	protected RestException getProviderError(String code) {
+		return Optional.ofNullable(code).flatMap(c -> bankMessageService.getBankMessage(BankIssue.FPT_PAY.name(), c))
+				.map(msg -> new RestException(msg.getPaytechCode(), msg.getPaytechMessage()))
+				.orElseGet(() -> new RestException(ProviderCode.PROVIDER_FAILED_RESULT));
 	}
 
 }

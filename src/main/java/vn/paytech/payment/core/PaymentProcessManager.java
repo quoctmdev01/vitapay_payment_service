@@ -232,7 +232,6 @@ public class PaymentProcessManager {
 				result = socketServiceClient.generateRedirectUrl(merchantChannel, PaymentResultCode.FAILED, PaymentResultCode.FAILED.getDescription());
 				return result;
 			case CREATED:
-				setUpRetry(transaction, null);
 			case AUTHORIZING:
 				break;
 			default:
