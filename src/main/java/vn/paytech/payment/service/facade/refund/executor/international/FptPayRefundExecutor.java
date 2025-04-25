@@ -1,8 +1,10 @@
 package vn.paytech.payment.service.facade.refund.executor.international;
 
+import java.util.Date;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import vn.paytech.payment.common.JCode.ProviderCode;
@@ -30,6 +32,9 @@ public class FptPayRefundExecutor extends DefaultRefundExecutor {
 
 	@Autowired
 	protected PaymentService paymentService;
+	
+	@Value("${scheduling.refund-retrieve.retryable-time:300000}")
+	protected long retryableTime;
 
 	@Override
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
@@ -73,6 +78,12 @@ public class FptPayRefundExecutor extends DefaultRefundExecutor {
 	@Override
 	protected TransactionRefundOperation getRefundOperation(TransactionAggregateData transactionAggregateData) {
 		return TransactionRefundOperation.REFUND;
+	}
+	
+	@Override
+	protected void setUpRetry(TransactionRefundRequest refundRequest) {
+		refundRequest.setRetryableTime(new Date(new Date().getTime() + retryableTime));
+		commandExecutorService.transactional().execute(doPersistTransactionRefundRequest(refundRequest));
 	}
 
 }

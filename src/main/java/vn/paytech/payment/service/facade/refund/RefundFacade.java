@@ -227,6 +227,34 @@ public class RefundFacade {
 		}
 		// @formatter:on
 	}
+	
+	@SneakyThrows
+	public TransactionRefundRequest retrieveRefundTransaction(String id) {
+		// @formatter:off
+		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
+				.findById(id)
+				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND));
+		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod(), transactionRefundRequest.getBankCode());
+		try {
+			return executor.retrieveRefundTransaction(transactionRefundRequest);
+		} catch (RestException e) {
+			logger.warn("Có lỗi xảy ra khi retrieveRefundTransaction.");
+			transactionRefundRequest.setReason(e.getMessage());
+			commandExecutorService.transactional().asynchronous().execute(
+					Commands.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
+							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
+						}
+						return null;
+					})
+			);
+			throw e;
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+			throw e;
+		}
+		// @formatter:on
+	}
 
 	protected RefundExecutor getRefundExecutor(String method, String bankCode) {
 		switch (Method.valueOf(method)) {

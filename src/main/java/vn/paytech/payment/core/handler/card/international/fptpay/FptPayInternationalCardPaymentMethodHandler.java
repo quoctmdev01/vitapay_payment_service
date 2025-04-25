@@ -448,6 +448,7 @@ public class FptPayInternationalCardPaymentMethodHandler
 		cardToken.setCustomerId(customerId);
 		cardToken.setChannel(merchantChannel.getConfig().getChannel());
 		cardToken.setBankIssue(BankIssue.FPT_PAY.name());
+		cardToken.setBankCode(BankIssue.FPT_PAY.name());
 		cardToken.setAuthorizationId(BankIssue.FPT_PAY.name());
 		cardToken.setTokenType(TokenType.INTERNATIONAL_CARD_TOKEN);
 		cardToken.setStatus(CardTokenStatus.CREATED);
@@ -476,7 +477,7 @@ public class FptPayInternationalCardPaymentMethodHandler
 			cardToken.setUpdateDate(new Date());
 			cardToken.setCardScheme(Optional.ofNullable(tokenResult).map(FptPayToken::getCardBrand).orElse(null));
 			cardToken.setCardBrand(Optional.ofNullable(tokenResult).map(FptPayToken::getCardBrand).orElse(null));
-			cardToken.setBankCode(cardToken.getCardBrand());
+			cardToken.setBankCode(BankIssue.FPT_PAY.name());
 			commandExecutorService.transactional().execute(
 				Commands.withName("Persist CardToken[" + cardToken.getId() + "]").command(() -> {
 					return cardTokenService.save(cardToken);

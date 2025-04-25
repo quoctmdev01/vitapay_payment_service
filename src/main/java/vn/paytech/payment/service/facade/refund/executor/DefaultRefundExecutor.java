@@ -207,6 +207,8 @@ public class DefaultRefundExecutor implements RefundExecutor {
 					doPersistTransactionRefundRequest(refundRequest)
 			);
 			
+			setUpRetry(refundRequest);
+			
 			try {
 				commandExecutorService.execute(
 						doCancelWithBank(refundRequest)
@@ -232,6 +234,10 @@ public class DefaultRefundExecutor implements RefundExecutor {
 					"RefundRequest status không hợp lệ : " + refundRequest.getStatus());
 		}
 		return refundRequest;
+	}
+
+	protected void setUpRetry(TransactionRefundRequest refundRequest) {
+		
 	}
 
 	@Override
