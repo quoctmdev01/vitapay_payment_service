@@ -32,7 +32,7 @@ public class FptPayRefundExecutor extends DefaultRefundExecutor {
 
 	@Autowired
 	protected PaymentService paymentService;
-	
+
 	@Value("${scheduling.refund-retrieve.retryable-time:300000}")
 	protected long retryableTime;
 
@@ -50,6 +50,8 @@ public class FptPayRefundExecutor extends DefaultRefundExecutor {
 			switch (Optional.ofNullable(response.getStatus()).orElse(999)) {
 			case 600:
 				return null;
+			case 602:
+				throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT);
 			default:
 				break;
 			}
@@ -65,7 +67,24 @@ public class FptPayRefundExecutor extends DefaultRefundExecutor {
 			switch (Optional.ofNullable(response.getResultCode()).orElse("")) {
 			case "200":
 				break;
+			case "701":
+			case "702":
+			case "703":
+			case "704":
+			case "705":
+			case "707":
+			case "708":
+			case "709":
+			case "710":
+			case "711":
+			case "712":
 			case "713":
+			case "714":
+			case "715":
+			case "716":
+			case "726":
+			case "721":
+			case "723":
 				throw new FailureResultRestException(ProviderCode.PROVIDER_FAILED_RESULT);
 			default:
 				break;
@@ -79,7 +98,7 @@ public class FptPayRefundExecutor extends DefaultRefundExecutor {
 	protected TransactionRefundOperation getRefundOperation(TransactionAggregateData transactionAggregateData) {
 		return TransactionRefundOperation.REFUND;
 	}
-	
+
 	@Override
 	protected void setUpRetry(TransactionRefundRequest refundRequest) {
 		refundRequest.setRetryableTime(new Date(new Date().getTime() + retryableTime));
