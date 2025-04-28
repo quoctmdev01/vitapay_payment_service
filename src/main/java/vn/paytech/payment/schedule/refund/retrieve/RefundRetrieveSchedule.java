@@ -1,5 +1,6 @@
 package vn.paytech.payment.schedule.refund.retrieve;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -50,6 +51,9 @@ public class RefundRetrieveSchedule {
 
 	@Value("${scheduling.refund-retrieve.warn.threadId:0}")
 	protected String THREAD_ID;
+	
+	@Value("${scheduling.refund-retrieve.warn.warnCount:10}")
+	protected int WARN_COUNT;
 
 	@Scheduled(cron = "${scheduling.refund-retrieve.cron:-}")
 	public void apply() {
@@ -69,7 +73,7 @@ public class RefundRetrieveSchedule {
 				logger.error(e.getMessage(), e);
 			}
 		}
-		if(!pendingList.isEmpty()) {
+		if(!pendingList.isEmpty() && LocalDateTime.now().getMinute() % WARN_COUNT == 0) {
 			warn(datas);
 		}
 		// @formatter:on
