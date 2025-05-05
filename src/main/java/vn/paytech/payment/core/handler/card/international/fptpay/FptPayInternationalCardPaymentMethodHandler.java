@@ -532,7 +532,7 @@ public class FptPayInternationalCardPaymentMethodHandler
 	protected RestException getProviderError(String code) {
 		return Optional.ofNullable(code).flatMap(c -> bankMessageService.getBankMessage(BankIssue.FPT_PAY.name(), c))
 				.map(msg -> new RestException(msg.getPaytechCode(), msg.getPaytechMessage()))
-				.orElseGet(() -> new RestException(ProviderCode.PROVIDER_FAILED_RESULT));
+				.orElseGet(() -> new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Có lỗi xảy ra, vui lòng thử lại sau."));
 	}
 
 }
