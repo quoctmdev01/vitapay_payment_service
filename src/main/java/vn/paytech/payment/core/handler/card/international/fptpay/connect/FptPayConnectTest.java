@@ -28,7 +28,7 @@ public class FptPayConnectTest extends FptPayConnect {
 		try {
 			String number = Optional.ofNullable(param.getCard()).map(Card::getNumber).orElse("");
 			if (number.startsWith("40000000000090")) {
-				return FptPayResponse.builder().result(FptPayResult.builder().code(number.substring(number.length() - 2)).build()).build();
+				return FptPayResponse.builder().result(FptPayResult.builder().code("-" + number.substring(number.length() - 2)).build()).build();
 			}
 		} catch (Exception e) {
 			throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Giả lập lỗi");
