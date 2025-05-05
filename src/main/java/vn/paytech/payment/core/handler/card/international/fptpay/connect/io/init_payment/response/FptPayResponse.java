@@ -3,6 +3,7 @@ package vn.paytech.payment.core.handler.card.international.fptpay.connect.io.ini
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayOrder;
@@ -12,6 +13,7 @@ import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.comm
 import vn.paytech.payment.core.handler.card.international.fptpay.connect.io.common.FptPayTxn;
 
 @Data
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class FptPayResponse {
