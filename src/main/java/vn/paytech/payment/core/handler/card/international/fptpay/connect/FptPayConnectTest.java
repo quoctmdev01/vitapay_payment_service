@@ -39,6 +39,12 @@ public class FptPayConnectTest extends FptPayConnect {
 			if (number.startsWith("4000000000006")) {
 				return FptPayResponse.builder().result(FptPayResult.builder().code("-" + number.substring(number.length() - 3)).build()).build();
 			}
+			if (number.startsWith("400000000000500")) {
+				return FptPayResponse.builder().result(FptPayResult.builder().code(number.substring(number.length() - 1)).build()).build();
+			}
+			if (number.startsWith("400000000000400")) {
+				return FptPayResponse.builder().result(FptPayResult.builder().code("-" + number.substring(number.length() - 1)).build()).build();
+			}
 		} catch (Exception e) {
 			throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Giả lập lỗi");
 		}
