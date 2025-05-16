@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import lombok.SneakyThrows;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.common.JCode.CommonCode;
@@ -26,6 +27,7 @@ import vn.paytech.payment.common.JConstants.TokenType;
 import vn.paytech.payment.common.URI;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.token.DeleteTokenRequest;
+import vn.paytech.payment.io.token.DetailTokenRequest;
 import vn.paytech.payment.io.token.RetrieveTokenRequest;
 import vn.paytech.payment.service.tokenization.TokenFacade;
 import vn.paytech.payment.service.tokenization.TokenFacadeManager;
@@ -70,6 +72,13 @@ public class TokenController extends BaseController {
 				"Chữ ký không hợp lệ"
 		);
 		return response(getTokenFacade(retrieveTokenRequest.getTokenType()).getSavedToken(retrieveTokenRequest, authenticatedChannel));
+	}
+	
+	@SneakyThrows
+	@PostMapping(value = "/detail")
+	public ResponseEntity<?> detailToken(@RequestBody String retrieveTokenRequestDto) {
+		DetailTokenRequest request = validateRequest(retrieveTokenRequestDto, DetailTokenRequest.class);
+		return response(getTokenFacade(TokenType.ALL).getTokenDetail(request));
 	}
 	// @formatter:on
 
