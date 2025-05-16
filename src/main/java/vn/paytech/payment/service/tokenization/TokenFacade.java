@@ -20,6 +20,7 @@ import vn.paytech.payment.common.JConstants.TokenType;
 import vn.paytech.payment.entity.CardToken;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.io.token.DetailTokenRequest;
 import vn.paytech.payment.io.token.RetrieveTokenRequest;
 import vn.paytech.payment.io.token.SavedTokenVO;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
@@ -105,6 +106,16 @@ public abstract class TokenFacade {
 		return new SavedTokenVO(cardToken);
 	}
 
+	public SavedTokenVO getTokenDetail(DetailTokenRequest request) {
+		Order order = orderService.findById(request.getOrderId());
+		orderRequestAuthenticatorService.validateRequest(order, request.getOrderKey());
+		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
+		CardToken cardToken = cardTokenService
+				.findCardToken(coreChannel.getAuthenticator().decrypt(request.getToken()), null, order.getPayerId(), coreChannel.getConfig().getChannel(), null, CardTokenStatus.LINKED)
+				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy token."));
+		return new SavedTokenVO(cardToken);
+	}
+	
 	// ------------------- DELETE -------------------
 
 	/**
