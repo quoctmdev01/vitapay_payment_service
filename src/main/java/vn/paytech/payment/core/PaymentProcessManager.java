@@ -328,6 +328,7 @@ public class PaymentProcessManager {
 		// @formatter:off
 		switch (operation.getResult()) {
 		case SUCCEEDED:
+		case APPROVED:
 			return socketServiceClient.generateRedirectUrl(merchantChannel, PaymentResultCode.OK, PaymentResultCode.OK.getDescription());
 		case INOPERATIVE:
 			switch (operation.getInoperativeType()) {
