@@ -129,7 +129,7 @@ public class FptPayConnect {
 		FptPayRequest requestDto = FptPayRequest.builder()
 			.merchantId(MERCHANT_ID)
 			.terminalId(TERMINAL_ID)
-			.method(FptPayMethod.builder().value("INTERNATIONAL").option(0).build())
+			.method(FptPayMethod.builder().value("INTERNATIONAL").option(1).build())
 			.order(
 				FptPayOrder.builder()
 					.id(param.getId())
@@ -152,7 +152,7 @@ public class FptPayConnect {
 					.map(token -> 
 						FptPayToken.builder()
 							.value(token)
-							.transactionType(param.isAutoPay() ? "MIT" : "CIT")
+							.transactionType("MIT")
 							.build())
 					.orElse(null))
 			.returnToken(param.isReturnToken())
