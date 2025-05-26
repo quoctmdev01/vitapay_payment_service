@@ -27,7 +27,7 @@ public class VietcomBankRetrieveController {
 	@SneakyThrows
 	protected ResponseEntity<?> ipn(@RequestBody VcbIpnRequest request) {
 		logger.info("VCB IPN : {}", mapper.writeValueAsString(request));
-		return ResponseEntity.noContent().build();
+		return ResponseEntity.ok().build();
 	}
 
 }
