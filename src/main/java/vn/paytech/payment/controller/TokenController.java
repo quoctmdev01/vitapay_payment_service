@@ -1,6 +1,5 @@
 package vn.paytech.payment.controller;
 
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -8,7 +7,6 @@ import javax.validation.ConstraintViolation;
 import javax.validation.Validator;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationContext;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import lombok.SneakyThrows;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.channel.CoreChannelFactory;
 import vn.paytech.payment.common.JCode.CommonCode;
@@ -28,8 +27,10 @@ import vn.paytech.payment.common.JConstants.TokenType;
 import vn.paytech.payment.common.URI;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.io.token.DeleteTokenRequest;
+import vn.paytech.payment.io.token.DetailTokenRequest;
 import vn.paytech.payment.io.token.RetrieveTokenRequest;
 import vn.paytech.payment.service.tokenization.TokenFacade;
+import vn.paytech.payment.service.tokenization.TokenFacadeManager;
 import vn.paytech.payment.utils.AssertUtil;
 
 @RestController
@@ -38,10 +39,10 @@ public class TokenController extends BaseController {
 
 	@Autowired
 	private CoreChannelFactory coreChannelFactory;
-	
+
 	@Autowired
-	private ApplicationContext applicationContext;
-	
+	private TokenFacadeManager tokenFacadeManager;
+
 	@Autowired
 	private Validator validator;
 
@@ -50,7 +51,7 @@ public class TokenController extends BaseController {
 	@GetMapping(value = "/retrieve")
 	public ResponseEntity<?> retrieveTokens(
 			@RequestParam(name = "orderId") String id,
-			@RequestParam(name = "tokenType") TokenType tokenType,
+			@RequestParam(name = "tokenType", defaultValue = "ALL") TokenType tokenType,
 			@RequestHeader(name = "orderKey") String orderKey) throws Exception {
 		return response(getTokenFacade(tokenType).getSavedToken(id, orderKey));
 	}
@@ -71,6 +72,13 @@ public class TokenController extends BaseController {
 				"Chữ ký không hợp lệ"
 		);
 		return response(getTokenFacade(retrieveTokenRequest.getTokenType()).getSavedToken(retrieveTokenRequest, authenticatedChannel));
+	}
+	
+	@SneakyThrows
+	@PostMapping(value = "/detail")
+	public ResponseEntity<?> detailToken(@RequestBody String retrieveTokenRequestDto) {
+		DetailTokenRequest request = validateRequest(retrieveTokenRequestDto, DetailTokenRequest.class);
+		return response(getTokenFacade(TokenType.ALL).getTokenDetail(request));
 	}
 	// @formatter:on
 
@@ -107,8 +115,7 @@ public class TokenController extends BaseController {
 	// @formatter:on
 
 	private TokenFacade getTokenFacade(TokenType tokenType) {
-		return applicationContext.getBean(Optional.ofNullable(tokenType.getFacadeClass())
-				.orElseThrow(() -> new RestException(CommonCode.FEATURE_NOT_AVAILABLE)));
+		return tokenFacadeManager.getTokenFacade(tokenType);
 	}
 
 	public <T> T validateRequest(String data, Class<T> valueType) {

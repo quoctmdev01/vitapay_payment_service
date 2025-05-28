@@ -19,10 +19,10 @@ import vn.paytech.payment.common.JConstants.OutboxEventStatus;
 import vn.paytech.payment.entity.RetrieveRefundOutboxEvent;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.outbox.OutboxEventProjection;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.RetrieveRefundOutboxEventService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 
 @ConditionalOnProperty(value = "outbox.refund.enable", havingValue = "true")
 @Component
@@ -64,9 +64,9 @@ public class RetrieveRefundOutboxEventProducer {
 	public void publishEvent(RetrieveRefundOutboxEvent outboxEvent) throws Exception {
 		// @formatter:off
 		logger.info("[RETRIEVE REFUND EVENT PRODUCER] : RetrieveRefundOutboxEvent[{}] - Original Trace[{}] - Payment[{}] - Reload[{}]", outboxEvent.getId(), outboxEvent.getTraceId(), outboxEvent.getData(), outboxEvent.getReload());
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				doUpdateOutboxEventStatus(outboxEvent, OutboxEventStatus.APPROVED),
-				Command.withName("Publish ZaloPayPaymentOutboxEvent[" + outboxEvent.getId() + "] to Topic[" + outboxEventTopic + "]").command(() -> {
+				Commands.withName("Publish ZaloPayPaymentOutboxEvent[" + outboxEvent.getId() + "] to Topic[" + outboxEventTopic + "]").command(() -> {
 					kafkaTemplate.send(outboxEventTopic, outboxEvent);
 					return null;
 				})
@@ -82,7 +82,7 @@ public class RetrieveRefundOutboxEventProducer {
 	public NamedCommand<Void> doUpdateOutboxEventStatus(RetrieveRefundOutboxEvent outboxEvent,
 			OutboxEventStatus status) {
 		// @formatter:off
-		return Command.withName("Update RetrieveRefundOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
+		return Commands.withName("Update RetrieveRefundOutboxEvent[" + outboxEvent.getId() + "] status -> " + status).command(() -> {
 			outboxEvent.setUpdatedTime(new Date());
 			if (outboxEventService.updateOutboxEventStatus(outboxEvent.getId(), status, outboxEvent.getStatus(), outboxEvent.getUpdatedTime()) != 1) {
 				logger.error("Update RetrieveRefundOutboxEvent[{}] status failed. Current Status : {}, Incoming Status : {}", outboxEvent.getId(), outboxEvent.getStatus(), status.name());

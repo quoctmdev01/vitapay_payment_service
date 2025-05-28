@@ -12,9 +12,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 
 import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.common.JConstants.OrderStatus;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.OrderService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 
 @Configuration
 @EnableScheduling
@@ -39,8 +39,8 @@ public class OrderTimeoutSchedule {
 		Date now = new Date();
 		Date fromDate = new Date(now.getTime() - timeUnit.toMillis(duration));
 
-		commandExecutorService.transactionalExecute(
-			Command.withName("Update Order Timeout From[" + fromDate + "]")
+		commandExecutorService.transactional().execute(
+			Commands.withName("Update Order Timeout From[" + fromDate + "]")
 				.command(() -> {
 					int result = orderService.updateOrderTimeout(fromDate, OrderStatus.TIMEOUT, OrderStatus.CREATED, now);
 					logger.info("[TIMEOUT] Order Status Updated : {}", result);

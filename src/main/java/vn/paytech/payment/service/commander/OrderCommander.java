@@ -1,4 +1,4 @@
-package vn.paytech.payment.service.command;
+package vn.paytech.payment.service.commander;
 
 import java.util.Date;
 
@@ -12,6 +12,8 @@ import vn.paytech.payment.common.JConstants.OrderStatus;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.service.OrderService;
+import vn.paytech.payment.service.command.Commands;
+import vn.paytech.payment.service.command.NamedCommand;
 
 @Service
 public class OrderCommander {
@@ -25,7 +27,7 @@ public class OrderCommander {
 	 * (Only) Persist order vào database
 	 */
 	public NamedCommand<Void> doPersistOrder(Order order) {
-		return new NamedCommand<>("Persist order", () -> {
+		return Commands.withName(() -> "Persist order").command(() -> {
 			orderService.save(order);
 			return null;
 		});
@@ -33,7 +35,7 @@ public class OrderCommander {
 
 	// @formatter:off
 	public NamedCommand<Void> doUpdateOrderStatus(Order order, OrderStatus status) {
-		return new NamedCommand<>("Update Order[" + order.getId()+"] status -> " + status.name(), () -> {
+		return Commands.withName(() -> "Update Order[" + order.getId()+"] status -> " + status.name()).command(() -> {
 			order.setUpdateDate(new Date());
 			if (orderService.updateOrderStatus(order.getId(), status, OrderStatus.valueOf(order.getStatus()), order.getUpdateDate()) != 1) {
 				logger.error("Update order status failed. Id : {}, Current Status : {}, Incoming Status : {}", order.getId(), order.getStatus(), status.name());

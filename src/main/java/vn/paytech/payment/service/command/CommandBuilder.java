@@ -1,18 +1,28 @@
 package vn.paytech.payment.service.command;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import java.util.function.Supplier;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class CommandBuilder {
 
-	private String name;
+	private boolean conditional;
+	private Supplier<String> name;
+
+	public CommandBuilder(Supplier<String> name) {
+		this.name = name;
+		this.conditional = true;
+	}
+
+	public CommandBuilder withCondition(boolean condition) {
+		this.conditional = condition;
+		return this;
+	}
 
 	public <T> NamedCommand<T> command(Command<T> command) {
-		return new NamedCommand<>(name, command);
+		return new DefaultNamedCommand<>(name, conditional, command);
+	}
+
+	public ComposedCommand compose(NamedCommand<?>... commands) {
+		return new ComposedCommand(name, conditional, commands);
 	}
 
 }

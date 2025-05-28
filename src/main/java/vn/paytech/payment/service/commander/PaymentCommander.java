@@ -1,4 +1,4 @@
-package vn.paytech.payment.service.command;
+package vn.paytech.payment.service.commander;
 
 import java.util.Date;
 import java.util.List;
@@ -18,6 +18,8 @@ import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.service.PaymentService;
 import vn.paytech.payment.service.TransactionService;
 import vn.paytech.payment.service.WalletService;
+import vn.paytech.payment.service.command.Commands;
+import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.utils.AssertUtil;
 
 @Service
@@ -38,7 +40,7 @@ public class PaymentCommander {
 	 * Process money transaction, status -> APPROVED
 	 */
 	public NamedCommand<Void> doProcessMoney(Transaction transaction) {
-		return new NamedCommand<>("Process Money Transaction[" + transaction.getId() + "]", () -> {
+		return Commands.withName(() -> "Process Money Transaction[" + transaction.getId() + "]").command(() -> {
 			walletService.processMoney(transaction);
 			updateTransactionStatus(transaction, TransactionStatus.APPROVED);
 			return null;
@@ -49,7 +51,7 @@ public class PaymentCommander {
 	 * Process money transactions, set status -> APPROVED và update date
 	 */
 	public NamedCommand<Void> doProcessMoney(List<Transaction> transactions) {
-		return new NamedCommand<>("Process Money " + transactions.size() + " Transactions", () -> {
+		return Commands.withName(() -> "Process Money " + transactions.size() + " Transactions").command(() -> {
 			for (Transaction transaction : transactions) {
 				walletService.processMoney(transaction);
 				updateTransactionStatus(transaction, TransactionStatus.APPROVED);
@@ -61,9 +63,9 @@ public class PaymentCommander {
 	/**
 	 * Refund transaction
 	 */
-	public NamedCommand<Void> doRefundTransaction(Transaction transaction) {
+	public NamedCommand<Void> doRefund(Transaction transaction) {
 		// @formatter:off
-		return new NamedCommand<>("Process Refund Transaction[" + transaction.getId() + "]", () -> {
+		return Commands.withName(() -> "Process Refund Transaction[" + transaction.getId() + "]").command(() -> {
 			AssertUtil.isTrue(TransactionStatus.valueOf(transaction.getStatus()) == TransactionStatus.APPROVED, TransactionCode.TRANSACTION_STATUS_INVALID, "Trạng thái giao dịch không hợp lệ để hủy.");
 			walletService.processRefundMoney(transaction);
 			updateTransactionStatus(transaction, TransactionStatus.REFUNDED);
@@ -75,8 +77,8 @@ public class PaymentCommander {
 	/**
 	 * (Only) Persist payment vào database
 	 */
-	public NamedCommand<Void> doPersistPayment(Payment payment) {
-		return new NamedCommand<>("Persist Payment", () -> {
+	public NamedCommand<Void> doPersist(Payment payment) {
+		return Commands.withName(() -> "Persist Payment").command(() -> {
 			paymentService.save(payment);
 			return null;
 		});
@@ -85,8 +87,8 @@ public class PaymentCommander {
 	/**
 	 * (Only) Persist transaction vào database
 	 */
-	public NamedCommand<Void> doPersistTransaction(Transaction transaction) {
-		return new NamedCommand<>("Persist transaction", () -> {
+	public NamedCommand<Void> doPersist(Transaction transaction) {
+		return Commands.withName(() -> "Persist transaction").command(() -> {
 			transactionService.save(transaction);
 			return null;
 		});
@@ -95,8 +97,8 @@ public class PaymentCommander {
 	/**
 	 * (Only) Persist transactions vào database
 	 */
-	public NamedCommand<Void> doPersistTransaction(List<Transaction> transactions) {
-		return new NamedCommand<>("Persist " + transactions.size() + " transaction", () -> {
+	public NamedCommand<Void> doPersist(List<Transaction> transactions) {
+		return Commands.withName(() -> "Persist " + transactions.size() + " transaction").command(() -> {
 			for (Transaction transaction : transactions) {
 				transactionService.save(transaction);
 			}
@@ -106,7 +108,7 @@ public class PaymentCommander {
 
 	// @formatter:off
 	public NamedCommand<Void> doUpdatePaymentStatus(Payment payment, PaymentStatus status) {
-		return new NamedCommand<>("Update Payment[" + payment.getId() + "] status -> " + status.name(), () -> {
+		return Commands.withName(() -> "Update Payment[" + payment.getId() + "] status -> " + status.name()).command(() -> {
 			payment.setUpdateDate(new Date());
 			if (paymentService.updatePaymentStatus(payment.getId(), status, PaymentStatus.valueOf(payment.getStatus()), payment.getUpdateDate()) != 1) {
 				logger.error("Update payment status failed. Id : {}, Current Status : {}, Incoming Status : {}", payment.getId(), payment.getStatus(), status.name());
@@ -119,7 +121,7 @@ public class PaymentCommander {
 	// @formatter:on
 
 	public NamedCommand<Void> doUpdateTransactionStatus(Transaction transaction, TransactionStatus status) {
-		return new NamedCommand<>("Update Transaction[" + transaction.getId() + "] status -> " + status.name(), () -> {
+		return Commands.withName(() -> "Update Transaction[" + transaction.getId() + "] status -> " + status.name()).command(() -> {
 			updateTransactionStatus(transaction, status);
 			return null;
 		});

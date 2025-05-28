@@ -1,9 +1,6 @@
 package vn.paytech.payment.common;
 
 import lombok.Getter;
-import vn.paytech.payment.service.tokenization.InternationCardTokenFacade;
-import vn.paytech.payment.service.tokenization.NapasTokenFacade;
-import vn.paytech.payment.service.tokenization.TokenFacade;
 
 public class JConstants {
 	public static final String WATER = "WATER";
@@ -268,7 +265,7 @@ public class JConstants {
 	}
 
 	public static enum Method {
-		FORM("Form input"), WEB("WebPay"), WALLET("Wallet"), CARD("CARD"), QRCODE_VA("QRCODE_VA"),
+		FORM("Form input"), WEB("WebPay"), WALLET("Wallet"), CARD("CARD"), QRCODE_VA("QRCODE_VA"), VA_QRCODE("VA_QRCODE"),
 		INTERNATIONAL_CARD("INTERNATIONAL_CARD"), DOMESTIC_BANK_ACCOUNT_NUMBER("DOMESTIC_BANK_ACCOUNT_NUMBER"), ZALOPAY("ZALOPAY");
 
 		public final String value;
@@ -335,22 +332,11 @@ public class JConstants {
 	}
 
 	public enum BankIssue {
-		NAPAS, MPGS, ZALOPAY;
+		NAPAS, MPGS, ZALOPAY, FPT_PAY;
 	}
 
 	public enum TokenType {
-
-		DOMESTIC_CARD_TOKEN(NapasTokenFacade.class), INTERNATIONAL_CARD_TOKEN(InternationCardTokenFacade.class);
-
-		private final Class<? extends TokenFacade> facadeClass;
-
-		private TokenType(Class<? extends TokenFacade> facadeClass) {
-			this.facadeClass = facadeClass;
-		}
-
-		public Class<? extends TokenFacade> getFacadeClass() {
-			return facadeClass;
-		}
+		DOMESTIC_CARD_TOKEN, INTERNATIONAL_CARD_TOKEN, ALL;
 	}
 
 	public enum CardTokenStatus {

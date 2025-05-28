@@ -29,7 +29,7 @@ import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.napas.NapasRetrieveResponse;
 import vn.paytech.payment.outbox.napas.NapasPaymentOutboxData;
 import vn.paytech.payment.service.NapasPaymentService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
 import vn.paytech.payment.service.facade.payment.napas.connect.NapasConnect;
@@ -88,10 +88,10 @@ public class NapasPaymentRetriever extends DefaultPaymentProcessor {
 			try {
 				retrieveNapasRetrieveResponse(response, parentTransaction, payment, napasPayment);
 			} catch (FailureResultRestException e) {
-				commandExecutorService.transactionalExecute(
+				commandExecutorService.transactional().execute(
 						doUnlockVoucher(coreChannel),
 						paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.FAILED),
-						paymentCommander.doPersistPayment(payment),
+						paymentCommander.doPersist(payment),
 						paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED)
 				);
 				logger.error(e.getMessage(), e);
@@ -104,7 +104,7 @@ public class NapasPaymentRetriever extends DefaultPaymentProcessor {
 
 			// EXECUTE PAYMENT
 			List<Invoice> invoices = executePayment(order, payment, parentTransaction, childTransactions);
-			commandExecutorService.transactionalExecute(doPersistNapasPayment(napasPayment));
+			commandExecutorService.transactional().execute(doPersistNapasPayment(napasPayment));
 			// PAY BILL
 			postPaymentSuccess(order, payment, invoices, coreChannel);
 		default:
@@ -177,7 +177,7 @@ public class NapasPaymentRetriever extends DefaultPaymentProcessor {
 	// ------------------- COMMANDS ------------------
 
 	protected NamedCommand<Void> doPersistNapasPayment(NapasPayment payment) {
-		return Command.withName("Persist NapasPayment").command(() -> {
+		return Commands.withName("Persist NapasPayment").command(() -> {
 			napasPaymentService.save(payment);
 			return null;
 		});

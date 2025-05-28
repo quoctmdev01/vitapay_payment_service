@@ -21,8 +21,8 @@ import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.client.NotificationServiceClient;
 import vn.paytech.payment.repository.PaymentRepository;
 import vn.paytech.payment.schedule.risk.napas.io.FraudPaymentProjection;
-import vn.paytech.payment.service.CommandExecutorService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 import vn.paytech.payment.utils.Utils;
 
 @Configuration
@@ -94,7 +94,7 @@ public class NapasAmountRiskTask {
 		}
 		sb.append("```");
 		commandExecutorService.execute(
-			Command.withName("Send Telegram Message")
+			Commands.withName("Send Telegram Message")
 				.command(() -> {
 					notificationServiceClient.sendTelegramMessage(BOT_ID, CHAT_ID, THREAD_ID, sb.toString());
 				return null;

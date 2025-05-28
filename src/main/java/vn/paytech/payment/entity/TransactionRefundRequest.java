@@ -108,6 +108,15 @@ public class TransactionRefundRequest {
 	
 	@Column(name = "refund_response_id")
 	private String refundResponseId;
+	
+	@Column(name = "retryable_time")
+	private Date retryableTime;
+	
+	@Column(name = "reload_time")
+	private Date reloadTime;
+	
+	@Column(name = "reload_count")
+	private int reloadCount;
 
 	@JsonIgnore
 	@OneToMany

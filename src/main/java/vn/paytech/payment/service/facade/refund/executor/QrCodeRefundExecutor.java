@@ -20,7 +20,7 @@ import vn.paytech.payment.io.emoney.RefundVAResponse;
 import vn.paytech.payment.io.vitapay.ConfirmRefundTransactionRequest;
 import vn.paytech.payment.io.vitapay.ExecuteRefundTransactionRequest;
 import vn.paytech.payment.service.PaymentService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.utils.AssertUtil;
 
@@ -106,7 +106,7 @@ public class QrCodeRefundExecutor extends DefaultRefundExecutor {
 					+ executeRequest.getReason());
 
 			// @formatter:off
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					doRefuseRefundTransaction(refundRequest)
 			);
 			// @formatter:on
@@ -152,7 +152,7 @@ public class QrCodeRefundExecutor extends DefaultRefundExecutor {
 	@Override
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
 		// @formatter:off
-		return Command.withName("[EMONEY REFUND] Request refund.").command(() -> {
+		return Commands.withName("[EMONEY REFUND] Request refund.").command(() -> {
 			Payment payment = paymentService.findById(refundRequest.getTransactionId());
 			RefundVAResponse response = emoneyServiceClient.requestReverseDeposit(payment.getRefId(), refundRequest.getId(), refundRequest.getAmount() + refundRequest.getUserFee(), refundRequest.getAccountId(), refundRequest.getNote());
 			

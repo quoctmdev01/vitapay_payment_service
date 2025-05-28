@@ -42,14 +42,14 @@ import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.Rest;
 import vn.paytech.payment.outbox.refund.RetrieveRefundOutboxData;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.RetrieveRefundOutboxEventService;
 import vn.paytech.payment.service.TransactionRefundRequestService;
 import vn.paytech.payment.service.TransactionService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
-import vn.paytech.payment.service.command.PaymentCommander;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
+import vn.paytech.payment.service.commander.PaymentCommander;
 import vn.paytech.payment.service.facade.fee.impl.CommonRefundFeeCalculator;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
 import vn.paytech.payment.service.facade.refund.RefundExecutor;
@@ -158,10 +158,10 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		// @formatter:on
 
 		// @formatter:off - Persist
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				doCheckActiveRefundRequest(transactionRefundRequest.getTransactionId()),
 				doCheckAmountRefundedRequest(transactionRefundRequest, parentTransaction),
-				paymentCommander.doPersistTransaction(refundFeeTransactions), 
+				paymentCommander.doPersist(refundFeeTransactions), 
 				doPersistTransactionRefundRequest(transactionRefundRequest)
 		);
 		// @formatter:on
@@ -177,12 +177,12 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			logger.info("[PENDING] TransactionRefundRequest[{}]", refundRequest.getId());
 			// @formatter:off - Hoàn với bank
 			try {
-				commandExecutorService.transactionalExecute(
+				commandExecutorService.transactional().execute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.WAITING_APPROVE),
 						doRetrieveCancelResultWithBank(refundRequest)
 				);
 			} catch (FailureResultRestException e) {
-				commandExecutorService.transactionalExecute(
+				commandExecutorService.transactional().execute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.REJECTING)
 				);
 				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, e.getMessage());
@@ -192,7 +192,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		case CREATED:
 			logger.info("[CREATED] TransactionRefundRequest[{}]", refundRequest.getId());
 			// @formatter:off - Khởi tạo TransactionRefundRequest
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.CONFIRMED)
 			);
 			// @formatter:on
@@ -201,28 +201,30 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			// @formatter:off - Hủy hóa đơn sang nhà cung cấp
 			refundRequest.setRefundRequestId(generateRefundRequestId(refundRequest));
 			RetrieveRefundOutboxEvent outboxEvent = createOutboxEvent(refundRequest);
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.PENDING),
 					doPersistOutboxEvent(outboxEvent),
 					doPersistTransactionRefundRequest(refundRequest)
 			);
+			
+			setUpRetry(refundRequest);
 			
 			try {
 				commandExecutorService.execute(
 						doCancelWithBank(refundRequest)
 				);
 			} catch (FailureResultRestException e) {
-				commandExecutorService.transactionalExecute(
+				commandExecutorService.transactional().execute(
 						doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.REJECTING)
 				);
 				throw new RestException(ProviderCode.PROVIDER_FAILED_RESULT, "Hủy qua Bank thất bại, " + e.getMessage());
 			}
 			
-			commandExecutorService.transactionalAsyncExecute(
+			commandExecutorService.transactional().asynchronous().execute(
 					doDeleteOutboxEvent(outboxEvent)
 			);
 			
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.WAITING_APPROVE)
 			);
 			break;
@@ -232,6 +234,10 @@ public class DefaultRefundExecutor implements RefundExecutor {
 					"RefundRequest status không hợp lệ : " + refundRequest.getStatus());
 		}
 		return refundRequest;
+	}
+
+	protected void setUpRetry(TransactionRefundRequest refundRequest) {
+		
 	}
 
 	@Override
@@ -249,7 +255,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 					CommonCode.SYSTEM_ERROR,
 					"Không thể lấy giao dịch thu và hoàn phí."
 			);
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					doUpdateTransactionRefundRequest(refundRequest, TransactionRefundStatus.APPROVED),
 					doRefundBills(refundRequest),
 					paymentCommander.doProcessMoney(refundFeeTransactions)
@@ -287,8 +293,8 @@ public class DefaultRefundExecutor implements RefundExecutor {
 		switch (refundRequest.getStatus()) {
 		case CREATED:
 		case REJECTING:
-			commandExecutorService
-					.transactionalExecute(doRejectRefundTransaction(refundRequest, TransactionRefundStatus.REJECTED));
+			commandExecutorService.transactional()
+					.execute(doRejectRefundTransaction(refundRequest, TransactionRefundStatus.REJECTED));
 			return refundRequest;
 		default:
 			throw new RestException(CommonCode.REQUEST_INVALID,
@@ -498,7 +504,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 */
 	protected void postApproveTransactionRefundRequest(TransactionRefundRequest refundRequest) {
 		// @formatter:off
-		commandExecutorService.asyncExecute(
+		commandExecutorService.asynchronous().execute(
 				doNotifyPostApproveTransactionRefundRequest(refundRequest)
 		);
 		// @formatter:on
@@ -537,14 +543,14 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	protected boolean enableAutoRetrieveRefund() {
 		return false;
 	}
-	
+
 	// --------------------- COMMAND ---------------------
 
 	/**
 	 * Lưu TransactionRefundRequest
 	 */
 	protected NamedCommand<Void> doPersistTransactionRefundRequest(TransactionRefundRequest refundRequest) {
-		return Command.withName("Persist TransactionRefundRequest[" + refundRequest.getId() + "]").command(() -> {
+		return Commands.withName("Persist TransactionRefundRequest[" + refundRequest.getId() + "]").command(() -> {
 			try {
 				transactionRefundRequestService.save(refundRequest);
 				return null;
@@ -564,7 +570,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	protected NamedCommand<Void> doUpdateTransactionRefundRequest(TransactionRefundRequest refundRequest,
 			TransactionRefundStatus status) {
 		// @formatter:off
-		return Command.withName("Update TransactionRefundRequest[" + refundRequest.getId() + "] status -> " + status.name()).command(() -> {
+		return Commands.withName("Update TransactionRefundRequest[" + refundRequest.getId() + "] status -> " + status.name()).command(() -> {
 			refundRequest.setUpdatedTime(new Date());
 			if(transactionRefundRequestService.updateTransactionRefundRequestStatus(refundRequest.getId(), status, refundRequest.getMessage(), refundRequest.getReason(), refundRequest.getReload(), refundRequest.getUpdatedTime()) != 1) {
 				logger.error("Update TransactionRefundRequest status failed. Id : {}, Current Status : {}, Incoming Status : {}", refundRequest.getId(), refundRequest.getStatus().name(), status.name());
@@ -582,7 +588,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 * @throws RestException : khi phát hiện có refund request available
 	 */
 	protected NamedCommand<Void> doCheckActiveRefundRequest(String transactionId) {
-		return Command.withName("Check số active refund request với transaction id : " + transactionId).command(() -> {
+		return Commands.withName("Check số active refund request với transaction id : " + transactionId).command(() -> {
 			// @formatter:off
 			AssertUtil.isTrue(
 					transactionRefundRequestService.getActiveRefundRequestCount(transactionId) == 0, 
@@ -604,7 +610,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	protected NamedCommand<Void> doCheckAmountRefundedRequest(TransactionRefundRequest refundRequest,
 			Transaction parentTransaction) {
 		// @formatter:off
-		return Command.withName("Check amount refunded request với transaction id : " + parentTransaction.getId()).command(() -> {
+		return Commands.withName("Check amount refunded request với transaction id : " + parentTransaction.getId()).command(() -> {
 			long refundedAmount = transactionRefundRequestService.getRefundAmountByTransactionAndStatus(parentTransaction.getId(), TransactionRefundStatus.APPROVED);
 			long refundableAmount = Math.max(parentTransaction.getAmount() - Optional.ofNullable(parentTransaction.getDiscount()).orElse(0l), 0);
 			AssertUtil.isTrue(
@@ -619,7 +625,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	}
 
 	protected NamedCommand<Void> doRefundBills(TransactionRefundRequest refundRequest) {
-		return Command.withName("Hoàn hóa đơn [" + refundRequest.getType().name() + "]").command(() -> {
+		return Commands.withName("Hoàn hóa đơn [" + refundRequest.getType().name() + "]").command(() -> {
 			List<Transaction> transactions = transactionService.findTransactions(null, refundRequest.getTransactionId(),
 					refundRequest.getChannel(), null, TransactionType.PAYMENT, null);
 			AssertUtil.notEmpty(transactions, CommonCode.SYSTEM_ERROR, "Không tìm thấy hóa đơn.");
@@ -639,15 +645,15 @@ public class DefaultRefundExecutor implements RefundExecutor {
 				transaction.setCreateDate(date);
 				transaction.setUpdateDate(date);
 				
-				commandExecutorService.transactionalExecute(
-						paymentCommander.doPersistTransaction(transaction),
+				commandExecutorService.transactional().execute(
+						paymentCommander.doPersist(transaction),
 						paymentCommander.doProcessMoney(transaction)
 				);
 				return null;
 			case REVERT:
 				for (Transaction trans : transactions) {
-					commandExecutorService.transactionalExecute(
-							paymentCommander.doRefundTransaction(trans)
+					commandExecutorService.transactional().execute(
+							paymentCommander.doRefund(trans)
 					);
 				}
 				return null;
@@ -673,7 +679,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 */
 	@Deprecated
 	protected NamedCommand<Void> doCancelWithProvider(Transaction childTransaction) throws Exception {
-		return Command.withName("Hủy sang nhà cung cấp Transaction[" + childTransaction.getId() + "]").command(() -> {
+		return Commands.withName("Hủy sang nhà cung cấp Transaction[" + childTransaction.getId() + "]").command(() -> {
 			switch (TransactionStatus.valueOf(childTransaction.getStatus())) {
 			case APPROVED:
 				break;
@@ -696,7 +702,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			switch (response.getStatus()) {
 			case "000":
 			case "804": // INVOICE_REFUNDED
-				commandExecutorService.transactionalExecute(paymentCommander.doRefundTransaction(childTransaction));
+				commandExecutorService.transactional().execute(paymentCommander.doRefund(childTransaction));
 				return null;
 			case "003": // NOT_FOUND
 			case "009": // FEATURE_NOT_AVAILABLE
@@ -723,7 +729,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	}
 
 	protected NamedCommand<Void> doRefundPartial(TransactionRefundRequest refundRequest) throws Exception {
-		return Command.withName("Tạo và xử lý giao dịch hoàn 1 phần.").command(() -> {
+		return Commands.withName("Tạo và xử lý giao dịch hoàn 1 phần.").command(() -> {
 			Date date = new Date();
 			Transaction childTransaction = transactionService
 					.findTransaction(null, refundRequest.getTransactionId(), null, null, TransactionType.PAYMENT, null)
@@ -740,8 +746,8 @@ public class DefaultRefundExecutor implements RefundExecutor {
 			transaction.setCreateDate(date);
 			transaction.setUpdateDate(date);
 			// @formatter:off
-			commandExecutorService.transactionalExecute(
-					paymentCommander.doPersistTransaction(transaction),
+			commandExecutorService.transactional().execute(
+					paymentCommander.doPersist(transaction),
 					paymentCommander.doProcessMoney(transaction)
 			);
 			// @formatter:on
@@ -753,7 +759,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 * Hoàn hủy giao dịch với bank
 	 */
 	protected NamedCommand<Void> doCancelWithBank(TransactionRefundRequest refundRequest) {
-		return Command.withName("Cancel With Bank FAILED [UNIMPLEMENTED].").command(() -> {
+		return Commands.withName("Cancel With Bank FAILED [UNIMPLEMENTED].").command(() -> {
 			throw new FailureResultRestException(CommonCode.FEATURE_NOT_AVAILABLE,
 					"Phương thức thanh toán chưa hỗ trợ hoàn tiền.");
 		});
@@ -763,7 +769,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 * Hoàn hủy giao dịch với bank
 	 */
 	protected NamedCommand<Void> doRetrieveCancelResultWithBank(TransactionRefundRequest refundRequest) {
-		return Command.skip("Retrieve Refund Transaction With Bank.");
+		return Commands.skip("Retrieve Refund Transaction With Bank.");
 	}
 
 	/**
@@ -772,7 +778,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	protected NamedCommand<Void> doRejectRefundTransaction(TransactionRefundRequest refundRequest,
 			TransactionRefundStatus status) throws Exception {
 		// @formatter:off
-		return Command.withName("Reject TransactionRefundRequest[" + refundRequest.getId() + "] -> " + status.name()).command(() -> {
+		return Commands.withName("Reject TransactionRefundRequest[" + refundRequest.getId() + "] -> " + status.name()).command(() -> {
 			List<Transaction> refundFeeTransactions = getRefundTransaction(refundRequest);
 			AssertUtil.notEmpty(
 					refundFeeTransactions, 
@@ -797,7 +803,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 * refundRequest status thành refuse
 	 */
 	protected NamedCommand<Void> doRefuseRefundTransaction(TransactionRefundRequest refundRequest) throws Exception {
-		return Command.withName("Refuse TransactionRefundRequest[" + refundRequest.getId() + "]").command(() -> {
+		return Commands.withName("Refuse TransactionRefundRequest[" + refundRequest.getId() + "]").command(() -> {
 			List<Transaction> refundFeeTransactions = getRefundTransaction(refundRequest);
 			// @formatter:off
 			AssertUtil.notEmpty(
@@ -819,7 +825,7 @@ public class DefaultRefundExecutor implements RefundExecutor {
 	 */
 	protected NamedCommand<Void> doNotifyPostApproveTransactionRefundRequest(TransactionRefundRequest refundRequest) {
 		// @formatter:off
-		return Command.withName("Notify Vcms Post Approve TransactionRefundRequest.").command(() -> {
+		return Commands.withName("Notify Vcms Post Approve TransactionRefundRequest.").command(() -> {
 			vcmsServiceClient.refundRecord(refundRequest.getId(), refundRequest.getTransactionId(), refundRequest.getAmount() + refundRequest.getUserFee());
 			return null;
 		});
@@ -828,17 +834,19 @@ public class DefaultRefundExecutor implements RefundExecutor {
 
 	protected NamedCommand<Void> doPersistOutboxEvent(RetrieveRefundOutboxEvent outboxEvent) {
 		// @formatter:off
-		return outboxEvent != null ? Command.withName("Persist RetrieveRefundOutboxEvent[" + outboxEvent.getId() + "]").command(() -> {
+		return outboxEvent != null ? Commands.withName("Persist RetrieveRefundOutboxEvent[" + outboxEvent.getId() + "]").command(() -> {
 			retrieveRefundOutboxEventService.save(outboxEvent);
 			return null;
-		}) : Command.skip("Persist RetrieveRefundOutboxEvent");
+		}) : Commands.skip("Persist RetrieveRefundOutboxEvent");
 		// @formatter:on
 	}
-	
+
 	protected NamedCommand<Void> doDeleteOutboxEvent(RetrieveRefundOutboxEvent outboxEvent) {
-		return outboxEvent != null ? Command.withName("Delete RetrieveRefundOutboxEvent[" + outboxEvent.getId() + "]").command(() -> {
-			retrieveRefundOutboxEventService.deleteOutboxEvent(outboxEvent.getId());
-			return null;
-		}) : Command.skip("Delete RetrieveRefundOutboxEvent");
+		return outboxEvent != null
+				? Commands.withName("Delete RetrieveRefundOutboxEvent[" + outboxEvent.getId() + "]").command(() -> {
+					retrieveRefundOutboxEventService.deleteOutboxEvent(outboxEvent.getId());
+					return null;
+				})
+				: Commands.skip("Delete RetrieveRefundOutboxEvent");
 	}
 }

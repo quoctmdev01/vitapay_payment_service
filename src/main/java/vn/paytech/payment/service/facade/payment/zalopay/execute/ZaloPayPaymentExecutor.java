@@ -31,7 +31,7 @@ import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.ZaloPayPaymentOutboxEvent;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.service.ZaloPayPaymentOutboxEventService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
 import vn.paytech.payment.service.facade.payment.zalopay.connect.ZaloPayConnect;
@@ -105,7 +105,7 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 		} catch (Exception e) {
 			return ZaloPayIpnResponses.failure();
 		}
-		commandExecutorService.asyncExecute(doApproveZaloIpnData(id, ipnData));
+		commandExecutorService.asynchronous().execute(doApproveZaloIpnData(id, ipnData));
 		return ZaloPayIpnResponses.ok();
 	}
 
@@ -131,7 +131,7 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 			coreChannel.setTransaction(parentTransaction);
 			coreChannel.setPayment(payment);
 			AssertUtil.isTrue(payment.getStatus().equals(PaymentStatus.CREATED.name()), "Trạng thái của Payment không hợp lệ.");
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.PENDING),
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.PENDING)
 			);
@@ -154,7 +154,7 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 			payment.setTransTime(Optional.of(ipnData).map(ZaloPayIpnData::getAppTime).map(Date::new).orElseThrow(() -> new RestException(ProviderCode.PROVIDER_RESPONSE_ERROR, "Không thể thấy Trans Time ZaloPay")));
 			invoices = executePayment(order, payment, parentTransaction, childTransactions);
 		} catch (Exception e) {
-			commandExecutorService.asyncExecute(
+			commandExecutorService.asynchronous().execute(
 					doRedirectUser(coreChannel, PaymentResultCode.PENDING, "Giao dịch đang chờ xử lý.")
 			);
 			logger.error(e.getMessage(), e);
@@ -163,11 +163,11 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 		// @formatter:on
 
 		// @formatter:off - Ipn & Pay Bill
-		commandExecutorService.transactionalAsyncExecute(
+		commandExecutorService.transactional().asynchronous().execute(
 				doDeleteZaloPayPaymentOutboxEvent(outboxEvent)
 		);
 		
-		commandExecutorService.asyncExecute(
+		commandExecutorService.asynchronous().execute(
 				doRedirectUser(coreChannel, PaymentResultCode.OK, "Giao dịch thành công.")
 		);
 		
@@ -184,7 +184,7 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 	}
 
 	protected NamedCommand<?> doApproveZaloIpnData(String id, ZaloPayIpnData ipnData) {
-		return Command.withName("[ZALOPAY IPN] Do Approve").command(() -> {
+		return Commands.withName("[ZALOPAY IPN] Do Approve").command(() -> {
 			approve(id, ipnData);
 			return null;
 		});
@@ -192,11 +192,11 @@ public class ZaloPayPaymentExecutor extends DefaultPaymentProcessor {
 
 	protected NamedCommand<?> doDeleteZaloPayPaymentOutboxEvent(Optional<ZaloPayPaymentOutboxEvent> outboxEvent) {
 		return outboxEvent.map(this::doDeleteZaloPayPaymentOutboxEvent)
-				.orElse(Command.skip("Delete ZaloPayPaymentOutboxEvent"));
+				.orElse(Commands.skip("Delete ZaloPayPaymentOutboxEvent"));
 	}
 
 	protected NamedCommand<Void> doDeleteZaloPayPaymentOutboxEvent(ZaloPayPaymentOutboxEvent outboxEvent) {
-		return Command.withName("Delete ZaloPayPaymentOutboxEven[" + outboxEvent.getId() + "]").command(() -> {
+		return Commands.withName("Delete ZaloPayPaymentOutboxEven[" + outboxEvent.getId() + "]").command(() -> {
 			zaloPayPaymentOutboxEventService.deleteOutboxEvent(outboxEvent.getId());
 			return null;
 		});

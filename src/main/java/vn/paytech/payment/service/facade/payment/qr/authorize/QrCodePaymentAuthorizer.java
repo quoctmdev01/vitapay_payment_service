@@ -33,7 +33,7 @@ import vn.paytech.payment.io.TemplateSettingVO;
 import vn.paytech.payment.io.emoney.QRCodeEMoneyResponse;
 import vn.paytech.payment.io.emoney.QRCodeRequest;
 import vn.paytech.payment.service.QRCodeResourceService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
 import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
@@ -108,9 +108,9 @@ public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 
 		// @formatter:off - Persist Payment & Transaction
 		try {
-			commandExecutorService.transactionalExecute(
-					paymentCommander.doPersistTransaction(parentTransaction),
-					Command.withName("Set id payment & merchant fee").command(() -> {
+			commandExecutorService.transactional().execute(
+					paymentCommander.doPersist(parentTransaction),
+					Commands.withName("Set id payment & merchant fee").command(() -> {
 						payment.setId(parentTransaction.getId());
 						qrCodeResource.setPaymentId(parentTransaction.getId());
 						if(merchantFeeTransaction != null) {
@@ -118,8 +118,8 @@ public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 						}
 						return null;
 					}),
-					paymentCommander.doPersistPayment(payment),
-					merchantFeeTransaction != null ? paymentCommander.doPersistTransaction(merchantFeeTransaction) : Command.skip("Persist Merchant Fee Transaction"),
+					paymentCommander.doPersist(payment),
+					merchantFeeTransaction != null ? paymentCommander.doPersist(merchantFeeTransaction) : Commands.skip("Persist Merchant Fee Transaction"),
 					doPersistQRCodeResource(qrCodeResource)
 			);
 		} catch (Exception e) {
@@ -133,7 +133,7 @@ public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 		QRCodeEMoneyResponse responseEMoney = emoneyServiceClient.requestQRCodeVA(qrCodeResource, qrCodeExpiryTime);
 		if (responseEMoney == null || !responseEMoney.getCode().equals("SUC") || responseEMoney.getResources().isEmpty()) {
 			logger.error("Lỗi khi tạo QR Code.");
-			commandExecutorService.transactionalExecute(
+			commandExecutorService.transactional().execute(
 					paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.VA_CREATE_FAILED),
 					paymentCommander.doUpdateTransactionStatus(parentTransaction, TransactionStatus.FAILED),
 					doPersistQRCodeResource(qrCodeResource)
@@ -144,7 +144,7 @@ public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 
 		// @formatter:off - Khởi tạo VA_QRCode thành công
 		qrCodeResource.setAccountNumber(responseEMoney.getResources().get(0).getAccountNumber());
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.VA_QRCODE_CREATED_SUCCESS),
 				doPersistQRCodeResource(qrCodeResource)
 		);
@@ -163,7 +163,7 @@ public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 	 * Persist qrCodeResource
 	 */
 	private NamedCommand<Void> doPersistQRCodeResource(QRCodeResource qrCodeResource) {
-		return Command.withName("Persist QrCodeResource").command(() -> {
+		return Commands.withName("Persist QrCodeResource").command(() -> {
 			qrCodeResourceService.save(qrCodeResource);
 			return null;
 		});

@@ -34,9 +34,8 @@ import vn.paytech.payment.exception.result.FailureResultRestException;
 import vn.paytech.payment.io.emoney.EmoneyIpnResponse;
 import vn.paytech.payment.io.emoney.EmoneyIpnResponseCode;
 import vn.paytech.payment.io.emoney.QRCodeVAIPNRequest;
-import vn.paytech.payment.io.notification.NotificationRequest;
 import vn.paytech.payment.service.QRCodeResourceService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.facade.payment.DefaultPaymentProcessor;
 import vn.paytech.payment.service.facade.payment.qr.execute.exception.EmoneyQrCodeException;
@@ -101,19 +100,19 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 		} catch (EmoneyQrCodeMistakenPaymentException e) {
 			logger.error(e.getMessage(), e);
 			recordMistakenPayment(request, order, payment, parentTransaction, e.getPaymentStatus(), coreChannel, e.getMessage());
-			commandExecutorService.asyncExecute(
+			commandExecutorService.asynchronous().execute(
 					doRedirectClient(coreChannel, e.getPaymentResultCode(), e.getMessage())
 			);
 			return new EmoneyIpnResponse(e.getEmoneyIpnResponse(), e.getEmoneyIpnResponse().name());
 		} catch (EmoneyQrCodeException e) {
 			logger.error(e.getMessage(), e);
-			commandExecutorService.asyncExecute(
+			commandExecutorService.asynchronous().execute(
 					doRedirectClient(coreChannel, e.getPaymentResultCode(), e.getMessage())
 			);
 			return new EmoneyIpnResponse(e.getEmoneyIpnResponse(), e.getEmoneyIpnResponse().name());
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
-			commandExecutorService.asyncExecute(
+			commandExecutorService.asynchronous().execute(
 					doRedirectClient(coreChannel, PaymentResultCode.PENDING, "Hệ thống đang bận, hãy thử lại sau.")
 			);
 			return new EmoneyIpnResponse(EmoneyIpnResponseCode.BUS, EmoneyIpnResponseCode.BUS.name());
@@ -122,7 +121,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 
 		// @formatter:off - Gạch nợ
 		// Điều hướng user
-		commandExecutorService.asyncExecute(
+		commandExecutorService.asynchronous().execute(
 				doRedirectClient(coreChannel, PaymentResultCode.OK, "Thanh toán thành công.")
 		);
 		
@@ -184,9 +183,9 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 		qrCodeResource.setTransactionId(request.getTransactionId());
 
 		// @formatter:off - Xử lý giao dịch
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				doPersistQRCodeResource(qrCodeResource),
-				paymentCommander.doPersistPayment(payment),
+				paymentCommander.doPersist(payment),
 				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.APPROVED),
 				paymentCommander.doProcessMoney(parentTransaction),
 				paymentCommander.doProcessMoney(childTransactions),
@@ -222,21 +221,21 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 			// @formatter:on
 
 			// @formatter:off 
-			commandExecutorService.transactionalExecute(
-					paymentCommander.doPersistTransaction(invalidTransaction),
-					Command.withName("Set invalid payment id với transaction id.").command(() -> {
+			commandExecutorService.transactional().execute(
+					paymentCommander.doPersist(invalidTransaction),
+					Commands.withName("Set invalid payment id với transaction id.").command(() -> {
 						invalidPayment.setId(invalidTransaction.getId());
 						return null;
 					}),
-					paymentCommander.doPersistPayment(invalidPayment),
+					paymentCommander.doPersist(invalidPayment),
 					invoiceCommander.doCreateInvoiceAndTransaction(new ArrayList<>(), invalidTransaction, order),
 					paymentCommander.doProcessMoney(invalidTransaction),
 					doCheckPaymentDuplicate(request.getTransactionId(), order.getId())
 			);
-			commandExecutorService.asyncExecute(
+			commandExecutorService.asynchronous().execute(
 					doCreateRequestRefund(invalidPayment, order, coreChannel, reason)
 			);
-			commandExecutorService.asyncExecute(
+			commandExecutorService.asynchronous().execute(
 					doWarn(invalidPayment, order, reason)
 			);
 			coreChannel.setTransaction(invalidTransaction);
@@ -253,7 +252,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	 * Persist qrCodeResource
 	 */
 	private NamedCommand<Void> doPersistQRCodeResource(QRCodeResource qrCodeResource) {
-		return Command.withName("Persist QrCodeResource").command(() -> {
+		return Commands.withName("Persist QrCodeResource").command(() -> {
 			qrCodeResourceService.save(qrCodeResource);
 			return null;
 		});
@@ -267,7 +266,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	 */
 	private NamedCommand<Void> doCheckPaymentDuplicate(String refId, String orderId) {
 		// @formatter:off
-		return Command.withName("Check payment duplicate ipn").command(() -> {
+		return Commands.withName("Check payment duplicate ipn").command(() -> {
 			int rs = paymentService.countPaymentByRefIdAndOrderId(refId, orderId, null);
 			if (rs > 1) {
 				throw new FailureResultRestException(WalletCode.DUPLICATE_REQUEST, "Trùng mã giao dịch, vui lòng kiểm tra lại!");
@@ -282,7 +281,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	 */
 	private NamedCommand<Void> doRedirectClient(CoreChannel coreChannel, PaymentResultCode resultCode, String message) {
 		// @formatter:off
-		return Command.withName("Request socket service.").command(() -> {
+		return Commands.withName("Request socket service.").command(() -> {
 			socketServiceClient.redirectUser(coreChannel, resultCode, message, false);
 			return null;
 		});
@@ -294,7 +293,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	 */
 	private NamedCommand<Void> doCreateRequestRefund(Payment payment, Order order, CoreChannel coreChannel, String reason) {
 		// @formatter:off
-		return Command.withName("Request Refund Tự Động.").command(() -> {
+		return Commands.withName("Request Refund Tự Động.").command(() -> {
 			try {
 				TransactionRefundRequest refundRequest = refundFacade.requestRefundTransaction(new RefundRequest(CommonUtils.getNumericUUID(), payment.getId(), payment.getAmount(), TransactionRefundType.REFUND_ONLY.name(), null, 99, null, null, reason), coreChannel);
 //				refundFacade.confirmRefundTransaction(new RefundRequest(refundRequest.getRefId()), coreChannel);
@@ -311,7 +310,7 @@ public class QrCodePaymentExecutor extends DefaultPaymentProcessor {
 	 */
 	private NamedCommand<Void> doWarn(Payment payment, Order order, String reason) {
 		// @formatter:off
-		return Command.withName("Request Cảnh Báo Tự Động.").command(() -> {
+		return Commands.withName("Request Cảnh Báo Tự Động.").command(() -> {
 			try {
 				StringBuilder sb = new StringBuilder();
 				sb.append("*GIAO DỊCH QRCODE BẤT THƯỜNG*\n");

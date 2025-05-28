@@ -18,7 +18,7 @@ import vn.paytech.payment.exception.result.PendingResultRestException;
 import vn.paytech.payment.io.mpgs.ApprovePaymentResponseDto;
 import vn.paytech.payment.io.mpgs.TransactionRefundResponseDto;
 import vn.paytech.payment.service.PaymentService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
 import vn.paytech.payment.service.facade.payment.mpgs.connect.MpgsConnect;
 import vn.paytech.payment.service.facade.refund.executor.DefaultRefundExecutor;
@@ -49,7 +49,7 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 
 	@Override
 	protected NamedCommand<Void> doRetrieveCancelResultWithBank(TransactionRefundRequest refundRequest) {
-		return Command.withName("[MPGS REFUND] Retrieve Refund Result.").command(() -> {
+		return Commands.withName("[MPGS REFUND] Retrieve Refund Result.").command(() -> {
 			Payment payment = paymentService.findById(refundRequest.getTransactionId());
 			ApprovePaymentResponseDto response = mpgsConnect.retrieveTransaction(payment, refundRequest.getRefundRequestId());
 			AssertUtil.notNull(response, ProviderCode.PROVIDER_CONNECT_TIMEOUT);
@@ -77,7 +77,7 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 	 */
 	private NamedCommand<Void> doRefundMpgs(TransactionRefundRequest refundRequest, Payment payment) {
 		// @formatter:off
-		return Command.withName("[MPGS REFUND] Refund Mpgs Transaction[" + payment.getId() + "] : Order[" + refundRequest.getOrderId() + "] with Refund[" + refundRequest.getId() + "], Amount[" + refundRequest.getAmount() + "]").command(() -> {
+		return Commands.withName("[MPGS REFUND] Refund Mpgs Transaction[" + payment.getId() + "] : Order[" + refundRequest.getOrderId() + "] with Refund[" + refundRequest.getId() + "], Amount[" + refundRequest.getAmount() + "]").command(() -> {
 			TransactionRefundResponseDto response = mpgsConnect.refundPayment(payment, refundRequest.getRefundRequestId(), refundRequest.getAmount() + refundRequest.getUserFee());
 			switch (Optional.ofNullable(response.getResult()).orElse("")) {
 			case "SUCCESS":
@@ -97,7 +97,7 @@ public class MpgsRefundExecutor extends DefaultRefundExecutor {
 	 */
 	private NamedCommand<Void> doVoidMpgs(TransactionRefundRequest refundRequest, Payment payment) {
 		// @formatter:off
-		return Command.withName("[MPGS REFUND] Void Mpgs Transaction[" + payment.getId() + "] : Order[" + refundRequest.getOrderId() + "] with Void[" + refundRequest.getId() + "]").command(() -> {
+		return Commands.withName("[MPGS REFUND] Void Mpgs Transaction[" + payment.getId() + "] : Order[" + refundRequest.getOrderId() + "] with Void[" + refundRequest.getId() + "]").command(() -> {
 			TransactionRefundResponseDto response = mpgsConnect.voidPayment(payment, refundRequest.getRefundRequestId());
 			switch (Optional.ofNullable(response.getResult()).orElse("")) {
 			case "SUCCESS":

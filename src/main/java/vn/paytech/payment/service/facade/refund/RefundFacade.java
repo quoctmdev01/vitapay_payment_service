@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.SneakyThrows;
 import vn.paytech.payment.channel.CoreChannel;
 import vn.paytech.payment.common.JCode.CommonCode;
 import vn.paytech.payment.common.JCode.TransactionCode;
@@ -17,13 +18,14 @@ import vn.paytech.payment.entity.Transaction;
 import vn.paytech.payment.entity.TransactionRefundRequest;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.outbox.refund.RetrieveRefundOutboxData;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.TransactionRefundRequestService;
 import vn.paytech.payment.service.TransactionService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 import vn.paytech.payment.service.facade.refund.executor.NapasRefundExecutor;
 import vn.paytech.payment.service.facade.refund.executor.QrCodeRefundExecutor;
 import vn.paytech.payment.service.facade.refund.executor.ZaloPayRefundExecutor;
+import vn.paytech.payment.service.facade.refund.executor.international.FptPayRefundExecutor;
 import vn.paytech.payment.service.facade.refund.executor.international.MpgsRefundExecutor;
 import vn.paytech.payment.service.facade.refund.valueobj.RefundRequest;
 
@@ -38,11 +40,12 @@ public class RefundFacade {
 	private final QrCodeRefundExecutor qrCodeRefundExecutor;
 	private final NapasRefundExecutor napasRefundExecutor;
 	private final MpgsRefundExecutor mpgsRefundExecutor;
+	private final FptPayRefundExecutor fptPayRefundExecutor;
 	private final ZaloPayRefundExecutor zaloPayRefundExecutor;
 	private final CommandExecutorService commandExecutorService;
 
-	public TransactionRefundRequest requestRefundTransaction(RefundRequest refundRequest, CoreChannel coreChannel)
-			throws Exception {
+	@SneakyThrows
+	public TransactionRefundRequest requestRefundTransaction(RefundRequest refundRequest, CoreChannel coreChannel) {
 		Transaction parentTransaction = transactionService
 				.findTransaction(refundRequest.getTransactionId(), null,
 						coreChannel.isAdmin() ? null : coreChannel.getConfig().getChannel(), null,
@@ -66,8 +69,8 @@ public class RefundFacade {
 		} catch (RestException e) {
 			logger.warn("Có lỗi xảy ra khi confirmRefundTransaction.");
 			transactionRefundRequest.setReason(e.getMessage());
-			commandExecutorService.transactionalAsyncExecute(
-					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+			commandExecutorService.transactional().asynchronous().execute(
+					Commands.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
 						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
 							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
 						}
@@ -95,8 +98,8 @@ public class RefundFacade {
 		} catch (RestException e) {
 			logger.warn("Có lỗi xảy ra khi approveRefundTransaction.");
 			transactionRefundRequest.setReason(e.getMessage());
-			commandExecutorService.transactionalAsyncExecute(
-					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+			commandExecutorService.transactional().asynchronous().execute(
+					Commands.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
 						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
 							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
 						}
@@ -125,8 +128,8 @@ public class RefundFacade {
 		} catch (RestException e) {
 			logger.warn("Có lỗi xảy ra khi rejectRefundTransaction.");
 			transactionRefundRequest.setReason(e.getMessage());
-			commandExecutorService.transactionalAsyncExecute(
-					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+			commandExecutorService.transactional().asynchronous().execute(
+					Commands.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
 						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
 							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
 						}
@@ -153,8 +156,8 @@ public class RefundFacade {
 		} catch (RestException e) {
 			logger.warn("Có lỗi xảy ra khi executeRefundTransaction.");
 			transactionRefundRequest.setReason(e.getMessage());
-			commandExecutorService.transactionalAsyncExecute(
-					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+			commandExecutorService.transactional().asynchronous().execute(
+					Commands.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
 						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
 							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
 						}
@@ -181,8 +184,8 @@ public class RefundFacade {
 		} catch (RestException e) {
 			logger.warn("Có lỗi xảy ra khi retrieveRefundTransaction.");
 			transactionRefundRequest.setReason(e.getMessage());
-			commandExecutorService.transactionalAsyncExecute(
-					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+			commandExecutorService.transactional().asynchronous().execute(
+					Commands.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
 						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
 							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
 						}
@@ -209,8 +212,36 @@ public class RefundFacade {
 		} catch (RestException e) {
 			logger.warn("Có lỗi xảy ra khi retrieveRefundTransaction.");
 			transactionRefundRequest.setReason(e.getMessage());
-			commandExecutorService.transactionalAsyncExecute(
-					Command.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+			commandExecutorService.transactional().asynchronous().execute(
+					Commands.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
+						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
+							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
+						}
+						return null;
+					})
+			);
+			throw e;
+		} catch (Exception e) {
+			logger.error(e.getMessage(), e);
+			throw e;
+		}
+		// @formatter:on
+	}
+	
+	@SneakyThrows
+	public TransactionRefundRequest retrieveRefundTransaction(String id) {
+		// @formatter:off
+		TransactionRefundRequest transactionRefundRequest = transactionRefundRequestService
+				.findById(id)
+				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND));
+		RefundExecutor executor = getRefundExecutor(transactionRefundRequest.getMethod(), transactionRefundRequest.getBankCode());
+		try {
+			return executor.retrieveRefundTransaction(transactionRefundRequest);
+		} catch (RestException e) {
+			logger.warn("Có lỗi xảy ra khi retrieveRefundTransaction.");
+			transactionRefundRequest.setReason(e.getMessage());
+			commandExecutorService.transactional().asynchronous().execute(
+					Commands.withName("Update TransactionRefundRequest[" + transactionRefundRequest.getId()+"]").command(() -> {
 						if(transactionRefundRequestService.updateTransactionRefundRequestStatus(transactionRefundRequest.getId(), transactionRefundRequest.getMessage(), transactionRefundRequest.getReason(), new Date()) != 1) {
 							throw new RestException(TransactionCode.TRANSACTION_UPDATE_STATUS_FAILED, "Update TransactionRefundRequest failed.");
 						}
@@ -236,6 +267,8 @@ public class RefundFacade {
 			switch (BankIssue.valueOf(bankCode)) {
 			case MPGS:
 				return mpgsRefundExecutor;
+			case FPT_PAY:
+				return fptPayRefundExecutor;
 			default:
 				break;
 			}

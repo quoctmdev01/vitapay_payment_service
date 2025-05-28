@@ -34,16 +34,16 @@ import vn.paytech.payment.entity.User;
 import vn.paytech.payment.exception.RestException;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.CardTokenService;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.MerchantService;
 import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.PaymentService;
 import vn.paytech.payment.service.TransactionService;
 import vn.paytech.payment.service.UserService;
-import vn.paytech.payment.service.command.Command;
-import vn.paytech.payment.service.command.InvoiceCommander;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
-import vn.paytech.payment.service.command.PaymentCommander;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
+import vn.paytech.payment.service.commander.InvoiceCommander;
+import vn.paytech.payment.service.commander.PaymentCommander;
 import vn.paytech.payment.service.facade.fee.PaymentFeeFacade;
 import vn.paytech.payment.service.facade.fee.io.CalculateFeeData;
 import vn.paytech.payment.service.promotion.CorePromotion;
@@ -112,8 +112,8 @@ public class DefaultPaymentProcessor {
 
 	// @formatter:off
 	protected void postPaymentSuccess(Order order, Payment payment, List<Invoice> invoices, CoreChannel coreChannel) {
-		commandExecutorService.asyncExecute(
-				Command.withName("Payout Order[" + order.getId() + "] - Payment[" + payment.getId() + "]").command(() -> {
+		commandExecutorService.asynchronous().execute(
+				Commands.withName("Payout Order[" + order.getId() + "] - Payment[" + payment.getId() + "]").command(() -> {
 						payoutProcessor.payout(order, payment, invoices, coreChannel);
 						return null;
 					}
@@ -132,13 +132,13 @@ public class DefaultPaymentProcessor {
 		// @formatter:off
 		logger.info("[START] => EXECUTE PAYMENT");
 		List<Invoice> invoices = new ArrayList<Invoice>();
-		commandExecutorService.transactionalExecute(
+		commandExecutorService.transactional().execute(
 				paymentCommander.doUpdatePaymentStatus(payment, PaymentStatus.APPROVED),
-				paymentCommander.doPersistPayment(payment), 
+				paymentCommander.doPersist(payment), 
 				paymentCommander.doProcessMoney(parentTransaction),
-				paymentCommander.doPersistTransaction(parentTransaction),
+				paymentCommander.doPersist(parentTransaction),
 				paymentCommander.doProcessMoney(childTransactions),
-				paymentCommander.doPersistTransaction(childTransactions),
+				paymentCommander.doPersist(childTransactions),
 				invoiceCommander.doCreateInvoiceAndTransaction(invoices, parentTransaction, order)
 		);
 		// @formatter:on
@@ -220,7 +220,7 @@ public class DefaultPaymentProcessor {
 	protected NamedCommand<Void> doRedirectUser(CoreChannel coreChannel, PaymentResultCode resultCode, String message,
 			boolean forceMessage) {
 		// @formatter:off
-		return Command.withName("Redirect User : Result[" + resultCode.name() + "]").command(() -> {
+		return Commands.withName("Redirect User : Result[" + resultCode.name() + "]").command(() -> {
 			socketServiceClient.redirectUser(coreChannel, PaymentResultCode.OK, "Thành công", forceMessage);
 			return null;
 		});
@@ -235,7 +235,7 @@ public class DefaultPaymentProcessor {
 					.map(List::isEmpty)
 					.map(x -> !x)
 					.orElse(false) ? 
-			Command.withName("Unlock Vouchers : Size[" + coreChannel.getCorePromotion().getPromotions().size() + "]").command(() -> {
+			Commands.withName("Unlock Vouchers : Size[" + coreChannel.getCorePromotion().getPromotions().size() + "]").command(() -> {
 				try {
 					coreChannel.getCorePromotion().doUnlock();
 				} catch (Exception e) {
@@ -243,7 +243,7 @@ public class DefaultPaymentProcessor {
 					throw new RestException(CommonCode.SYSTEM_ERROR, "Có lỗi xảy ra khi unlock promotion.");
 				}
 				return null;
-			}) : Command.skip("Unlock Vouchers");
+			}) : Commands.skip("Unlock Vouchers");
 		// @formatter:on
 	}
 

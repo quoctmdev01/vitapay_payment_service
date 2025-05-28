@@ -51,4 +51,11 @@ public interface TransactionRefundRequestRepository extends JpaRepository<Transa
 	@Query(value = "SELECT u.id FROM User u WHERE UPPER(u.userName) = UPPER(:userName)")
 	Optional<Long> findMerchantIdByUsername(String userName);
 	
+	@Query(value = "SELECT t FROM TransactionRefundRequest t WHERE (:status IS NULL OR t.status = :status) AND t.retryableTime <= :retryableTime")
+	List<TransactionRefundRequest> findRetryable(TransactionRefundStatus status, Date retryableTime);
+	
+	@Modifying
+	@Query(value = "UPDATE TransactionRefundRequest t SET t.reloadTime = :reloadTime, t.reloadCount = :reloadCount WHERE t.id = :id AND t.reloadCount = :currentCount")
+	int updateReload(String id,  Date reloadTime, int reloadCount, int currentCount);
+	
 }

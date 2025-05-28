@@ -20,14 +20,15 @@ import vn.paytech.payment.common.JConstants.TokenType;
 import vn.paytech.payment.entity.CardToken;
 import vn.paytech.payment.entity.Order;
 import vn.paytech.payment.exception.RestException;
+import vn.paytech.payment.io.token.DetailTokenRequest;
 import vn.paytech.payment.io.token.RetrieveTokenRequest;
 import vn.paytech.payment.io.token.SavedTokenVO;
 import vn.paytech.payment.security.OrderRequestAuthenticatorService;
 import vn.paytech.payment.service.CardTokenService;
-import vn.paytech.payment.service.CommandExecutorService;
 import vn.paytech.payment.service.OrderService;
-import vn.paytech.payment.service.command.Command;
+import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.NamedCommand;
+import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 
 @Service
 public abstract class TokenFacade {
@@ -105,6 +106,16 @@ public abstract class TokenFacade {
 		return new SavedTokenVO(cardToken);
 	}
 
+	public SavedTokenVO getTokenDetail(DetailTokenRequest request) {
+		Order order = orderService.findById(request.getOrderId());
+		orderRequestAuthenticatorService.validateRequest(order, request.getOrderKey());
+		CoreChannel coreChannel = coreChannelFactory.createCoreChannel(order.getChannel());
+		CardToken cardToken = cardTokenService
+				.findCardToken(coreChannel.getAuthenticator().decrypt(request.getToken()), null, order.getPayerId(), coreChannel.getConfig().getChannel(), null, CardTokenStatus.LINKED)
+				.orElseThrow(() -> new RestException(CommonCode.NOT_FOUND, "Không tìm thấy token."));
+		return new SavedTokenVO(cardToken);
+	}
+	
 	// ------------------- DELETE -------------------
 
 	/**
@@ -136,8 +147,7 @@ public abstract class TokenFacade {
 	 * Hàm hủy token chính
 	 */
 	public void deleteToken(CardToken cardToken, CoreChannel coreChannel) throws Exception {
-		preDeleteToken(cardToken, coreChannel);
-		commandExecutorService.transactionalExecute(doUpdateCardTokenStatus(cardToken, CardTokenStatus.INACTIVE));
+		commandExecutorService.transactional().execute(doUpdateCardTokenStatus(cardToken, CardTokenStatus.INACTIVE));
 	}
 
 	// ------------------- UTILS -------------------
@@ -147,7 +157,7 @@ public abstract class TokenFacade {
 	 */
 	protected NamedCommand<Void> doUpdateCardTokenStatus(CardToken cardToken, CardTokenStatus status) {
 		// @formatter:off
-		return Command.withName("Update CardToken[" + cardToken.getId() + "] status -> " + status.name()).command(() -> {
+		return Commands.withName("Update CardToken[" + cardToken.getId() + "] status -> " + status.name()).command(() -> {
 			cardToken.setUpdateDate(new Date());
 			if (cardTokenService.updateCardTokenStatus(cardToken.getId(), status, cardToken.getStatus(), cardToken.getUpdateDate()) != 1) {
 				logger.error("Update CardToken status failed. Id : {}, Current Status : {}, Incoming Status : {}", cardToken.getId(), cardToken.getStatus(), status.name());
@@ -168,12 +178,8 @@ public abstract class TokenFacade {
 		return null;
 	}
 
-	protected abstract TokenType getTokenType();
-
-	// --------------------- TEST ---------------------
-
-	protected void preDeleteToken(CardToken cardToken, CoreChannel authenticatedChannel) {
-
+	protected TokenType getTokenType() {
+		return this.getClass().getAnnotation(TokenFacadeHandler.class).value();
 	}
 
 }
