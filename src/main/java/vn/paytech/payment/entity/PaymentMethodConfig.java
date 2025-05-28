@@ -34,12 +34,9 @@ public class PaymentMethodConfig {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long paymentMethodId;
 
-	@Column(name = "payment_method_code")
+	@Column(name = "payment_method_name")
 	@Enumerated(EnumType.STRING)
 	private Method paymentMethod;
-
-	@Column(name = "payment_method_name")
-	private String name;
 
 	@Column(name = "payment_provider")
 	@Enumerated(EnumType.STRING)
