@@ -424,7 +424,7 @@ public class FptPayConnect {
 	}
 
 	protected String generateSignature(FptPayRefundRequest request) {
-		String data = String.join("|", request.getMerchantId(), request.getTerminalId(), request.getOrderId(),
+		String data = String.join("|", request.getMerchantId(), request.getTerminalId(), request.getOrderId(), request.getTraceId(),
 				String.valueOf(request.getRefundAmount()), String.valueOf(request.getRefundType()), SECRET_KEY);
 		return DigestUtils.sha256Hex(data);
 	}
