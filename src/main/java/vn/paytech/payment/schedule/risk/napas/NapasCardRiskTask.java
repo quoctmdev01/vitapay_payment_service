@@ -27,6 +27,7 @@ import vn.paytech.payment.schedule.risk.napas.io.FraudPaymentProjection;
 import vn.paytech.payment.schedule.risk.napas.io.RiskCardProjection;
 import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
+import vn.paytech.payment.utils.TimeUtils;
 import vn.paytech.payment.utils.Utils;
 
 @Configuration
@@ -87,7 +88,7 @@ public class NapasCardRiskTask {
 
 		List<RiskCardProjection> cards = paymentRepository.findRiskCards(countMin, amountMin, Method.CARD.name(), fromDate);
 		
-		if(cards.isEmpty()) {
+		if(cards.isEmpty() && (TimeUtils.isExactTime(TimeUtils.floorToQuarter(now), 8, 0) || TimeUtils.isExactTime(TimeUtils.floorToQuarter(now), 17, 0))) {
 			StringBuilder sb = new StringBuilder();
 			sb.append("*CẢNH BÁO THẺ NỘI ĐỊA DÙNG BỞI NHIỀU KHÁCH HÀNG*\n");
 			sb.append("```\n");

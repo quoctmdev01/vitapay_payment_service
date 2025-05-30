@@ -28,6 +28,7 @@ import vn.paytech.payment.schedule.risk.napas.io.FraudPaymentProjection;
 import vn.paytech.payment.schedule.risk.napas.io.RiskUserProjection;
 import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
+import vn.paytech.payment.utils.TimeUtils;
 import vn.paytech.payment.utils.Utils;
 
 @Configuration
@@ -88,7 +89,7 @@ public class MpgsUserRiskTask {
 
 		List<RiskUserProjection> users = paymentRepository.findRiskUsers(countMin, amountMin, Method.INTERNATIONAL_CARD.name(), fromDate);
 		
-		if(users.isEmpty()) {
+		if(users.isEmpty() && (TimeUtils.isExactTime(TimeUtils.floorToQuarter(now), 8, 0) || TimeUtils.isExactTime(TimeUtils.floorToQuarter(now), 17, 0))) {
 			StringBuilder sb = new StringBuilder();
 			sb.append("*CẢNH BÁO KHÁCH HÀNG THANH TOÁN BẰNG NHIỀU THẺ QUỐC TẾ*\n");
 			sb.append("```\n");

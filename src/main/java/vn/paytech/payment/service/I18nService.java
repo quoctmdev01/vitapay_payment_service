@@ -22,7 +22,7 @@ public class I18nService {
 			return msg.getMessage(code, null, new Locale("vi"));
 		} catch (Exception e) {
 			log.error(e.getMessage(), e);
-			return code;
+			return "Hệ thống đang bận vui lòng thử lại sau";
 		}
 	}
 
@@ -38,7 +38,7 @@ public class I18nService {
 		try {
 			return msg.getMessage(code, params, new Locale("vi"));
 		} catch (Exception e) {
-			return code;
+			return "Hệ thống đang bận vui lòng thử lại sau";
 		}
 	}
 }

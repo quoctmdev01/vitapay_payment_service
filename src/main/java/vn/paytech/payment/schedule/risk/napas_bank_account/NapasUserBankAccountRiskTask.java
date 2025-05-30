@@ -28,6 +28,7 @@ import vn.paytech.payment.schedule.risk.napas.io.FraudPaymentProjection;
 import vn.paytech.payment.schedule.risk.napas.io.RiskUserProjection;
 import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
+import vn.paytech.payment.utils.TimeUtils;
 import vn.paytech.payment.utils.Utils;
 
 @Configuration
@@ -88,7 +89,7 @@ public class NapasUserBankAccountRiskTask {
 
 		List<RiskUserProjection> users = paymentRepository.findRiskBankAccountUsers(countMin, amountMin, Method.DOMESTIC_BANK_ACCOUNT_NUMBER.name(), fromDate);
 		
-		if(users.isEmpty()) {
+		if(users.isEmpty() && (TimeUtils.isExactTime(TimeUtils.floorToQuarter(now), 8, 0) || TimeUtils.isExactTime(TimeUtils.floorToQuarter(now), 17, 0))) {
 			StringBuilder sb = new StringBuilder();
 			sb.append("*CẢNH BÁO KHÁCH HÀNG THANH TOÁN BẰNG NHIỀU TÀI KHOẢN NGÂN HÀNG NỘI ĐỊA*\n");
 			sb.append("```\n");
