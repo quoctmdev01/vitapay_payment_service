@@ -8,7 +8,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -26,7 +25,6 @@ import vn.paytech.payment.service.command.executor.service.CommandExecutorServic
 
 @ConditionalOnProperty(value = "outbox.zalopay.enable", havingValue = "true")
 @Component
-@Configuration
 public class ZaloPayPaymentOutboxEventProducer {
 
 	private static final Logger logger = LoggerFactory.getLogger(ZaloPayPaymentOutboxEventProducer.class);

@@ -8,7 +8,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -24,7 +23,6 @@ import vn.paytech.payment.service.facade.payment.mpgs.execute.MpgsPaymentExecuto
 
 @ConditionalOnProperty(value = "outbox.mpgs.enable", havingValue = "true")
 @Component
-@Configuration
 public class MpgsPaymentOutboxEventProducer {
 
 	private static final Logger logger = LoggerFactory.getLogger(MpgsPaymentOutboxEventProducer.class);

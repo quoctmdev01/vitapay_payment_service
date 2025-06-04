@@ -6,9 +6,8 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
 import vn.paytech.payment.common.JConstants.OrderStatus;
@@ -16,8 +15,7 @@ import vn.paytech.payment.service.OrderService;
 import vn.paytech.payment.service.command.Commands;
 import vn.paytech.payment.service.command.executor.service.CommandExecutorService;
 
-@Configuration
-@EnableScheduling
+@Component
 @RequiredArgsConstructor
 public class OrderTimeoutSchedule {
 
