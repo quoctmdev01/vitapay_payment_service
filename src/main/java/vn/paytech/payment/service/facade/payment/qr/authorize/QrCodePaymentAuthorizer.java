@@ -171,6 +171,12 @@ public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 
 	protected QRCodeResource initQrCodeResource(Order order, Payment payment, QRCodeRequest request, String requestId,
 			Date date) throws Exception {
+		
+		String name = "PAYTECH " + order.getChannel().toUpperCase();
+		if (order.getChannel().toUpperCase().equals("MEDON")) {
+			name = "PAYTECH MEDLATEC";
+		}
+		
 		QRCodeResource qrCodeResource = new QRCodeResource();
 		qrCodeResource.setOrderId(order.getId());
 		qrCodeResource.setAmount(payment.getAmount());
@@ -179,7 +185,7 @@ public class QrCodePaymentAuthorizer extends DefaultPaymentProcessor {
 		qrCodeResource.setIssuerId(payment.getBankCode().toUpperCase());
 		qrCodeResource.setMemo(order.getMemo());
 		qrCodeResource.setIdNo(request.getIdNo());
-		qrCodeResource.setFullname("PAYTECH " + order.getChannel().toUpperCase());
+		qrCodeResource.setFullname(name);
 		qrCodeResource.setEmail(request.getEmail());
 		qrCodeResource.setPhoneNumber(request.getPhone());
 		qrCodeResource.setCreatedTime(date);
