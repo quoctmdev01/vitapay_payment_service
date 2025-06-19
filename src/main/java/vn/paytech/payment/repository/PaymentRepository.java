@@ -155,6 +155,18 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
 			"and p.type = 'PAYMENT' " + 
 			"and p.update_date >= :fromDate", nativeQuery = true)
 	List<FraudPaymentProjection> findFraudAmountPayments(long minAmount, List<String> channels, Date fromDate);
+	
+	// @formatter:off
+	@Query(value = 
+			"SELECT p FROM Payment p WHERE " + 
+			"(:id IS NULL OR p.id = :id) " + 
+			"AND (:id IS NULL OR p.id = :id) " +
+			"AND (:refId IS NULL OR p.refId = :refId) " +
+			"AND (:parentId IS NULL OR p.parentId = :parentId) " +
+			"AND (:type IS NULL OR p.type = :type) " +
+			"AND (:bankCode IS NULL OR p.bankCode = :bankCode) " +
+			"AND (:status IS NULL OR p.status = :status)")
+	Optional<Payment> findPayment(String id, String refId, String parentId, String type, String bankCode, String status);
 	// @formatter:on
 	
 }

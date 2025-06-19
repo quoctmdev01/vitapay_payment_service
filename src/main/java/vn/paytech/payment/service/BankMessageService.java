@@ -20,4 +20,8 @@ public class BankMessageService {
 				JConstants.Status.ACTIVE.name());
 	}
 
+	public Optional<BankMessage> findBank(String bankCode, String bankResponseCode, String status) {
+		return bankMessageRepository.findBankMessage(bankCode, bankResponseCode, status);
+	}
+
 }

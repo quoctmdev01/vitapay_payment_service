@@ -126,7 +126,16 @@ public class PaymentCommander {
 			return null;
 		});
 	}
-
+	
+	public NamedCommand<Void> doUpdateTransactionStatus(List<Transaction> transactions, TransactionStatus status) {
+		return Commands.withName("Update Transaction Size[" + transactions.size() + "] status -> " + status.name()).command(() -> {
+			for (Transaction transaction : transactions) {
+				updateTransactionStatus(transaction, status);
+			}
+			return null;
+		});
+	}
+	
 	// @formatter:off
 	private void updateTransactionStatus(Transaction transaction, TransactionStatus status) {
 		transaction.setUpdateDate(new Date());
